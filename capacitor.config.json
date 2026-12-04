@@ -1,0 +1,7 @@
+{
+  "appId": "id.celengan.app",
+  "appName": "Celengan",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}

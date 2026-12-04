@@ -13,6 +13,7 @@ import { DemoBanner } from '../demo.jsx';
 import { ProfileSheet, ProfileBadge } from '../profileUI.jsx';
 import { activeProfile } from '../profiles.js';
 import { StreakChip } from '../streak.jsx';
+import { InboxBanner } from '../native.jsx';
 
 function greeting() {
   const h = new Date().getHours();
@@ -74,6 +75,7 @@ export function HomeTab({ go }) {
       </div>
 
       <DemoBanner />
+      <InboxBanner />
       <BackupReminder />
 
       <button className="card hero worth-hero" onClick={() => go('worth')}>

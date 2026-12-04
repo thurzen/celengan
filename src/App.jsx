@@ -17,6 +17,7 @@ import { useBillReminders } from './notify.jsx';
 import { installTranslator } from './i18n.jsx';
 import { Tour } from './tour.jsx';
 import { enterDemo } from './demo.jsx';
+import { useWidgetSync, useNativeActions, InboxPage } from './native.jsx';
 import { storageKey } from './profiles.js';
 
 const TABS = [
@@ -39,6 +40,12 @@ export default function App() {
   useAutoDrive(unlockedAt);
   useDailyMarket();
   useBillReminders(bal);
+  useWidgetSync();
+  useNativeActions((a) => {
+    if (a === 'add') nav.sheet(() => <AddTxn />, { tall: true });
+    else if (a === 'inbox') nav.page(() => <InboxPage />);
+    else if (a.startsWith('share:')) nav.sheet(() => <AddTxn shared={a.slice(6)} />, { tall: true });
+  });
   useEffect(() => { installTranslator(s.lang); }, [s.lang]);
   useEffect(() => {
     if (state.onboarded && !s.tourDone && !locked) setTimeout(() => nav.sheet(() => <Tour onDone={() => setSettings({ tourDone: true })} />, { tall: true }), 600);

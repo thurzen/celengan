@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Celengan</string>
+    <string name="title_activity_main">Celengan</string>
+    <string name="package_name">id.celengan.app</string>
+    <string name="custom_url_scheme">id.celengan.app</string>
+    <string name="widget_desc">Kekayaan, pengeluaran, dan tagihan berikutnya</string>
+    <string name="listener_label">Celengan: catat notifikasi bank</string>
+</resources>

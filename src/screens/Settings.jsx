@@ -18,6 +18,7 @@ import { ProfileSheet } from '../profileUI.jsx';
 import { activeProfile, activeProfileId, listProfiles, saveProfiles, keyFor, switchProfile, deleteProfile } from '../profiles.js';
 import { Tour } from '../tour.jsx';
 import { LanguagePage, LANGS, useT } from '../i18n.jsx';
+import { isNative, NativeAutomation } from '../native.jsx';
 
 export const VERSION = '2.0';
 
@@ -201,6 +202,8 @@ function AutomationPage() {
   return (
     <div className="screen">
       <PageHeader title="Otomasi" />
+      {isNative && <NativeAutomation />}
+      {isNative && <div className="section-title">Cara lain</div>}
       <div className="card list">
         {tiles.map(([I, c, a, b]) => (
           <div key={a} className="set-row"><span className="set-ico" style={{ '--c': c }}><I size={17} /></span><div className="grow"><div className="strong">{a}</div><small className="muted">{b}</small></div></div>

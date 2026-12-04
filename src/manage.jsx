@@ -5,6 +5,7 @@ import { useNav, PageHeader, SheetHeader, Field, Confirm, toast, Segmented, Colo
 import { uid, todayStr, parseAmount, fmt } from './lib.js';
 import { PALETTE } from './designs.js';
 import { BackupPage, shareBackup } from './backup.jsx';
+import { isNative, nativeShare } from './native.jsx';
 
 const move = (arr, i, d) => {
   const j = i + d;
@@ -256,6 +257,7 @@ export function ruleFor(state, text) {
 
 // ---------- export & import ----------
 function download(name, text, type) {
+  if (isNative) return nativeShare(name, text, type);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type }));
   a.download = name;

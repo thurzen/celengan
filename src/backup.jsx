@@ -6,6 +6,7 @@ import { askPin, PinPad, SecuritySettings } from './pin.jsx';
 import { getSessionKey, setSessionKey, makeBackup, isEncryptedBackup, openBackup, checkPin } from './secure.js';
 import * as drive from './drive.js';
 import { todayStr } from './lib.js';
+import { isNative, nativeShare } from './native.jsx';
 
 const DAY = 864e5;
 export const REMIND_DAYS = 3;
@@ -38,7 +39,9 @@ export async function shareBackup(nav, state, setSettings) {
   const name = `celengan-backup-${todayStr()}.json`;
   const file = new File([text], name, { type: 'application/json' });
   try {
-    if (navigator.canShare?.({ files: [file] })) {
+    if (isNative) {
+      await nativeShare(name, text);
+    } else if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], title: 'Backup Celengan', text: 'Backup terenkripsi Celengan' });
     } else {
       const a = document.createElement('a');
@@ -251,7 +254,9 @@ export function BackupPage() {
         <span>Google Drive otomatis</span>
         {d.enabled && <span className="pill good">Terhubung</span>}
       </div>
-      {d.enabled ? (
+      {isNative ? (
+        <div className="card pad"><p className="small muted">Backup otomatis Google Drive hanya tersedia di versi web (thurzen.github.io/celengan). Di aplikasi Android, pakai <b>Bagikan backup</b> lalu pilih Google Drive.</p></div>
+      ) : d.enabled ? (
         <>
           <div className="card pad">
             <div className="kv" style={{ borderTop: 0, paddingTop: 0 }}>

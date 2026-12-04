@@ -92,3 +92,68 @@ writeFileSync(new URL('icon-192.png', out), render(192));
 writeFileSync(new URL('icon-512.png', out), render(512));
 writeFileSync(new URL('icon-maskable-512.png', out), render(512, { maskable: true }));
 console.log('icons written');
+
+// ---------- Android launcher icons ----------
+// foreground layer for adaptive icons: logo only (no background), inside the 66% safe zone
+function renderForeground(size) {
+  const L = layers(0).slice(1);
+  const S = 4, px = Buffer.alloc(size * size * 4), scale = 512 / size, k = 0.62;
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    let r = 0, g = 0, b = 0, a = 0;
+    for (let sj = 0; sj < S; sj++) for (let si = 0; si < S; si++) {
+      const x = (i + (si + 0.5) / S) * scale, y = (j + (sj + 0.5) / S) * scale;
+      const cx = 256 + (x - 256) / k, cy = 256 + (y - 256) / k;
+      let col = null;
+      for (const [f, c] of L) if (f(cx, cy)) col = c;
+      if (col) { const [cr, cg, cb] = hex(col); r += cr; g += cg; b += cb; a += 255; }
+    }
+    const o = (j * size + i) * 4, cov = a / 255;
+    px[o] = cov ? r / cov : 0; px[o + 1] = cov ? g / cov : 0; px[o + 2] = cov ? b / cov : 0; px[o + 3] = a / (S * S);
+  }
+  return png(size, size, px);
+}
+const res = new URL('../android/app/src/main/res/', import.meta.url);
+import { existsSync } from 'node:fs';
+if (existsSync(res)) {
+  const dens = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+  for (const [d, m] of Object.entries(dens)) {
+    const dir = new URL(`mipmap-${d}/`, res);
+    writeFileSync(new URL('ic_launcher.png', dir), render(Math.round(48 * m)));
+    writeFileSync(new URL('ic_launcher_round.png', dir), render(Math.round(48 * m)));
+    writeFileSync(new URL('ic_launcher_foreground.png', dir), renderForeground(Math.round(108 * m)));
+  }
+  writeFileSync(new URL('values/ic_launcher_background.xml', res), '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#111216</color>\n</resources>\n');
+  console.log('android icons written');
+}
+
+// splash screens: dark background with the logo in the middle
+import { readdirSync, readFileSync } from 'node:fs';
+function renderSplash(w, h) {
+  const L = layers(116), S = 2, px = Buffer.alloc(w * h * 4);
+  const logo = Math.min(w, h) * 0.32, ox = (w - logo) / 2, oy = (h - logo) / 2, sc = 512 / logo;
+  const bg = hex('#0c0d10');
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    let r = 0, g = 0, b = 0;
+    for (let sj = 0; sj < S; sj++) for (let si = 0; si < S; si++) {
+      const x = (i + (si + 0.5) / S - ox) * sc, y = (j + (sj + 0.5) / S - oy) * sc;
+      let col = null;
+      if (x >= 0 && y >= 0 && x < 512 && y < 512) for (const [f, c] of L) if (f(x, y)) col = c;
+      const [cr, cg, cb] = col ? hex(col) : bg;
+      r += cr; g += cg; b += cb;
+    }
+    const o = (j * w + i) * 4, n = S * S;
+    px[o] = r / n; px[o + 1] = g / n; px[o + 2] = b / n; px[o + 3] = 255;
+  }
+  return png(w, h, px);
+}
+if (existsSync(res)) {
+  for (const d of readdirSync(res)) {
+    if (!d.startsWith('drawable')) continue;
+    const f = new URL(`${d}/splash.png`, res);
+    if (!existsSync(f)) continue;
+    const buf = readFileSync(f);
+    const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+    writeFileSync(f, renderSplash(w, h));
+  }
+  console.log('splash written');
+}

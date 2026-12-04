@@ -3,12 +3,14 @@
 // biometric check; we use it to wrap the PIN, so biometrics can stand in for typing the PIN
 // (unlock, backups, card numbers). Without PRF, biometrics only open the lock screen.
 import { encryptText, decryptText, checkPin } from './secure.js';
+import { isNative, Native } from './native.jsx';
 
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
 
 export async function bioAvailable() {
+  if (isNative) { try { return (await Native.bioStatus()).available; } catch { return false; } }
   try {
     return !!(window.PublicKeyCredential && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()));
   } catch {
@@ -38,6 +40,7 @@ async function assert(bio) {
 
 // Register this device. Needs the PIN once so it can be wrapped for later use.
 export async function enrollBio(pin) {
+  if (isNative) { await Native.bioEnroll({ pin }); return { native: true, wrappedPin: true }; }
   const prfSalt = rnd(32);
   const cred = await navigator.credentials.create({
     publicKey: {
@@ -64,6 +67,12 @@ export async function enrollBio(pin) {
 // Biometric check. Returns { key } (AES key, same as the PIN gives) when PRF works,
 // { ok: true } when only the identity check is available, or throws when cancelled.
 export async function unlockWithBio(bio, lock) {
+  if (isNative || bio.native) {
+    const { pin } = await Native.bioUnlock();
+    const key = await checkPin(lock, pin);
+    if (!key) throw Object.assign(new Error('PIN berubah, aktifkan ulang sidik jari'), { name: 'StaleError' });
+    return { key };
+  }
   const secret = await assert(bio);
   if (secret && bio.wrappedPin) {
     const pin = await decryptText(await prfKey(secret), bio.wrappedPin);
@@ -75,6 +84,7 @@ export async function unlockWithBio(bio, lock) {
 
 // human-readable reason for a WebAuthn failure
 export function bioError(e) {
+  if (isNative) return e?.message || 'Gagal';
   const n = e?.name || '';
   if (n === 'NotAllowedError') return 'Dibatalkan, waktu habis, atau sidik jari belum didaftarkan di HP. Pastikan kunci layar + sidik jari aktif di pengaturan HP.';
   if (n === 'InvalidStateError') return 'Sudah terdaftar di HP ini. Matikan lalu aktifkan lagi.';
