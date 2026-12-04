@@ -49,3 +49,26 @@ export async function checkPin(lock, pin) {
 }
 
 export const formatCardNumber = (n) => String(n).replace(/\D/g, '').replace(/(.{4})/g, '$1 ').trim();
+
+// Key of the PIN entered in this session (kept in memory only, never stored).
+let sessionKey = null;
+export const setSessionKey = (k) => { sessionKey = k; };
+export const getSessionKey = () => sessionKey;
+
+// ---------- encrypted backups ----------
+// A backup carries the PIN salt + verifier so it can be opened on a new phone with the same PIN.
+export async function makeBackup(state, key) {
+  const lock = state.security.lock;
+  return JSON.stringify({
+    app: 'celengan',
+    v: 2,
+    created: new Date().toISOString(),
+    salt: lock.salt,
+    verifier: lock.verifier,
+    box: await encryptText(key, JSON.stringify(state)),
+  });
+}
+export const isEncryptedBackup = (o) => o && o.app === 'celengan' && o.box && o.salt;
+export async function openBackup(o, key) {
+  return JSON.parse(await decryptText(key, o.box));
+}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Delete, Lock, ShieldCheck } from 'lucide-react';
 import { useStore } from './store.jsx';
 import { useNav, PageHeader, Confirm, toast } from './ui.jsx';
-import { checkPin, createLock, decryptText, encryptText } from './secure.js';
+import { checkPin, createLock, decryptText, encryptText, setSessionKey } from './secure.js';
 
 const LEN = 6;
 
@@ -70,6 +70,7 @@ export function askPin(nav, lock, title = 'Masukkan PIN', sub) {
         onSubmit={async (pin) => {
           const key = await checkPin(lock, pin);
           if (!key) return false;
+          setSessionKey(key);
           done = true;
           resolve(key);
           nav.close();
@@ -96,7 +97,7 @@ export function LockScreen({ onUnlock }) {
         icon={<img src="./icon.svg" alt="" width={56} height={56} style={{ borderRadius: 16 }} />}
         onSubmit={async (pin) => {
           const key = await checkPin(state.security.lock, pin);
-          if (key) { onUnlock(key); return true; }
+          if (key) { setSessionKey(key); onUnlock(key); return true; }
           setFails((f) => f + 1);
           return false;
         }}
@@ -177,6 +178,7 @@ export function SecuritySettings() {
           onClick={async () => {
             const r = await newPin();
             if (!r) return;
+            setSessionKey(r.key);
             setSec({ lock: r.lock, lockOnOpen: true, lockAfter: 30 });
             toast('PIN dibuat 🔒');
           }}
@@ -212,6 +214,7 @@ export function SecuritySettings() {
                 const r = await newPin();
                 if (!r) return;
                 const accounts = await reencrypt(oldKey, r.key);
+                setSessionKey(r.key);
                 dispatch({ type: 'set', patch: { accounts, security: { ...sec, lock: r.lock } } });
                 toast('PIN diganti');
               }}

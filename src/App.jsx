@@ -10,6 +10,7 @@ import { BillsTab } from './screens/Bills.jsx';
 import { WorthTab } from './screens/Worth.jsx';
 import { AddTxn } from './screens/Txn.jsx';
 import { LockScreen, useAppLock } from './pin.jsx';
+import { useAutoDrive } from './backup.jsx';
 
 const TABS = [
   ['home', 'Beranda', House],
@@ -25,7 +26,10 @@ export default function App() {
   const [tab, setTab] = useState(() => sessionStorage.getItem('celengan.tab') || 'home');
   useEffect(() => sessionStorage.setItem('celengan.tab', tab), [tab]);
   const [sub, setSub] = useState(null);
-  const [locked, unlock] = useAppLock();
+  const [locked, unlockApp] = useAppLock();
+  const [unlockedAt, setUnlockedAt] = useState(0);
+  const unlock = () => { unlockApp(); setUnlockedAt(Date.now()); };
+  useAutoDrive(unlockedAt);
 
   // theme
   useEffect(() => {

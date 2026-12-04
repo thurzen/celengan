@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Download, Upload, RefreshCw, Trash2, Moon, Sun, FileSpreadsheet, Tags, ChevronRight, Plus, ShieldCheck } from 'lucide-react';
+import { Download, Upload, RefreshCw, Trash2, Moon, Sun, FileSpreadsheet, Tags, ChevronRight, Plus, ShieldCheck, Cloud } from 'lucide-react';
 import { SecuritySettings } from '../pin.jsx';
+import { BackupPage } from '../backup.jsx';
 import { useStore, emptyState, demoState } from '../store.jsx';
 import { useNav, PageHeader, SheetHeader, Field, MoneyInput, Confirm, toast, Segmented, CatIcon, ColorPicker } from '../ui.jsx';
 import { CURRENCIES, todayStr, uid } from '../lib.js';
@@ -149,13 +150,11 @@ export function Settings() {
 
       <div className="section-title">Data</div>
       <div className="card list">
-        <button className="cat-row" onClick={() => download(`celengan-cadangan-${todayStr()}.json`, JSON.stringify(state))}>
-          <Download size={18} /><div className="grow"><div className="strong">Cadangkan data</div><small className="muted">Simpan file .json ke HP / Drive</small></div>
+        <button className="cat-row" onClick={() => nav.page(() => <BackupPage />)}>
+          <Cloud size={18} />
+          <div className="grow"><div className="strong">Backup & Cloud</div><small className="muted">{state.settings.drive?.enabled ? 'Google Drive otomatis aktif' : 'Backup terenkripsi ke Drive, OneDrive, dll.'}</small></div>
+          <ChevronRight size={16} className="muted" />
         </button>
-        <label className="cat-row">
-          <Upload size={18} /><div className="grow"><div className="strong">Pulihkan dari cadangan</div><small className="muted">Pilih file .json</small></div>
-          <input type="file" accept="application/json,.json" hidden onChange={importJSON} />
-        </label>
         <button className="cat-row" onClick={exportCSV}>
           <FileSpreadsheet size={18} /><div className="grow"><div className="strong">Ekspor transaksi (CSV)</div><small className="muted">Buka di Excel / Google Sheets</small></div>
         </button>
