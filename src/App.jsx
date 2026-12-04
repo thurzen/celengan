@@ -9,6 +9,7 @@ import { StatsTab } from './screens/Stats.jsx';
 import { BillsTab } from './screens/Bills.jsx';
 import { WorthTab } from './screens/Worth.jsx';
 import { AddTxn } from './screens/Txn.jsx';
+import { LockScreen, useAppLock } from './pin.jsx';
 
 const TABS = [
   ['home', 'Beranda', House],
@@ -24,6 +25,7 @@ export default function App() {
   const [tab, setTab] = useState(() => sessionStorage.getItem('celengan.tab') || 'home');
   useEffect(() => sessionStorage.setItem('celengan.tab', tab), [tab]);
   const [sub, setSub] = useState(null);
+  const [locked, unlock] = useAppLock();
 
   // theme
   useEffect(() => {
@@ -53,6 +55,7 @@ export default function App() {
   }, []);
 
   if (!state.onboarded) return <Onboarding />;
+  if (locked) return <LockScreen onUnlock={unlock} />;
 
   const go = (t, sb = null) => {
     setTab(t);

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Download, Upload, RefreshCw, Trash2, Moon, Sun, FileSpreadsheet, Tags, ChevronRight, Plus } from 'lucide-react';
+import { Download, Upload, RefreshCw, Trash2, Moon, Sun, FileSpreadsheet, Tags, ChevronRight, Plus, ShieldCheck } from 'lucide-react';
+import { SecuritySettings } from '../pin.jsx';
 import { useStore, emptyState, demoState } from '../store.jsx';
 import { useNav, PageHeader, SheetHeader, Field, MoneyInput, Confirm, toast, Segmented, CatIcon, ColorPicker } from '../ui.jsx';
 import { CURRENCIES, todayStr, uid } from '../lib.js';
@@ -96,6 +97,15 @@ export function Settings() {
             {[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{d} hari sebelumnya</option>)}
           </select>
         </Field>
+      </div>
+
+      <div className="section-title">Keamanan</div>
+      <div className="card list">
+        <button className="cat-row" onClick={() => nav.page(() => <SecuritySettings />)}>
+          <ShieldCheck size={18} />
+          <div className="grow"><div className="strong">PIN &amp; kunci aplikasi</div><small className="muted">{state.security?.lock ? (state.security.lockOnOpen ? "Aktif, kunci saat dibuka" : "PIN aktif") : "Belum diatur"}</small></div>
+          <ChevronRight size={16} className="muted" />
+        </button>
       </div>
 
       <div className="section-title">Tampilan</div>

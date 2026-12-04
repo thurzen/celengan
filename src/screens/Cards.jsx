@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
-import { Plus, Pencil, ChevronLeft, ChevronRight, ImagePlus, Trash2, Archive, Receipt, CreditCard } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Lock, Eye, EyeOff, Copy, Plus, Pencil, ChevronLeft, ChevronRight, ImagePlus, Trash2, Archive, Receipt, CreditCard } from 'lucide-react';
 import { useStore, ACCOUNT_TYPES, toMain } from '../store.jsx';
 import { useNav, setFlyFrom, useFlyIn, CardVisual, Money, Progress, PageHeader, SheetHeader, Field, MoneyInput, Segmented, Chips, Confirm, toast, Empty, HideToggle } from '../ui.jsx';
 import { fmt, nextDayOfMonth, diffDays, MONTHS_LONG, ymd, fileToDataURL, uid, CURRENCIES, fmtDate, pct } from '../lib.js';
 import { DESIGNS, BANK_DESIGNS, designById } from '../designs.js';
+import { PhotoButtons } from '../photo.jsx';
+import { askPin } from '../pin.jsx';
+import { encryptText, decryptText, formatCardNumber } from '../secure.js';
 import { TxnGroups, AddTxn } from './Txn.jsx';
 
 const FILTERS = [['all', 'Semua'], ['bank', 'Bank'], ['credit', 'Kredit'], ['ewallet', 'E-Wallet'], ['cash', 'Tunai']];
@@ -142,6 +145,7 @@ export function CardDetail({ id }) {
       <div className="detail-card" ref={flyRef}>
         <CardVisual account={a} />
       </div>
+      {a.secret && state.security?.lock && <CardNumber a={a} lock={state.security.lock} />}
 
       {ci ? (
         <div className="card hero">
@@ -228,9 +232,21 @@ export function AccountEditor({ account, preset = 'bank' }) {
   // what the user types: current balance (or current credit used)
   const [current, setCurrent] = useState(editing ? (f.type === 'credit' ? Math.max(0, -curBal) : curBal) : 0);
 
-  const save = () => {
+  const [num, setNum] = useState('');
+  const [exp, setExp] = useState('');
+  const lock = state.security?.lock;
+  const save = async () => {
     if (!f.name.trim() && !f.institution.trim()) return toast('Beri nama dulu');
-    const item = { ...f, name: f.name.trim() || f.institution.trim(), institution: f.institution.trim() };
+    let secret = f.secret;
+    const digits = num.replace(/\D/g, '');
+    if (digits) {
+      if (digits.length < 12) return toast('Nomor kartu kurang lengkap');
+      const key = await askPin(nav, lock, 'PIN untuk menyimpan nomor', 'Nomor kartu akan dienkripsi dengan PIN ini');
+      if (!key) return;
+      secret = await encryptText(key, JSON.stringify({ number: digits, exp: exp.trim() }));
+      await new Promise((r) => setTimeout(r, 420));
+    }
+    const item = { ...f, secret, last4: digits ? digits.slice(-4) : f.last4, name: f.name.trim() || f.institution.trim(), institution: f.institution.trim() };
     if (editing) {
       // shift opening balance so the computed balance equals what the user typed
       const target = f.type === 'credit' ? -current : current;
@@ -306,12 +322,38 @@ export function AccountEditor({ account, preset = 'bank' }) {
           </div>
         </>
       )}
+      {f.type !== 'cash' && f.type !== 'ewallet' && (
+        <div className="subcard">
+          <div className="row between">
+            <span className="strong row gap8"><Lock size={15} /> Nomor kartu</span>
+            <small className="muted">opsional</small>
+          </div>
+          {!lock ? (
+            <small className="muted block mt6">Buat PIN dulu di Pengaturan → Keamanan untuk menyimpan nomor kartu secara terenkripsi.</small>
+          ) : (
+            <>
+              <small className="muted block mt4">Dienkripsi dengan PIN dan disembunyikan. Butuh PIN untuk melihatnya.{f.secret ? ' Kosongkan untuk mempertahankan nomor yang tersimpan.' : ''}</small>
+              <div className="grid2 mt8" style={{ gridTemplateColumns: '2fr 1fr' }}>
+                <input className="note-in" inputMode="numeric" autoComplete="off" placeholder={f.secret ? '•••• tersimpan' : '1234 5678 9012 3456'} value={num} onChange={(e) => setNum(formatCardNumber(e.target.value.replace(/\D/g, '').slice(0, 19)))} />
+                <input className="note-in" inputMode="numeric" autoComplete="off" placeholder="BB/TT" maxLength={5} value={exp} onChange={(e) => setExp(e.target.value.replace(/[^\d/]/g, ''))} />
+              </div>
+              {f.secret && <button className="link mt8" onClick={() => setF((x) => ({ ...x, secret: undefined }))}>Hapus nomor tersimpan</button>}
+            </>
+          )}
+        </div>
+      )}
       <div className="row between mt12">
         <div className="field-label">Desain kartu</div>
         <Segmented value={dtab} onChange={setDtab} options={[['bank', 'Kartu bank'], ['own', 'Desain Celengan']]} small />
       </div>
       {dtab === 'bank' && (
         <>
+          <div className="subcard" style={{ marginTop: 0 }}>
+            <div className="strong">Pakai kartu aslimu</div>
+            <small className="muted block" style={{ marginBottom: 8 }}>Foto kartumu sendiri biar tampilannya persis. Foto hanya disimpan di HP ini.</small>
+            <PhotoButtons onPhoto={(url) => setF((x) => ({ ...x, photo: url }))} />
+            {f.photo && <button className="link mt8" onClick={() => setF((x) => ({ ...x, photo: null }))}>Hapus foto, pakai desain</button>}
+          </div>
           <div className="search">
             <input placeholder="Cari bank: BCA, Mandiri, Amex…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
@@ -384,6 +426,48 @@ export function AccountEditor({ account, preset = 'bank' }) {
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+// Card number stays hidden; revealing it needs the PIN, and it hides itself again after 30 s.
+function CardNumber({ a, lock }) {
+  const nav = useNav();
+  const [shown, setShown] = useState(null);
+  useEffect(() => {
+    if (!shown) return;
+    const t = setTimeout(() => setShown(null), 30000);
+    const hide = () => document.hidden && setShown(null);
+    document.addEventListener('visibilitychange', hide);
+    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', hide); };
+  }, [shown]);
+  const reveal = async () => {
+    if (shown) return setShown(null);
+    const key = await askPin(nav, lock, 'Lihat nomor kartu');
+    if (!key) return;
+    try {
+      setShown(JSON.parse(await decryptText(key, a.secret)));
+    } catch {
+      toast('Nomor tidak bisa dibuka');
+    }
+  };
+  return (
+    <div className="card cardnum">
+      <Lock size={16} className="muted" />
+      <div className="grow">
+        <div className={'cardnum-val' + (shown ? ' reveal' : '')}>
+          {shown ? formatCardNumber(shown.number) : '•••• •••• •••• ' + (a.last4 || '••••')}
+        </div>
+        <small className="muted">{shown ? `Berlaku s/d ${shown.exp || '—'} · tersembunyi lagi dalam 30 dtk` : 'Nomor kartu terenkripsi'}</small>
+      </div>
+      {shown && (
+        <button className="icon-btn sm ghost" aria-label="Salin nomor" onClick={() => { navigator.clipboard?.writeText(shown.number); toast('Nomor disalin'); }}>
+          <Copy size={16} />
+        </button>
+      )}
+      <button className="icon-btn sm" aria-label={shown ? 'Sembunyikan' : 'Lihat nomor'} onClick={reveal}>
+        {shown ? <EyeOff size={16} /> : <Eye size={16} />}
+      </button>
     </div>
   );
 }

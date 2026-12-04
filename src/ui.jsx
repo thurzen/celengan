@@ -117,7 +117,7 @@ function Sheet({ children, closing, tall, onClose }) {
     const el = ref.current;
     const fromGrip = ev.clientY - el.getBoundingClientRect().top < 44;
     if (closing || (!fromGrip && el.scrollTop > 0)) return;
-    if (ev.target.closest('input,textarea,select,.keypad,.chips,.cat-scroll,.acc-pick,.hscroll')) return;
+    if (ev.target.closest('input,textarea,select,.keypad,.chips,.cat-scroll,.acc-pick,.hscroll,.crop,.range,.pinpad')) return;
     drag.current = { y: ev.clientY, dy: 0, t: Date.now(), grip: fromGrip };
   };
   const onMove = (ev) => {
@@ -542,9 +542,19 @@ export function ColorPicker({ value, onChange, colors }) {
 export function CardVisual({ account, compact, balanceText }) {
   const d = designById(account.design);
   const style = account.photo
-    ? { backgroundImage: `linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.05) 40%, rgba(0,0,0,.45)), url(${account.photo})`, backgroundSize: 'cover', backgroundPosition: 'center', color: '#fff' }
+    ? { backgroundImage: `url(${account.photo})`, backgroundSize: 'cover', backgroundPosition: 'center', color: '#fff' }
     : { background: d.bg, color: d.fg };
   const t = ACCOUNT_TYPES[account.type];
+  if (account.photo) {
+    // a real card photo already shows the bank, chip and logo: only add the balance
+    return (
+      <div className={'cardv photo' + (compact ? ' compact' : '')} style={style}>
+        <div className="cardv-sheen" />
+        {compact && <div className="cardv-top"><div className="cardv-inst">{account.institution || account.name}</div></div>}
+        {!compact && balanceText && <div className="cardv-photo-bal">{balanceText}</div>}
+      </div>
+    );
+  }
   return (
     <div className={'cardv' + (compact ? ' compact' : '')} style={style}>
       <div className="cardv-sheen" />
