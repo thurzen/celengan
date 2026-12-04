@@ -84,7 +84,7 @@ export function HomeTab({ go }) {
           <ChevronRight size={16} className="muted" />
         </div>
         <div className="row between baseline">
-          <Money v={worth.net} className="big" />
+          <Money v={worth.net} className="big" animate />
           {change != null && (
             <span className={'delta ' + (change >= 0 ? 'good' : 'bad')}>
               {change >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />} {pct(Math.abs(change), 1)}

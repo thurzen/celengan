@@ -32,7 +32,8 @@ async function ensureKey(nav, state) {
 }
 
 // ---------- share to any app (Drive, OneDrive, WhatsApp, …) ----------
-export async function shareBackup(nav, state, setSettings) {
+// mode: 'share' (WhatsApp, Telegram, Drive…) or 'download' (save the file on this phone)
+export async function shareBackup(nav, state, setSettings, mode = 'share') {
   const key = await ensureKey(nav, state);
   if (!key) return;
   const text = await makeBackup(state, key);
@@ -41,7 +42,7 @@ export async function shareBackup(nav, state, setSettings) {
   try {
     if (isNative) {
       await nativeShare(name, text);
-    } else if (navigator.canShare?.({ files: [file] })) {
+    } else if (mode === 'share' && navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], title: 'Backup Celengan', text: 'Backup terenkripsi Celengan' });
     } else {
       const a = document.createElement('a');
@@ -97,24 +98,7 @@ export function useAutoDrive(unlockedAt) {
 
 // ---------- restore ----------
 export function restoreFrom(nav, dispatch, current, data) {
-  const apply = (st) =>
-    nav.sheet(() => (
-      <Confirm
-        title="Pulihkan backup?"
-        body={`Data di HP ini akan diganti dengan backup berisi ${st.accounts?.length || 0} akun dan ${st.txns?.length || 0} transaksi.`}
-        yes="Pulihkan"
-        danger={false}
-        onYes={() => {
-          setTimeout(() => nav.closeAll(), 300);
-          const e = emptyState();
-          dispatch({
-            type: 'replace',
-            state: { ...e, ...st, onboarded: true, settings: { ...e.settings, ...st.settings, drive: current.settings.drive || st.settings?.drive } },
-          });
-          toast('Data dipulihkan ✓');
-        }}
-      />
-    ));
+  const apply = (st) => nav.sheet(() => <RestoreChoice st={st} current={current} dispatch={dispatch} />);
   if (isEncryptedBackup(data)) {
     nav.sheet(() => (
       <div className="pad">
@@ -333,6 +317,56 @@ function DriveGuide() {
         <li>Salin <b>Client ID</b> (berakhiran <code>.apps.googleusercontent.com</code>) dan tempel di Celengan, lalu ketuk <b>Hubungkan</b>.</li>
       </ol>
       <p className="small muted">Saat menghubungkan, Google akan bilang aplikasinya "belum diverifikasi". Itu normal untuk aplikasi pribadi: ketuk <b>Lanjutkan</b>.</p>
+    </div>
+  );
+}
+
+// merge two data sets: items with the same id are taken from the incoming copy
+export function mergeStates(cur, inc) {
+  const by = (a = [], b = []) => {
+    const m = new Map(a.map((x) => [x.id, x]));
+    for (const x of b) m.set(x.id, { ...(m.get(x.id) || {}), ...x });
+    return [...m.values()];
+  };
+  return {
+    ...cur,
+    onboarded: true,
+    accounts: by(cur.accounts, inc.accounts),
+    categories: by(cur.categories, inc.categories),
+    txns: by(cur.txns, inc.txns),
+    bills: by(cur.bills, inc.bills),
+    assets: by(cur.assets, inc.assets),
+    goals: by(cur.goals, inc.goals),
+    rules: by(cur.rules, inc.rules),
+    snapshots: { ...(inc.snapshots || {}), ...(cur.snapshots || {}) },
+  };
+}
+
+function RestoreChoice({ st, current, dispatch }) {
+  const nav = useNav();
+  const empty = !current.txns.length && current.accounts.length <= 1;
+  const done = (state, msg) => {
+    setTimeout(() => nav.closeAll(), 300);
+    dispatch({ type: 'replace', state });
+    toast(msg);
+  };
+  return (
+    <div className="pad">
+      <SheetHeader title="Pulihkan data" />
+      <p className="small muted">Backup berisi <b>{st.accounts?.length || 0} akun</b>, <b>{st.txns?.length || 0} transaksi</b>, {st.bills?.length || 0} tagihan, {st.assets?.length || 0} aset.</p>
+      {!empty && (
+        <button className="card restore-opt" onClick={() => done(mergeStates(current, st), 'Data digabungkan ✓')}>
+          <b>Gabungkan</b>
+          <small className="muted">Data di HP ini tetap ada, data dari backup ditambahkan. Cocok untuk menyatukan dua HP.</small>
+        </button>
+      )}
+      <button className="card restore-opt" onClick={() => {
+        const e = emptyState();
+        done({ ...e, ...st, onboarded: true, settings: { ...e.settings, ...st.settings, drive: current.settings.drive || st.settings?.drive } }, 'Data dipulihkan ✓');
+      }}>
+        <b>{empty ? 'Pulihkan' : 'Ganti semua'}</b>
+        <small className="muted">{empty ? 'Isi HP ini dengan data dari backup.' : 'Data di HP ini diganti dengan backup. Salinan pengaman tetap disimpan.'}</small>
+      </button>
     </div>
   );
 }

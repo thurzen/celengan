@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { Plus, ChevronLeft, ChevronRight, CalendarDays, List, Pencil, Trash2, Check, Undo2 } from 'lucide-react';
 import { useStore, billDueDate, billActive, installmentIndex, toMain } from '../store.jsx';
-import { useNav, Money, Segmented, SheetHeader, Field, MoneyInput, ColorPicker, Confirm, toast, Empty, HideToggle, Progress } from '../ui.jsx';
+import { useNav, Money, Segmented, Chips, SheetHeader, Field, MoneyInput, ColorPicker, Confirm, toast, Empty, HideToggle, Progress } from '../ui.jsx';
 import { fmt, diffDays, MONTHS_LONG, MONTHS, ymd, uid, fmtDate, monthKey, pct, DAYS } from '../lib.js';
 import { PALETTE, designById } from '../designs.js';
+import { BillInsights } from '../insights.jsx';
+
+export const BILL_KINDS = [['subscription', 'Langganan', '🔁'], ['bill', 'Tagihan', '🧾'], ['installment', 'Cicilan', '📆'], ['mortgage', 'KPR', '🏠'], ['borrowed', 'Utang', '🤲'], ['receivable', 'Piutang', '🤝']];
 
 const ICONS = ['🎬', '🎧', '📶', '⚡', '💧', '🩺', '🏍️', '🚗', '🏠', '☁️', '🌐', '📱', '🎮', '📺', '🏋️', '📚', '🧾', '💳', '🛡️', '🎓', '🐾', '🧹', '🍼', '⛽'];
 
@@ -42,8 +45,10 @@ export function BillsTab() {
   const items = billsForMonth(state, ref);
   const prevItems = billsForMonth(state, new Date(ref.getFullYear(), ref.getMonth() - 1, 1));
   const val = (x) => toMain(x.b.amount, x.b.currency, s);
-  const total = items.reduce((a, x) => a + val(x), 0);
-  const paid = items.filter((x) => x.paid).reduce((a, x) => a + val(x), 0);
+  const payable = items.filter((x) => x.b.kind !== 'receivable');
+  const total = payable.reduce((a, x) => a + val(x), 0);
+  const paid = payable.filter((x) => x.paid).reduce((a, x) => a + val(x), 0);
+  const incoming = items.filter((x) => x.b.kind === 'receivable' && !x.paid).reduce((a, x) => a + val(x), 0);
   const prevTotal = prevItems.reduce((a, x) => a + val(x), 0);
   const change = prevTotal ? ((total - prevTotal) / prevTotal) * 100 : null;
   const shown = day ? items.filter((x) => x.due.getDate() === day) : items;
@@ -72,13 +77,14 @@ export function BillsTab() {
         <div className="card hero">
           <div className="label">Sisa yang harus dibayar</div>
           <div className="row between baseline">
-            <Money v={total - paid} className="big" />
+            <Money v={total - paid} className="big" animate />
             <span className="pill good">{pct((paid / (total || 1)) * 100)} lunas</span>
           </div>
           <Progress value={paid} max={total} color="var(--pos)" />
           <div className="kv mt12">
             <div><span>Total</span><Money v={total} /></div>
             <div><span>Sudah dibayar</span><Money v={paid} /></div>
+            {incoming > 0 && <div><span>Akan diterima</span><Money v={incoming} className="pos" /></div>}
             {change != null && (
               <div>
                 <span>vs {MONTHS[(ref.getMonth() + 11) % 12]}</span>
@@ -90,6 +96,8 @@ export function BillsTab() {
       )}
 
       {view === 'cal' && <BillCalendar ref_={ref} items={items} day={day} setDay={setDay} />}
+
+      <BillInsights />
 
       {items.length === 0 ? (
         <Empty icon="📅" title="Tidak ada tagihan bulan ini" body="Tambahkan langganan, tagihan listrik/internet, atau cicilan. Kamu akan diingatkan sebelum jatuh tempo." action={<button className="btn primary" onClick={() => nav.sheet(() => <BillEditor />, { tall: true })}>Tambah tagihan</button>} />
@@ -268,7 +276,8 @@ export function BillEditor({ bill }) {
         </div>
         <b>{fmt(f.amount, { compact: true })}</b>
       </div>
-      <Segmented value={f.kind} onChange={set('kind')} options={[['subscription', 'Langganan'], ['bill', 'Tagihan'], ['installment', 'Cicilan']]} />
+      <Chips value={f.kind} onChange={set('kind')} options={BILL_KINDS.map((k) => [k[0], k[2] + ' ' + k[1]])} />
+      {f.kind === 'receivable' && <small className="muted">Piutang: uang yang akan kamu <b>terima</b>, mis. pinjaman ke teman. Saat lunas dicatat sebagai pemasukan.</small>}
       <Field label="Nama"><input value={f.name} onChange={set('name')} placeholder="Netflix, Listrik, Cicilan HP…" /></Field>
       <Field label="Nominal"><MoneyInput value={f.amount} onChange={set('amount')} /></Field>
       <div className="grid2">

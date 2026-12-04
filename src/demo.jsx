@@ -39,16 +39,16 @@ export function DemoBanner() {
     // older installs had the sample data in the main profile: clear it there
     nav.sheet(() => (
       <Confirm
-        title="Keluar dari data contoh?"
-        body="Data contoh ada di profil utamamu (dari versi lama), jadi akan dihapus dan kamu mulai dengan data sendiri. PIN, Google Drive, dan tema tetap disimpan."
-        yes="Hapus data contoh"
+        title="Keluar dari demo?"
+        body="Isi demo ada di profil utamamu (dari versi lama), jadi akan dihapus. Salinannya tetap disimpan di Kesehatan data. PIN, Google Drive, dan tema tetap disimpan."
+        yes="Hapus isi demo"
         danger={false}
         onYes={() => {
           setTimeout(() => nav.closeAll(), 300);
           setTimeout(() => {
             window.scrollTo(0, 0);
             dispatch({ type: 'replace', state: leaveDemoState(state) });
-            toast('Data contoh dihapus');
+            toast("Demo selesai");
           }, 450);
         }}
       />
@@ -57,7 +57,7 @@ export function DemoBanner() {
   return (
     <div className="demo-banner">
       <FlaskConical size={17} />
-      <span className="grow">Kamu sedang melihat <b>data contoh</b></span>
+      <span className="grow"><b>Mode demo</b> · datamu aman di profilnya sendiri</span>
       <button className="btn primary sm" onClick={leave}>Keluar demo</button>
     </div>
   );

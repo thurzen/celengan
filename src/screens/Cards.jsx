@@ -54,7 +54,7 @@ export function CardsTab() {
             <>
               <div className="label">Sisa limit</div>
               <div className="row between baseline">
-                <Money v={summary.limit - summary.used} className="big" />
+                <Money v={summary.limit - summary.used} className="big" animate />
                 <span className="badge">{pct((summary.used / (summary.limit || 1)) * 100)} terpakai</span>
               </div>
               <Progress value={summary.used} max={summary.limit} color={summary.used / (summary.limit || 1) > 0.7 ? 'var(--neg)' : 'var(--accent)'} />
@@ -66,7 +66,7 @@ export function CardsTab() {
           ) : (
             <>
               <div className="label">{filter === 'all' ? 'Saldo semua akun' : 'Total saldo'}</div>
-              <Money v={summary.money} className="big" />
+              <Money v={summary.money} className="big" animate />
               {summary.used > 0 && (
                 <div className="row between small muted mt6">
                   <span>Tagihan kartu kredit</span>
@@ -143,7 +143,7 @@ export function CardDetail({ id }) {
         }
       />
       <div className="detail-card" ref={flyRef}>
-        <CardVisual account={a} />
+        <FlipCard a={a} lock={state.security?.lock} />
       </div>
       {a.secret && state.security?.lock && <CardNumber a={a} lock={state.security.lock} />}
 
@@ -151,7 +151,7 @@ export function CardDetail({ id }) {
         <div className="card hero">
           <div className="label">Sisa limit</div>
           <div className="row between baseline">
-            <Money v={ci.left} cur={cur} className="big" />
+            <Money v={ci.left} cur={cur} className="big" animate />
             <span className="badge">{pct((ci.used / (ci.limit || 1)) * 100)} terpakai</span>
           </div>
           <Progress value={ci.used} max={ci.limit} color={ci.used / (ci.limit || 1) > 0.7 ? 'var(--neg)' : 'var(--accent)'} />
@@ -191,7 +191,7 @@ export function CardDetail({ id }) {
       ) : (
         <div className="card hero">
           <div className="label">Saldo</div>
-          <Money v={bal[a.id] || 0} cur={cur} className="big" />
+          <Money v={bal[a.id] || 0} cur={cur} className="big" animate />
           <div className="grid2 mt12">
             <div className="subcard">
               <div className="label">Masuk {MONTHS_LONG[m.getMonth()]}</div>
@@ -468,6 +468,45 @@ function CardNumber({ a, lock }) {
       <button className="icon-btn sm" aria-label={shown ? 'Sembunyikan' : 'Lihat nomor'} onClick={reveal}>
         {shown ? <EyeOff size={16} /> : <Eye size={16} />}
       </button>
+    </div>
+  );
+}
+
+// Tap the card to flip it: the back shows the (hidden) number, tap again to reveal with PIN / Face ID
+function FlipCard({ a, lock }) {
+  const nav = useNav();
+  const [flip, setFlip] = useState(false);
+  const [shown, setShown] = useState(null);
+  useEffect(() => {
+    if (!shown) return;
+    const t = setTimeout(() => setShown(null), 15000);
+    return () => clearTimeout(t);
+  }, [shown]);
+  const canReveal = a.secret && lock;
+  const onBack = async (e) => {
+    e.stopPropagation();
+    if (!canReveal || shown) return setFlip(false);
+    const key = await askPin(nav, lock, 'Lihat nomor kartu');
+    if (!key) return;
+    try { setShown(JSON.parse(await decryptText(key, a.secret))); } catch { toast('Nomor tidak bisa dibuka'); }
+  };
+  return (
+    <div className={'flip' + (flip ? ' on' : '')} onClick={() => { navigator.vibrate?.(8); setFlip(!flip); if (flip) setShown(null); }}>
+      <div className="flip-inner">
+        <div className="flip-face"><CardVisual account={a} /></div>
+        <div className="flip-face flip-back" onClick={onBack}>
+          <div className="cb-stripe" />
+          <div className="cb-row">
+            <div className="cb-sign" />
+            <span className="cb-cvv">CVV •••</span>
+          </div>
+          <div className="cb-num">{shown ? formatCardNumber(shown.number) : '•••• •••• •••• ' + (a.last4 || '••••')}</div>
+          <div className="cb-foot">
+            <span>{shown ? 'Berlaku ' + (shown.exp || '—') : a.institution || a.name}</span>
+            <span>{canReveal ? (shown ? 'Ketuk untuk tutup' : 'Ketuk untuk lihat nomor') : 'Nomor belum disimpan'}</span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

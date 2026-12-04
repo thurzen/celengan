@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Plus, ArrowUpDown, ChevronUp, ChevronDown, Trash2, Archive, RotateCcw, Upload, Download, FileSpreadsheet, Tag, HardDrive, ShieldCheck } from 'lucide-react';
+import { Share2, Cloud, Plus, ArrowUpDown, ChevronUp, ChevronDown, Trash2, Archive, RotateCcw, Upload, Download, FileSpreadsheet, Tag, HardDrive, ShieldCheck } from 'lucide-react';
 import { useStore, ASSET_KINDS, kindsOf, ACCOUNT_TYPES } from './store.jsx';
 import { useNav, PageHeader, SheetHeader, Field, Confirm, toast, Segmented, ColorPicker, CardVisual, Empty } from './ui.jsx';
 import { uid, todayStr, parseAmount, fmt } from './lib.js';
 import { PALETTE } from './designs.js';
-import { BackupPage, shareBackup } from './backup.jsx';
+import { BackupPage, shareBackup, restoreFrom } from './backup.jsx';
+import { ImportPage, exportXlsx } from './importer.jsx';
+import { RecoverCard } from './safety.jsx';
 import { isNative, nativeShare } from './native.jsx';
 
 const move = (arr, i, d) => {
@@ -266,46 +268,45 @@ function download(name, text, type) {
 }
 
 export function ImportExportPage() {
-  const { state, setSettings, cat, acc } = useStore();
+  const { state, setSettings, dispatch } = useStore();
   const nav = useNav();
-  const exportCSV = () => {
-    const rows = [['tanggal', 'jenis', 'nominal', 'akun', 'akun_tujuan', 'kategori', 'catatan']];
-    for (const t of [...state.txns].sort((a, b) => (a.date < b.date ? -1 : 1)))
-      rows.push([t.date, t.type, t.amount, acc(t.accountId)?.name || '', acc(t.toAccountId)?.name || '', t.categoryId ? cat(t.categoryId).name : '', t.note || '']);
-    download(`celengan-transaksi-${todayStr()}.csv`, rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n'), 'text/csv');
-  };
   const counts = [
     ['💳', 'Kartu', state.accounts.length],
     ['🗓️', 'Tagihan', state.bills.length],
     ['🧾', 'Transaksi', state.txns.length],
     ['📈', 'Aset & target', state.assets.length + state.goals.length],
   ];
+  const Row = ({ icon: I, color, title, sub, onClick, children }) => (
+    <button className="set-row set-link" onClick={onClick}>
+      <span className="set-ico" style={{ '--c': color }}><I size={17} /></span>
+      <div className="grow"><div className="strong">{title}</div><small className="muted">{sub}</small></div>
+      {children}
+    </button>
+  );
   return (
     <div className="screen">
       <PageHeader title="Ekspor & impor" />
+      <div className="section-title">Dari laptop / komputer</div>
       <div className="card list">
-        <button className="cat-row" onClick={() => shareBackup(nav, state, setSettings)}>
-          <Upload size={18} />
-          <div className="grow"><div className="strong">Ekspor backup terenkripsi</div><small className="muted">Satu file berisi semua di bawah, dikunci PIN</small></div>
-        </button>
-        <button className="cat-row" onClick={() => nav.page(() => <BackupPage />)}>
-          <Download size={18} />
-          <div className="grow"><div className="strong">Impor backup</div><small className="muted">Dari file atau Google Drive</small></div>
-        </button>
-        <label className="cat-row">
-          <FileSpreadsheet size={18} />
-          <div className="grow"><div className="strong">Impor riwayat CSV</div><small className="muted">Dari bank, Excel, atau aplikasi lain</small></div>
-          <input type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) f.text().then((t) => nav.sheet(() => <CsvImport text={t} />, { tall: true })); }} />
+        <Row icon={FileSpreadsheet} color="#2f9e6b" title="Impor dari Excel / CSV" sub="Pakai template, semua data masuk sekaligus" onClick={() => nav.page(() => <ImportPage />)} />
+        <Row icon={Download} color="#0090ff" title="Ekspor semua ke Excel" sub="Kartu, transaksi, tagihan, aset, target" onClick={() => exportXlsx(state)} />
+      </div>
+      <div className="section-title">Backup & kirim ke HP lain</div>
+      <div className="card list">
+        <Row icon={Share2} color="#d6409f" title="Kirim / bagikan backup" sub="WhatsApp, Telegram, Google Drive, OneDrive… terenkripsi PIN" onClick={() => shareBackup(nav, state, setSettings, 'share')} />
+        <Row icon={Download} color="#f5a623" title="Unduh backup ke HP" sub="Simpan file .json di folder Unduhan" onClick={() => shareBackup(nav, state, setSettings, 'download')} />
+        <label className="set-row set-link">
+          <span className="set-ico" style={{ '--c': '#7a5af8' }}><Upload size={17} /></span>
+          <div className="grow"><div className="strong">Buka backup dari HP lain</div><small className="muted">Pilih file, lalu gabungkan atau ganti</small></div>
+          <input type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) f.text().then((t) => { try { restoreFrom(nav, dispatch, state, JSON.parse(t)); } catch { toast('File bukan backup Celengan'); } }); }} />
         </label>
-        <button className="cat-row" onClick={exportCSV}>
-          <FileSpreadsheet size={18} />
-          <div className="grow"><div className="strong">Ekspor transaksi (CSV)</div><small className="muted">Buka di Excel / Google Sheets</small></div>
-        </button>
+        <Row icon={Cloud} color="#0090ff" title="Google Drive otomatis" sub={state.settings.drive?.enabled ? 'Terhubung' : 'Hubungkan di Backup & Cloud'} onClick={() => nav.page(() => <BackupPage />)} />
       </div>
       <div className="section-title">Isi backup</div>
       <div className="card list">
         {counts.map(([i, l, n]) => <div key={l} className="cat-row"><span style={{ fontSize: 18 }}>{i}</span><div className="grow strong">{l}</div><b>{n}</b></div>)}
       </div>
+      <p className="muted small center">Di HP lain: buka Celengan → Pengaturan → Ekspor & impor → Buka backup dari HP lain, lalu masukkan PIN dari HP asal.</p>
     </div>
   );
 }
@@ -400,7 +401,8 @@ function CsvImport({ text }) {
 
 // ---------- data health ----------
 export function DataHealthPage() {
-  const { state } = useStore();
+  const { state, dispatch } = useStore();
+  const dispatchRef = (st) => dispatch({ type: 'replace', state: st });
   const [est, setEst] = useState(null);
   const [persist, setPersist] = useState(null);
   useEffect(() => {
@@ -432,6 +434,7 @@ export function DataHealthPage() {
           {est?.quota && <div><span>Kuota browser</span><b>{kb(est.usage || 0)} / {kb(est.quota)}</b></div>}
         </div>
       </div>
+      <RecoverCard onRestore={(st) => dispatchRef(st)} />
       <div className="section-title">Yang memakan tempat</div>
       <div className="card list">
         {parts.map(([t, s2, b]) => (

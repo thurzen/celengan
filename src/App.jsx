@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { House, CreditCard, PieChart, CalendarClock, Landmark, Plus } from 'lucide-react';
 import { useStore, demoState } from './store.jsx';
 import { useNav, Toaster, toast } from './ui.jsx';
@@ -16,9 +16,10 @@ import { applyAccent } from './appearance.jsx';
 import { useBillReminders } from './notify.jsx';
 import { installTranslator } from './i18n.jsx';
 import { Tour } from './tour.jsx';
-import { enterDemo } from './demo.jsx';
+import { enterDemo, exitDemo } from './demo.jsx';
+import { RecoverCard } from './safety.jsx';
 import { useWidgetSync, useNativeActions, InboxPage } from './native.jsx';
-import { storageKey } from './profiles.js';
+import { storageKey, activeProfileId } from './profiles.js';
 
 const TABS = [
   ['home', 'Beranda', House],
@@ -34,6 +35,7 @@ export default function App() {
   const [tab, setTab] = useState(() => sessionStorage.getItem('celengan.tab') || s.startTab || 'home');
   useEffect(() => sessionStorage.setItem('celengan.tab', tab), [tab]);
   const [sub, setSub] = useState(null);
+  const [dir, setDir] = useState('');
   const [locked, unlockApp] = useAppLock();
   const [unlockedAt, setUnlockedAt] = useState(0);
   const unlock = () => { unlockApp(); setUnlockedAt(Date.now()); };
@@ -80,10 +82,15 @@ export default function App() {
     }
   }, []);
 
+  // an emptied demo profile (bug in 2.0) must never hide the real data: go back to it
+  if (!state.onboarded && activeProfileId() === 'demo') { exitDemo(); return null; }
   if (!state.onboarded) return <Onboarding />;
   if (locked) return <LockScreen onUnlock={unlock} />;
 
   const go = (t, sb = null) => {
+    const order = TABS.map((x) => x[0]);
+    setDir(order.indexOf(t) >= order.indexOf(tab) ? 'from-right' : 'from-left');
+    navigator.vibrate?.(6);
     setTab(t);
     setSub(sb);
     window.scrollTo(0, 0);
@@ -91,7 +98,7 @@ export default function App() {
 
   return (
     <>
-      <main className="app enter" key={tab + (sub || '')}>
+      <main className={'app enter ' + dir} key={tab + (sub || '')}>
         {tab === 'home' && <HomeTab go={go} />}
         {tab === 'cards' && <CardsTab />}
         {tab === 'stats' && <StatsTab />}
@@ -108,6 +115,19 @@ export default function App() {
 // plus a compact title bar that replaces the large title.
 function Chrome({ tab, go, onAdd }) {
   const [mini, setMini] = useState(false);
+  const pill = useRef(null);
+  const [ind, setInd] = useState({ opacity: 0 });
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = pill.current?.querySelector('.dock-btn.on');
+      if (!el) return;
+      setInd({ left: el.offsetLeft, width: el.offsetWidth, opacity: 1 });
+    };
+    place();
+    const t = setTimeout(place, 560);
+    window.addEventListener('resize', place);
+    return () => { clearTimeout(t); window.removeEventListener('resize', place); };
+  }, [tab, mini]);
   const [bar, setBar] = useState(false);
   useEffect(() => {
     let last = window.scrollY, raf = 0;
@@ -132,7 +152,8 @@ function Chrome({ tab, go, onAdd }) {
     <>
       <div className={'minibar' + (bar ? ' show' : '')}>{label === 'Statistik' ? 'Pengeluaran' : label}</div>
       <nav className={'dock' + (mini ? ' mini' : '')}>
-        <div className="dock-pill" onClick={() => mini && setMini(false)}>
+        <div className="dock-pill" ref={pill} onClick={() => mini && setMini(false)}>
+          <span className="dock-ind" style={ind} />
           {TABS.map(([id, l, Icon]) => (
             <button
               key={id}
@@ -184,6 +205,7 @@ function Onboarding() {
           <img src="./icon.svg" alt="" />
         </div>
       </div>
+      <RecoverCard onRestore={(st) => dispatch({ type: 'replace', state: st })} />
       <h1>Celengan</h1>
       <p className="muted">Kartu, tagihan, anggaran, dan kekayaanmu, dalam satu dompet yang rapi. Data tersimpan di HP kamu saja.</p>
       <label className="field">
@@ -198,7 +220,7 @@ function Onboarding() {
       </label>
       <button className="btn primary wide big" onClick={start}>Mulai</button>
       <button className="btn ghost wide" onClick={demo}>
-        Lihat dulu dengan data contoh
+        Coba demo dulu
       </button>
       <Toaster />
     </div>

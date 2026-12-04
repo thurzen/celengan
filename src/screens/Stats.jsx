@@ -4,16 +4,17 @@ import { useStore, txnsBetween, toMain } from '../store.jsx';
 import { useNav, Donut, Money, Segmented, Chips, Progress, Ring, CatIcon, SheetHeader, Field, MoneyInput, toast, Bars, Empty } from '../ui.jsx';
 import { periodRange, rangeLabel, cycleRange, addDays, ymd, diffDays, clamp, fmt, pct, MONTHS, DAYS, fmtDate, addMonths } from '../lib.js';
 import { TxnGroups } from './Txn.jsx';
+import { Overview } from '../overview.jsx';
 
 export function StatsTab() {
-  const [view, setView] = useState('spend');
+  const [view, setView] = useState('overview');
   return (
     <div className="screen">
       <div className="top">
-        <h1>{view === 'spend' ? 'Pengeluaran' : 'Anggaran'}</h1>
-        <Segmented value={view} onChange={setView} options={[['spend', 'Statistik'], ['budget', 'Anggaran']]} small />
+        <h1>{{ overview: 'Ringkasan', spend: 'Pengeluaran', budget: 'Anggaran' }[view]}</h1>
       </div>
-      {view === 'spend' ? <Spending /> : <Budget />}
+      <Segmented value={view} onChange={setView} options={[['overview', 'Ringkasan'], ['spend', 'Statistik'], ['budget', 'Anggaran']]} />
+      {view === 'overview' ? <Overview /> : view === 'spend' ? <Spending /> : <Budget />}
     </div>
   );
 }
@@ -278,7 +279,7 @@ function Budget() {
         <div className="card hero">
           <div className="label">Sisa untuk dibelanjakan</div>
           <div className="row between baseline">
-            <Money v={left} className={'big ' + (left < 0 ? 'neg' : '')} />
+            <Money v={left} className={'big ' + (left < 0 ? 'neg' : '')} animate />
             <span className={'pill ' + status.cls}>{status.label}</span>
           </div>
           <Progress value={spentBudgeted} max={totalBudget} marker={isCurrent ? timeFrac : null} color={status.color} h={10} />

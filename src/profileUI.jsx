@@ -55,7 +55,7 @@ export function ProfileSheet() {
       {active === 'demo' ? (
         <button className="btn primary wide" onClick={exitDemo}><FlaskConical size={17} /> Keluar demo, kembali ke datamu</button>
       ) : (
-        <button className="btn ghost wide" onClick={() => enterDemo(state)}><FlaskConical size={17} /> Lihat data contoh</button>
+        <button className="btn ghost wide" onClick={() => enterDemo(state)}><FlaskConical size={17} /> Coba demo</button>
       )}
       <p className="muted small center">Setiap profil punya kartu, transaksi, tagihan, dan aset sendiri. PIN, Face ID, dan Google Drive ikut dipakai bersama.</p>
     </div>

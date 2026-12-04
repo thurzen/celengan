@@ -247,8 +247,32 @@ export function SheetHeader({ title, right }) {
   );
 }
 
-export function Money({ v, cur, compact, sign, className = '', style, color }) {
+// numbers glide to their new value instead of jumping
+export function useCountUp(target, ms = 650) {
+  const [v, setV] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    const start = performance.now(), a = from.current, b = target;
+    if (a === b) return;
+    let raf;
+    const tick = (now) => {
+      const p = Math.min(1, (now - start) / ms);
+      const e = 1 - Math.pow(1 - p, 4);
+      const x = a + (b - a) * e;
+      setV(p < 1 ? x : b);
+      from.current = p < 1 ? x : b;
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return v;
+}
+
+export function Money({ v: target, cur, compact, sign, className = '', style, color, animate }) {
   const { s } = useStore();
+  const counted = useCountUp(target);
+  const v = animate ? Math.round(counted) : target;
   const cls = color ? (v > 0 ? 'pos' : v < 0 ? 'neg' : '') : '';
   return (
     <span className={`money ${cls} ${className}`} style={style}>

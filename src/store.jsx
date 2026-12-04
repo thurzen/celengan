@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useCallback } from 'react';
+import { snapshot, dailySnapshot } from './safety.jsx';
 import { uid, todayStr, ymd, addDays, monthKey, parseD, addMonths, fmtPrefs } from './lib.js';
 
 import { storageKey } from './profiles.js';
@@ -97,10 +98,10 @@ function reducer(state, a) {
       // a.bill, a.period, a.accountId, a.amount, a.date
       const txn = {
         id: uid(),
-        type: 'expense',
+        type: a.bill.kind === 'receivable' ? 'income' : 'expense',
         amount: a.amount,
         accountId: a.accountId,
-        categoryId: a.bill.categoryId || 'tagihan',
+        categoryId: a.bill.kind === 'receivable' ? 'lainnya-in' : a.bill.categoryId || 'tagihan',
         note: a.bill.name,
         date: a.date || todayStr(),
         billId: a.bill.id,
@@ -334,13 +335,25 @@ function mulberry(a) {
 const Ctx = createContext(null);
 
 export function StoreProvider({ children }) {
-  const [state, dispatch] = useReducer(reducer, null, load);
+  const [state, rawDispatch] = useReducer(reducer, null, load);
+  const latest = useRef(state);
+  latest.current = state;
+  // keep a copy on the phone before anything replaces the data
+  const dispatch = useCallback((a) => {
+    if (a.type === 'replace') snapshot(KEY, latest.current, 'sebelum diganti');
+    rawDispatch(a);
+  }, []);
 
   const bal = useMemo(() => computeBalances(state), [state.accounts, state.txns]);
   const worth = useMemo(() => computeWorth(state, bal), [state, bal]);
 
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch {
+      // storage full: keep going in memory, the data health page explains how to free space
+    }
+    dailySnapshot(KEY, state);
   }, [state]);
 
   // record this month's net worth snapshot
@@ -382,7 +395,7 @@ export { empty as emptyState, KEY as STORAGE_KEY };
 
 // true while the sample data is loaded (older installs: recognised by the sample accounts)
 export const isDemo = (state) =>
-  !!state.demo || state.accounts.some((a) => a.institution === 'Jago' && a.last4 === '1190' && a.name === 'Kantong Harian');
+  !!state.demo;
 
 // wipe the sample data but keep the PIN, Google Drive link and look & feel
 export function leaveDemoState(state) {

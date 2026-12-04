@@ -83,7 +83,7 @@ function NetWorth() {
           <HideToggle />
         </div>
         <div className="row between baseline">
-          <Money v={worth.net} className="big" />
+          <Money v={worth.net} className="big" animate />
           {change != null && (
             <span className={'delta ' + (change >= 0 ? 'good' : 'bad')}>
               {change >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />} {pct(Math.abs(change), 1)}
@@ -141,7 +141,7 @@ function AssetGroup({ kind }) {
       <PageHeader title={meta.label} right={kind !== 'accounts' && kind !== 'credit' ? <button className="icon-btn" onClick={() => nav.sheet(() => <AssetEditor kind={kind} />, { tall: true })} aria-label="Tambah"><Plus size={20} /></button> : null} />
       <div className="card hero">
         <div className="label">Total</div>
-        <Money v={total} className="big" />
+        <Money v={total} className="big" animate />
       </div>
       <div className="card list">
         {rows.map((r) => (
@@ -256,7 +256,7 @@ function Goals() {
       <div className="card hero">
         <div className="label">Terkumpul</div>
         <div className="row between baseline">
-          <Money v={total} className="big" />
+          <Money v={total} className="big" animate />
           <span className="badge">{pct((total / (target || 1)) * 100)}</span>
         </div>
         <Progress value={total} max={target} />
@@ -303,7 +303,7 @@ function GoalDetail({ id }) {
           <span style={{ fontSize: 40 }}>{g.icon}</span>
           <b>{pct((saved / g.target) * 100)}</b>
         </Ring>
-        <Money v={saved} className="big mt12" />
+        <Money v={saved} className="big mt12" animate />
         <small className="muted">dari <Money v={g.target} /></small>
         <div className="kv mt12 wide">
           <div><span>Kurang</span><Money v={left} /></div>

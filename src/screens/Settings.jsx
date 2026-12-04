@@ -20,7 +20,7 @@ import { Tour } from '../tour.jsx';
 import { LanguagePage, LANGS, useT } from '../i18n.jsx';
 import { isNative, NativeAutomation } from '../native.jsx';
 
-export const VERSION = '2.0';
+export const VERSION = '2.2';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -66,7 +66,7 @@ export function Settings() {
       <div className="card list">
         <div className="set-row">
           <span className="set-ico" style={{ '--c': '#d6409f' }}><Wand2 size={17} /></span>
-          <span className="grow"><span className="strong">{t('Data contoh')}</span><small className="muted block">{demoOn ? t('Matikan untuk kembali ke datamu') : t('Lihat aplikasi dengan data contoh, datamu tetap aman')}</small></span>
+          <span className="grow"><span className="strong">{t('Coba demo')}</span><small className="muted block">{demoOn ? t('Matikan untuk kembali ke datamu') : t('Lihat semua fitur dengan isi contoh, datamu tetap aman')}</small></span>
           <label className="toggle-row"><input type="checkbox" checked={demoOn} onChange={toggleDemo} /></label>
         </div>
         <Item icon={Sparkles} color="#f5a623" title={t('Putar ulang tur aplikasi')} onClick={() => nav.sheet(() => <Tour />, { tall: true })} />
@@ -316,8 +316,9 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['2.2', ['Pengaman data: salinan otomatis harian + sebelum data diganti, bisa dikembalikan', 'Perbaikan bug demo yang menyembunyikan data asli', 'Coba demo di profil terpisah', 'Impor dari Excel / CSV dengan template', 'Ekspor semua ke Excel', 'Kirim backup ke HP lain (WA, Telegram, Drive), gabungkan atau ganti', 'Dasbor Ringkasan', 'Saran tagihan rutin & peringatan tagihan naik/turun', 'Jenis tagihan: KPR, Utang, Piutang', 'Kartu bisa dibalik untuk melihat nomor', 'Animasi pegas yang lebih halus, tab meluncur, angka bergulir']],
   ['2.0', ['Profil Pribadi / Bisnis', 'Pilihan bahasa: Indonesia, English, 中文, 日本語, Español', 'Streak harian 🔥', 'Tampilan: warna aksen, gaya tumpukan kartu, desimal, simbol, warna nominal', 'Keypad kalkulator', 'Halaman awal pilihan', 'Kategori bergaya grid + kategori aset sendiri', 'Aturan kategori otomatis', 'Impor CSV', 'Kesehatan data', 'Harga kripto otomatis', 'Pengingat tagihan', 'Tur aplikasi']],
-  ['1.5', ['Face ID / sidik jari', 'Harga emas & kurs otomatis', 'Keluar dari data contoh']],
+  ['1.5', ['Face ID / sidik jari', 'Harga emas & kurs otomatis', 'Keluar dari demo']],
   ['1.4', ['Backup terenkripsi + Google Drive otomatis', 'Pengingat backup 3 hari']],
   ['1.3', ['PIN & kunci aplikasi', 'Nomor kartu terenkripsi', 'Foto kartu asli']],
   ['1.2', ['Animasi ala iOS', 'Preset kartu bank']],
