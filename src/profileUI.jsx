@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Check, Plus, Pencil, Trash2 } from 'lucide-react';
+import { Check, Plus, Pencil, Trash2, FlaskConical } from 'lucide-react';
+import { enterDemo, exitDemo } from './demo.jsx';
 import { useStore, emptyState, computeBalances, computeWorth } from './store.jsx';
 import { useNav, SheetHeader, Field, Confirm, toast } from './ui.jsx';
 import { fmt } from './lib.js';
@@ -29,7 +30,7 @@ export function ProfileSheet() {
         <small className="muted">{(PROFILE_KINDS[cur.kind] || PROFILE_KINDS.other).label} · hanya di HP ini</small>
       </div>
       <div className="card list">
-        {profiles.map((p) => {
+        {profiles.filter((p) => p.id !== 'demo' || p.id === active).map((p) => {
           const nw = p.id === active ? worth.net : worthOf(readProfileState(p.id));
           return (
             <div key={p.id} className="cat-row">
@@ -51,6 +52,11 @@ export function ProfileSheet() {
       <button className="btn ghost wide" onClick={() => nav.sheet(() => <ProfileEditor />)}>
         <Plus size={17} /> Profil baru
       </button>
+      {active === 'demo' ? (
+        <button className="btn primary wide" onClick={exitDemo}><FlaskConical size={17} /> Keluar demo, kembali ke datamu</button>
+      ) : (
+        <button className="btn ghost wide" onClick={() => enterDemo(state)}><FlaskConical size={17} /> Lihat data contoh</button>
+      )}
       <p className="muted small center">Setiap profil punya kartu, transaksi, tagihan, dan aset sendiri. PIN, Face ID, dan Google Drive ikut dipakai bersama.</p>
     </div>
   );

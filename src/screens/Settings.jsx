@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { SecuritySettings } from '../pin.jsx';
 import { BackupPage } from '../backup.jsx';
-import { DemoBanner } from '../demo.jsx';
+import { DemoBanner, enterDemo, exitDemo, inDemoProfile } from '../demo.jsx';
 import { useStore, emptyState, demoState, isDemo, leaveDemoState } from '../store.jsx';
 import { useNav, PageHeader, Field, MoneyInput, Confirm, toast } from '../ui.jsx';
 import { CURRENCIES, fmt } from '../lib.js';
@@ -41,19 +41,10 @@ export function Settings() {
   const demoOn = activeProfileId() === 'demo' || isDemo(state);
 
   const toggleDemo = () => {
-    if (demoOn) {
-      if (activeProfileId() === 'demo') { deleteProfile('demo'); return; }
-      setTimeout(() => nav.closeAll(), 50);
-      setTimeout(() => dispatch({ type: 'replace', state: leaveDemoState(state) }), 300);
-      return;
-    }
-    // sample data lives in its own profile, so real data is never touched
-    const d = demoState();
-    d.security = state.security;
-    d.settings = { ...d.settings, theme: s.theme, accent: s.accent, lang: s.lang, drive: undefined };
-    localStorage.setItem(keyFor('demo'), JSON.stringify(d));
-    if (!listProfiles().some((p) => p.id === 'demo')) saveProfiles([...listProfiles(), { id: 'demo', name: 'Contoh', kind: 'other' }]);
-    switchProfile('demo');
+    if (!demoOn) return enterDemo(state);
+    if (inDemoProfile()) return exitDemo();
+    setTimeout(() => nav.closeAll(), 50);
+    setTimeout(() => dispatch({ type: 'replace', state: leaveDemoState(state) }), 300);
   };
 
   return (
@@ -74,7 +65,7 @@ export function Settings() {
       <div className="card list">
         <div className="set-row">
           <span className="set-ico" style={{ '--c': '#d6409f' }}><Wand2 size={17} /></span>
-          <span className="grow strong">{t('Data contoh')}</span>
+          <span className="grow"><span className="strong">{t('Data contoh')}</span><small className="muted block">{demoOn ? t('Matikan untuk kembali ke datamu') : t('Lihat aplikasi dengan data contoh, datamu tetap aman')}</small></span>
           <label className="toggle-row"><input type="checkbox" checked={demoOn} onChange={toggleDemo} /></label>
         </div>
         <Item icon={Sparkles} color="#f5a623" title={t('Putar ulang tur aplikasi')} onClick={() => nav.sheet(() => <Tour />, { tall: true })} />

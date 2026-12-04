@@ -16,6 +16,8 @@ import { applyAccent } from './appearance.jsx';
 import { useBillReminders } from './notify.jsx';
 import { installTranslator } from './i18n.jsx';
 import { Tour } from './tour.jsx';
+import { enterDemo } from './demo.jsx';
+import { storageKey } from './profiles.js';
 
 const TABS = [
   ['home', 'Beranda', House],
@@ -152,16 +154,18 @@ function Onboarding() {
   const { dispatch, state } = useStore();
   const [name, setName] = useState('');
   const [payday, setPayday] = useState(25);
-  const start = () => {
-    dispatch({
-      type: 'replace',
-      state: {
-        ...state,
-        onboarded: true,
-        settings: { ...state.settings, name: name.trim(), payday },
-        accounts: [{ id: uid(), name: 'Dompet', institution: 'Tunai', type: 'cash', design: 'kertas', opening: 0, currency: 'IDR', createdAt: Date.now() }],
-      },
-    });
+  const ready = () => ({
+    ...state,
+    onboarded: true,
+    settings: { ...state.settings, name: name.trim(), payday },
+    accounts: [{ id: uid(), name: 'Dompet', institution: 'Tunai', type: 'cash', design: 'kertas', opening: 0, currency: 'IDR', createdAt: Date.now() }],
+  });
+  const start = () => dispatch({ type: 'replace', state: ready() });
+  // sample data opens in its own profile; your (still empty) profile is waiting when you leave
+  const demo = () => {
+    const st = ready();
+    localStorage.setItem(storageKey(), JSON.stringify(st));
+    enterDemo(st);
   };
   return (
     <div className="onb">
@@ -186,7 +190,7 @@ function Onboarding() {
         </select>
       </label>
       <button className="btn primary wide big" onClick={start}>Mulai</button>
-      <button className="btn ghost wide" onClick={() => { dispatch({ type: 'replace', state: demoState() }); toast('Data contoh dimuat'); }}>
+      <button className="btn ghost wide" onClick={demo}>
         Lihat dulu dengan data contoh
       </button>
       <Toaster />

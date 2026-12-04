@@ -1,18 +1,47 @@
 import { FlaskConical } from 'lucide-react';
-import { useStore, isDemo, leaveDemoState } from './store.jsx';
+import { useStore, isDemo, leaveDemoState, demoState } from './store.jsx';
 import { useNav, Confirm, toast } from './ui.jsx';
+import { activeProfileId, listProfiles, saveProfiles, keyFor, switchProfile } from './profiles.js';
+
+// Sample data lives in its own hidden profile ("demo"), so the real data is never touched.
+// Leaving it goes back to the profile you came from, exactly as you left it.
+const FROM = 'celengan.demoFrom';
+export const inDemoProfile = () => activeProfileId() === 'demo';
+
+export function enterDemo(state) {
+  const s = state.settings;
+  const d = demoState();
+  d.security = state.security;
+  d.settings = { ...d.settings, theme: s.theme, accent: s.accent, lang: s.lang, tourDone: true };
+  localStorage.setItem(keyFor('demo'), JSON.stringify(d));
+  if (!listProfiles().some((p) => p.id === 'demo')) saveProfiles([...listProfiles(), { id: 'demo', name: 'Contoh', kind: 'other' }]);
+  localStorage.setItem(FROM, activeProfileId());
+  switchProfile('demo');
+}
+
+export function exitDemo() {
+  const back = localStorage.getItem(FROM);
+  const target = back && back !== 'demo' && listProfiles().some((p) => p.id === back) ? back : 'main';
+  localStorage.removeItem(keyFor('demo'));
+  saveProfiles(listProfiles().filter((p) => p.id !== 'demo'));
+  localStorage.removeItem(FROM);
+  switchProfile(target);
+}
 
 // Banner shown while the sample data is in use, with a way out
 export function DemoBanner() {
   const { state, dispatch } = useStore();
   const nav = useNav();
-  if (!isDemo(state)) return null;
-  const leave = () =>
+  const demoProfile = inDemoProfile();
+  if (!demoProfile && !isDemo(state)) return null;
+  const leave = () => {
+    if (demoProfile) return exitDemo();
+    // older installs had the sample data in the main profile: clear it there
     nav.sheet(() => (
       <Confirm
         title="Keluar dari data contoh?"
-        body="Semua data contoh dihapus dan kamu mulai dari awal dengan data sendiri. PIN, koneksi Google Drive, dan tema tetap disimpan."
-        yes="Mulai pakai data asli"
+        body="Data contoh ada di profil utamamu (dari versi lama), jadi akan dihapus dan kamu mulai dengan data sendiri. PIN, Google Drive, dan tema tetap disimpan."
+        yes="Hapus data contoh"
         danger={false}
         onYes={() => {
           setTimeout(() => nav.closeAll(), 300);
@@ -24,6 +53,7 @@ export function DemoBanner() {
         }}
       />
     ));
+  };
   return (
     <div className="demo-banner">
       <FlaskConical size={17} />

@@ -383,6 +383,10 @@ const D = {
   'Kartu, tagihan, dan lainnya': ['Cards, bills and the rest', '卡片、账单等', 'カード・請求など', 'Tarjetas, facturas y más'],
   'Aset & target': ['Assets & goals', '资产与目标', '資産と目標', 'Activos y metas'],
   'Riwayat kekayaan': ['Net worth history', '净资产历史', '純資産の履歴', 'Historial de patrimonio'],
+  'Matikan untuk kembali ke datamu': ['Turn off to return to your data', '关闭以返回你的数据', 'オフにすると自分のデータに戻ります', 'Desactiva para volver a tus datos'],
+  'Lihat aplikasi dengan data contoh, datamu tetap aman': ['Try the app with sample data, your data stays safe', '用示例数据体验，你的数据保持不变', 'サンプルで試せます。データはそのまま', 'Prueba con datos de ejemplo, los tuyos quedan a salvo'],
+  'Lihat data contoh': ['View sample data', '查看示例数据', 'サンプルデータを見る', 'Ver datos de ejemplo'],
+  'Keluar demo, kembali ke datamu': ['Exit demo, back to your data', '退出演示，返回你的数据', 'デモを終了して戻る', 'Salir de la demo'],
   // default categories
   'Makan & Minum': ['Food & drink', '餐饮', '飲食', 'Comida y bebida'],
   'Belanja': ['Shopping', '购物', '買い物', 'Compras'],

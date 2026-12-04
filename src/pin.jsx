@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Delete, Lock, ShieldCheck, ScanFace } from 'lucide-react';
-import { bioAvailable, bioLabel, enrollBio, unlockWithBio } from './bio.js';
+import { bioAvailable, bioLabel, enrollBio, unlockWithBio, bioError } from './bio.js';
 import { storageKey } from './profiles.js';
 import { useStore } from './store.jsx';
 import { useNav, PageHeader, Confirm, toast } from './ui.jsx';
@@ -117,19 +117,21 @@ export function LockScreen({ onUnlock }) {
   const [fails, setFails] = useState(0);
   const bio = state.security?.bio;
   const tryBio = bio
-    ? async () => {
+    ? async (manual) => {
         try {
           const r = await unlockWithBio(bio, state.security.lock);
           if (r.key) setSessionKey(r.key);
           onUnlock(r.key || null);
-        } catch { /* cancelled */ }
+        } catch (e) {
+          if (manual === true) toast(bioError(e));
+        }
       }
     : null;
-  useEffect(() => { tryBio?.(); }, []);
+  useEffect(() => { tryBio?.(false); }, []);
   return (
     <div className="lockscreen">
       <PinPad
-        onBio={tryBio}
+        onBio={tryBio && (() => tryBio(true))}
         title="Celengan terkunci"
         sub={fails >= 3 ? `PIN salah ${fails}×. Lupa PIN? Pulihkan dari cadangan setelah hapus data aplikasi.` : 'Masukkan PIN untuk membuka'}
         icon={<img src="./icon.svg" alt="" width={56} height={56} style={{ borderRadius: 16 }} />}
@@ -312,10 +314,12 @@ function BioCard({ sec, setSec }) {
   const nav = useNav();
   const [avail, setAvail] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
   useEffect(() => { bioAvailable().then(setAvail); }, []);
   if (avail === null) return null;
   const on = !!sec.bio;
   const toggle = async () => {
+    setErr('');
     if (on) { setSec({ bio: undefined }); toast(bioLabel() + ' dimatikan'); return; }
     const r = await askPin(nav, sec.lock, 'Masukkan PIN', 'Sekali saja, untuk menghubungkan ' + bioLabel(), { raw: true });
     if (!r) return;
@@ -326,7 +330,7 @@ function BioCard({ sec, setSec }) {
       setSec({ bio });
       toast(bio.wrappedPin ? bioLabel() + ' aktif ✓' : bioLabel() + ' aktif untuk membuka aplikasi');
     } catch (e) {
-      toast(e?.name === 'NotAllowedError' ? 'Dibatalkan' : 'Perangkat ini tidak mendukung');
+      setErr(bioError(e));
     }
     setBusy(false);
   };
@@ -343,6 +347,12 @@ function BioCard({ sec, setSec }) {
             ? 'Aktif untuk membuka aplikasi. Untuk backup dan melihat nomor kartu, HP ini masih meminta PIN.'
             : 'Dipakai menggantikan PIN untuk membuka aplikasi, backup, dan melihat nomor kartu. PIN tetap jadi cadangan.'}
       </small>
+      {err && <small className="bad-text block">{err}</small>}
+      {on && <button className="btn ghost sm mt8" onClick={async () => {
+        setErr('');
+        try { const r = await unlockWithBio(sec.bio, sec.lock); toast(r.key ? 'Berhasil ✓ (bisa menggantikan PIN)' : 'Berhasil ✓ (hanya untuk membuka aplikasi)'); }
+        catch (e) { setErr(bioError(e)); }
+      }}>Tes {bioLabel()}</button>}
     </div>
   );
 }

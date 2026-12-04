@@ -27,7 +27,7 @@ async function assert(bio) {
     publicKey: {
       challenge: rnd(32),
       rpId: location.hostname,
-      allowCredentials: [{ type: 'public-key', id: unb64(bio.credId), transports: ['internal'] }],
+      allowCredentials: [{ type: 'public-key', id: unb64(bio.credId) }],
       userVerification: 'required',
       timeout: 60000,
       extensions: { prf: { eval: { first: unb64(bio.prfSalt) } } },
@@ -71,4 +71,15 @@ export async function unlockWithBio(bio, lock) {
     if (key) return { key };
   }
   return { ok: true };
+}
+
+// human-readable reason for a WebAuthn failure
+export function bioError(e) {
+  const n = e?.name || '';
+  if (n === 'NotAllowedError') return 'Dibatalkan, waktu habis, atau sidik jari belum didaftarkan di HP. Pastikan kunci layar + sidik jari aktif di pengaturan HP.';
+  if (n === 'InvalidStateError') return 'Sudah terdaftar di HP ini. Matikan lalu aktifkan lagi.';
+  if (n === 'NotSupportedError') return 'Browser ini belum mendukung kunci biometrik. Pakai Google Chrome.';
+  if (n === 'SecurityError') return 'Ditolak karena alamat situs. Buka Celengan dari thurzen.github.io.';
+  if (n === 'AbortError') return 'Dibatalkan.';
+  return (n ? n + ': ' : '') + (e?.message || 'Gagal');
 }
