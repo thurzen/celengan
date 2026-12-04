@@ -160,7 +160,7 @@ export function BackupPage() {
   const { state, setSettings, dispatch } = useStore();
   const nav = useNav();
   const d = state.settings.drive || {};
-  const [cid, setCid] = useState(d.clientId || '');
+  const [cid, setCid] = useState(d.clientId || drive.DEFAULT_CLIENT_ID);
   const [busy, setBusy] = useState('');
 
   const doDrive = async (interactive) => {
