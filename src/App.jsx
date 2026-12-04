@@ -1,0 +1,175 @@
+import { useEffect, useState } from 'react';
+import { House, CreditCard, PieChart, CalendarClock, Landmark, Plus } from 'lucide-react';
+import { useStore, demoState } from './store.jsx';
+import { useNav, Toaster, toast } from './ui.jsx';
+import { uid } from './lib.js';
+import { HomeTab } from './screens/Home.jsx';
+import { CardsTab } from './screens/Cards.jsx';
+import { StatsTab } from './screens/Stats.jsx';
+import { BillsTab } from './screens/Bills.jsx';
+import { WorthTab } from './screens/Worth.jsx';
+import { AddTxn } from './screens/Txn.jsx';
+
+const TABS = [
+  ['home', 'Beranda', House],
+  ['cards', 'Kartu', CreditCard],
+  ['stats', 'Statistik', PieChart],
+  ['bills', 'Tagihan', CalendarClock],
+  ['worth', 'Kekayaan', Landmark],
+];
+
+export default function App() {
+  const { state, s, setSettings } = useStore();
+  const nav = useNav();
+  const [tab, setTab] = useState(() => sessionStorage.getItem('celengan.tab') || 'home');
+  useEffect(() => sessionStorage.setItem('celengan.tab', tab), [tab]);
+  const [sub, setSub] = useState(null);
+
+  // theme
+  useEffect(() => {
+    const apply = () => {
+      const dark = s.theme === 'dark' || (s.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0c0d10' : '#f3f2ee');
+    };
+    apply();
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [s.theme]);
+
+  // privacy on open + shared text from bank notifications (PWA share target)
+  useEffect(() => {
+    if (s.hideOnOpen) setSettings({ hide: true });
+    const p = new URLSearchParams(location.search);
+    const shared = [p.get('title'), p.get('text'), p.get('url')].filter(Boolean).join(' ');
+    if (shared && state.onboarded) {
+      history.replaceState(null, '', location.pathname);
+      setTimeout(() => nav.sheet(() => <AddTxn shared={shared} />, { tall: true }), 200);
+    } else if (p.get('add') != null && state.onboarded) {
+      history.replaceState(null, '', location.pathname);
+      setTimeout(() => nav.sheet(() => <AddTxn />, { tall: true }), 200);
+    }
+  }, []);
+
+  if (!state.onboarded) return <Onboarding />;
+
+  const go = (t, sb = null) => {
+    setTab(t);
+    setSub(sb);
+    window.scrollTo(0, 0);
+  };
+
+  return (
+    <>
+      <main className="app enter" key={tab + (sub || '')}>
+        {tab === 'home' && <HomeTab go={go} />}
+        {tab === 'cards' && <CardsTab />}
+        {tab === 'stats' && <StatsTab />}
+        {tab === 'bills' && <BillsTab />}
+        {tab === 'worth' && <WorthTab key={sub || 'w'} initial={sub} />}
+      </main>
+      <Chrome tab={tab} go={go} onAdd={() => nav.sheet(() => <AddTxn />, { tall: true })} />
+      <Toaster />
+    </>
+  );
+}
+
+// Dock that folds down to one icon while scrolling down (unfolds on scroll up),
+// plus a compact title bar that replaces the large title.
+function Chrome({ tab, go, onAdd }) {
+  const [mini, setMini] = useState(false);
+  const [bar, setBar] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY, raf = 0;
+    const on = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const y = window.scrollY;
+        document.documentElement.style.setProperty('--tc', Math.min(1, Math.max(0, y / 60)));
+        setBar(y > 64);
+        if (y < 40) setMini(false);
+        else if (y > last + 6) setMini(true);
+        else if (y < last - 10) setMini(false);
+        last = y;
+      });
+    };
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, [tab]);
+  const label = TABS.find((t) => t[0] === tab)?.[1];
+  return (
+    <>
+      <div className={'minibar' + (bar ? ' show' : '')}>{label === 'Statistik' ? 'Pengeluaran' : label}</div>
+      <nav className={'dock' + (mini ? ' mini' : '')}>
+        <div className="dock-pill" onClick={() => mini && setMini(false)}>
+          {TABS.map(([id, l, Icon]) => (
+            <button
+              key={id}
+              className={'dock-btn' + (tab === id ? ' on' : '')}
+              onClick={(e) => {
+                if (mini) { e.stopPropagation(); setMini(false); return; }
+                if (id === tab) window.scrollTo({ top: 0, behavior: 'smooth' });
+                else go(id);
+              }}
+              aria-label={l}
+            >
+              <Icon size={21} strokeWidth={tab === id ? 2.4 : 1.9} />
+              <span>{l}</span>
+            </button>
+          ))}
+        </div>
+        <button className="fab" onClick={onAdd} aria-label="Catat transaksi">
+          <Plus size={26} strokeWidth={2.6} />
+        </button>
+      </nav>
+    </>
+  );
+}
+
+function Onboarding() {
+  const { dispatch, state } = useStore();
+  const [name, setName] = useState('');
+  const [payday, setPayday] = useState(25);
+  const start = () => {
+    dispatch({
+      type: 'replace',
+      state: {
+        ...state,
+        onboarded: true,
+        settings: { ...state.settings, name: name.trim(), payday },
+        accounts: [{ id: uid(), name: 'Dompet', institution: 'Tunai', type: 'cash', design: 'kertas', opening: 0, currency: 'IDR', createdAt: Date.now() }],
+      },
+    });
+  };
+  return (
+    <div className="onb">
+      <div className="onb-art">
+        <div className="onb-card c1" />
+        <div className="onb-card c2" />
+        <div className="onb-card c3" />
+        <div className="logo-big">
+          <img src="./icon.svg" alt="" />
+        </div>
+      </div>
+      <h1>Celengan</h1>
+      <p className="muted">Kartu, tagihan, anggaran, dan kekayaanmu, dalam satu dompet yang rapi. Data tersimpan di HP kamu saja.</p>
+      <label className="field">
+        <span className="field-label">Nama panggilan</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Opsional" />
+      </label>
+      <label className="field">
+        <span className="field-label">Gajian tiap tanggal</span>
+        <select value={payday} onChange={(e) => setPayday(Number(e.target.value))}>
+          {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d === 1 ? '1 (awal bulan)' : d}</option>)}
+        </select>
+      </label>
+      <button className="btn primary wide big" onClick={start}>Mulai</button>
+      <button className="btn ghost wide" onClick={() => { dispatch({ type: 'replace', state: demoState() }); toast('Data contoh dimuat'); }}>
+        Lihat dulu dengan data contoh
+      </button>
+      <Toaster />
+    </div>
+  );
+}

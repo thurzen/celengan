@@ -1,0 +1,389 @@
+import { useMemo, useState } from 'react';
+import { Plus, Pencil, ChevronLeft, ChevronRight, ImagePlus, Trash2, Archive, Receipt, CreditCard } from 'lucide-react';
+import { useStore, ACCOUNT_TYPES, toMain } from '../store.jsx';
+import { useNav, setFlyFrom, useFlyIn, CardVisual, Money, Progress, PageHeader, SheetHeader, Field, MoneyInput, Segmented, Chips, Confirm, toast, Empty, HideToggle } from '../ui.jsx';
+import { fmt, nextDayOfMonth, diffDays, MONTHS_LONG, ymd, fileToDataURL, uid, CURRENCIES, fmtDate, pct } from '../lib.js';
+import { DESIGNS, BANK_DESIGNS, designById } from '../designs.js';
+import { TxnGroups, AddTxn } from './Txn.jsx';
+
+const FILTERS = [['all', 'Semua'], ['bank', 'Bank'], ['credit', 'Kredit'], ['ewallet', 'E-Wallet'], ['cash', 'Tunai']];
+
+export function creditInfo(a, bal) {
+  const used = Math.max(0, -(bal[a.id] || 0));
+  const limit = Number(a.limit) || 0;
+  const due = a.dueDay ? nextDayOfMonth(a.dueDay) : null;
+  return { used, limit, left: limit - used, due, daysLeft: due ? diffDays(new Date(), due) : null };
+}
+
+export function CardsTab() {
+  const { state, bal, s } = useStore();
+  const nav = useNav();
+  const [filter, setFilter] = useState('all');
+  const list = state.accounts.filter((a) => !a.archived && (filter === 'all' || a.type === filter));
+
+  const summary = useMemo(() => {
+    let money = 0, used = 0, limit = 0;
+    for (const a of list) {
+      const v = toMain(bal[a.id] || 0, a.currency, s);
+      if (a.type === 'credit') { used += Math.max(0, -v); limit += toMain(Number(a.limit) || 0, a.currency, s); }
+      else money += v;
+    }
+    return { money, used, limit };
+  }, [list, bal, s]);
+
+  const onlyCredit = filter === 'credit';
+  return (
+    <div className="screen">
+      <div className="top">
+        <h1>Kartu</h1>
+        <div className="row gap8">
+          <HideToggle />
+          <button className="icon-btn" onClick={() => nav.sheet(() => <AccountEditor />, { tall: true })} aria-label="Tambah kartu">
+            <Plus size={20} />
+          </button>
+        </div>
+      </div>
+      <Chips value={filter} onChange={setFilter} options={FILTERS} />
+
+      {list.length > 0 && (
+        <div className="card hero">
+          {onlyCredit ? (
+            <>
+              <div className="label">Sisa limit</div>
+              <div className="row between baseline">
+                <Money v={summary.limit - summary.used} className="big" />
+                <span className="badge">{pct((summary.used / (summary.limit || 1)) * 100)} terpakai</span>
+              </div>
+              <Progress value={summary.used} max={summary.limit} color={summary.used / (summary.limit || 1) > 0.7 ? 'var(--neg)' : 'var(--accent)'} />
+              <div className="row between small muted mt6">
+                <span><Money v={summary.used} /> terpakai</span>
+                <span>dari <Money v={summary.limit} /></span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="label">{filter === 'all' ? 'Saldo semua akun' : 'Total saldo'}</div>
+              <Money v={summary.money} className="big" />
+              {summary.used > 0 && (
+                <div className="row between small muted mt6">
+                  <span>Tagihan kartu kredit</span>
+                  <Money v={-summary.used} className="neg" />
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {list.length === 0 ? (
+        <Empty
+          icon="💳"
+          title={filter === 'all' ? 'Dompetmu masih kosong' : 'Belum ada di kategori ini'}
+          body="Tambahkan rekening bank, kartu kredit, e-wallet (GoPay, OVO, DANA…) atau uang tunai."
+          action={<button className="btn primary" onClick={() => nav.sheet(() => <AccountEditor preset={filter !== 'all' ? filter : 'bank'} />, { tall: true })}>Tambah akun</button>}
+        />
+      ) : (
+        <div className="stack">
+          {list.map((a, i) => {
+            const b = bal[a.id] || 0;
+            const ci = a.type === 'credit' ? creditInfo(a, bal) : null;
+            return (
+              <button key={a.id} className="stack-item" style={{ zIndex: i, '--i': i }} onClick={(e) => { setFlyFrom(e.currentTarget.querySelector('.cardv')); nav.page(() => <CardDetail id={a.id} />, { fly: true }); }}>
+                <CardVisual
+                  account={a}
+                  balanceText={
+                    s.hide ? '•••••' : ci ? `Sisa ${fmt(ci.left, { cur: a.currency, compact: true })}` : fmt(b, { cur: a.currency })
+                  }
+                />
+                {ci && ci.daysLeft != null && ci.used > 0 && (
+                  <span className={'due-tag' + (ci.daysLeft <= (s.remindDays || 3) ? ' hot' : '')}>
+                    {ci.daysLeft === 0 ? 'Jatuh tempo hari ini' : `${ci.daysLeft} hari lagi`}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function CardDetail({ id }) {
+  const { state, acc, bal, s } = useStore();
+  const nav = useNav();
+  const a = acc(id);
+  const [off, setOff] = useState(0);
+  const flyRef = useFlyIn();
+  if (!a) return <div className="screen"><PageHeader title="Akun dihapus" /></div>;
+  const now = new Date();
+  const m = new Date(now.getFullYear(), now.getMonth() + off, 1);
+  const from = ymd(m), to = ymd(new Date(m.getFullYear(), m.getMonth() + 1, 0));
+  const txns = state.txns.filter((t) => (t.accountId === id || t.toAccountId === id) && t.date >= from && t.date <= to);
+  let inflow = 0, outflow = 0;
+  for (const t of txns) {
+    if (t.type === 'income' || (t.type === 'transfer' && t.toAccountId === id)) inflow += t.type === 'transfer' ? t.toAmount ?? t.amount : t.amount;
+    else outflow += t.amount;
+  }
+  const ci = a.type === 'credit' ? creditInfo(a, bal) : null;
+  const cur = a.currency;
+
+  return (
+    <div className="screen">
+      <PageHeader
+        title={a.name}
+        sub={ACCOUNT_TYPES[a.type]?.label}
+        right={
+          <button className="icon-btn" onClick={() => nav.sheet(() => <AccountEditor account={a} />, { tall: true })} aria-label="Ubah">
+            <Pencil size={18} />
+          </button>
+        }
+      />
+      <div className="detail-card" ref={flyRef}>
+        <CardVisual account={a} />
+      </div>
+
+      {ci ? (
+        <div className="card hero">
+          <div className="label">Sisa limit</div>
+          <div className="row between baseline">
+            <Money v={ci.left} cur={cur} className="big" />
+            <span className="badge">{pct((ci.used / (ci.limit || 1)) * 100)} terpakai</span>
+          </div>
+          <Progress value={ci.used} max={ci.limit} color={ci.used / (ci.limit || 1) > 0.7 ? 'var(--neg)' : 'var(--accent)'} />
+          <div className="row between small muted mt6">
+            <span><Money v={ci.used} cur={cur} /> terpakai</span>
+            <span>dari <Money v={ci.limit} cur={cur} /></span>
+          </div>
+          {ci.due && (
+            <div className="subcard row between">
+              <div>
+                <div className="label">Tagihan berjalan</div>
+                <Money v={ci.used} cur={cur} className="mid" />
+              </div>
+              <div className="right">
+                <div className="strong">Jatuh tempo {fmtDate(ci.due)}</div>
+                <span className={'pill ' + (ci.daysLeft <= (s.remindDays || 3) ? 'warn' : 'soft')}>
+                  {ci.daysLeft === 0 ? 'Hari ini' : `${ci.daysLeft} hari lagi`}
+                </span>
+              </div>
+            </div>
+          )}
+          <div className="row gap8 mt12">
+            <button
+              className="btn primary grow"
+              onClick={() => {
+                const src = state.accounts.find((x) => x.type === 'bank' && !x.archived);
+                nav.sheet(() => <AddTxn initial={{ type: 'transfer', accountId: src?.id, toAccountId: a.id, amount: ci.used, note: 'Bayar ' + a.name }} />, { tall: true });
+              }}
+            >
+              <CreditCard size={17} /> Bayar tagihan
+            </button>
+            <button className="btn ghost grow" onClick={() => nav.sheet(() => <AddTxn initial={{ accountId: a.id }} />, { tall: true })}>
+              <Receipt size={17} /> Catat
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="card hero">
+          <div className="label">Saldo</div>
+          <Money v={bal[a.id] || 0} cur={cur} className="big" />
+          <div className="grid2 mt12">
+            <div className="subcard">
+              <div className="label">Masuk {MONTHS_LONG[m.getMonth()]}</div>
+              <Money v={inflow} cur={cur} className="mid pos" />
+            </div>
+            <div className="subcard">
+              <div className="label">Keluar {MONTHS_LONG[m.getMonth()]}</div>
+              <Money v={outflow} cur={cur} className="mid" />
+            </div>
+          </div>
+          <button className="btn ghost wide mt12" onClick={() => nav.sheet(() => <AddTxn initial={{ accountId: a.id }} />, { tall: true })}>
+            <Receipt size={17} /> Catat transaksi
+          </button>
+        </div>
+      )}
+
+      <div className="month-nav">
+        <button className="icon-btn sm ghost" onClick={() => setOff(off - 1)} aria-label="Bulan sebelumnya"><ChevronLeft size={18} /></button>
+        <b>{MONTHS_LONG[m.getMonth()]} {m.getFullYear()}</b>
+        <button className="icon-btn sm ghost" disabled={off >= 0} onClick={() => setOff(off + 1)} aria-label="Bulan berikutnya"><ChevronRight size={18} /></button>
+      </div>
+      <TxnGroups txns={txns} showAccount={false} />
+    </div>
+  );
+}
+
+export function AccountEditor({ account, preset = 'bank' }) {
+  const { state, upsert, dispatch, bal, s } = useStore();
+  const nav = useNav();
+  const editing = !!account;
+  const [f, setF] = useState(
+    account || { name: '', institution: '', type: preset, last4: '', design: DESIGNS[(state.accounts.length * 3) % DESIGNS.length].id, currency: s.currency, limit: 0, statementDay: 20, dueDay: 5, opening: 0 },
+  );
+  const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
+  const [dtab, setDtab] = useState(account && !BANK_DESIGNS.some((d) => d.id === account.design) ? 'own' : 'bank');
+  const [q, setQ] = useState('');
+  const curBal = editing ? bal[account.id] || 0 : 0;
+  // what the user types: current balance (or current credit used)
+  const [current, setCurrent] = useState(editing ? (f.type === 'credit' ? Math.max(0, -curBal) : curBal) : 0);
+
+  const save = () => {
+    if (!f.name.trim() && !f.institution.trim()) return toast('Beri nama dulu');
+    const item = { ...f, name: f.name.trim() || f.institution.trim(), institution: f.institution.trim() };
+    if (editing) {
+      // shift opening balance so the computed balance equals what the user typed
+      const target = f.type === 'credit' ? -current : current;
+      const base = account.type === 'credit' ? -(Number(account.opening) || 0) : Number(account.opening) || 0;
+      const delta = target - curBal;
+      const newBase = base + delta;
+      item.opening = f.type === 'credit' ? -newBase : newBase;
+    } else {
+      item.opening = current;
+      item.id = uid();
+      item.createdAt = Date.now();
+    }
+    upsert('accounts', item);
+    nav.close();
+    toast(editing ? 'Tersimpan' : 'Akun ditambahkan');
+  };
+
+  const pickPhoto = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const url = await fileToDataURL(file, 900);
+      setF((x) => ({ ...x, photo: url }));
+    } catch {
+      toast('Gagal membaca foto');
+    }
+  };
+
+  const used = editing && state.txns.some((t) => t.accountId === account.id || t.toAccountId === account.id);
+
+  return (
+    <div className="pad">
+      <SheetHeader title={editing ? 'Ubah akun' : 'Akun baru'} />
+      <div className="preview-card">
+        <CardVisual account={{ ...f, name: f.name || 'Nama akun', institution: f.institution }} balanceText={fmt(current, { cur: f.currency, compact: true })} />
+      </div>
+      <Segmented value={f.type} onChange={set('type')} options={Object.entries(ACCOUNT_TYPES).map(([k, v]) => [k, v.short])} />
+      <div className="grid2">
+        <Field label="Bank / penyedia">
+          <input value={f.institution} onChange={set('institution')} placeholder={f.type === 'ewallet' ? 'GoPay, OVO, DANA…' : f.type === 'cash' ? 'Tunai' : 'BCA, Mandiri…'} />
+        </Field>
+        <Field label="Nama">
+          <input value={f.name} onChange={set('name')} placeholder="Tabungan utama" />
+        </Field>
+      </div>
+      <div className="grid2">
+        {f.type !== 'cash' && (
+          <Field label="4 digit terakhir" hint="Untuk mengenali SMS bank">
+            <input inputMode="numeric" maxLength={4} value={f.last4 || ''} onChange={(e) => set('last4')(e.target.value.replace(/\D/g, ''))} placeholder="1234" />
+          </Field>
+        )}
+        <Field label="Mata uang">
+          <select value={f.currency || s.currency} onChange={set('currency')}>
+            {Object.keys(CURRENCIES).map((c) => <option key={c} value={c}>{c} · {CURRENCIES[c].name}</option>)}
+          </select>
+        </Field>
+      </div>
+      <Field label={f.type === 'credit' ? 'Pemakaian saat ini' : editing ? 'Saldo saat ini' : 'Saldo awal'} hint={editing ? 'Ubah untuk menyesuaikan saldo dengan aplikasi bank' : null}>
+        <MoneyInput value={current} onChange={setCurrent} cur={f.currency} />
+      </Field>
+      {f.type === 'credit' && (
+        <>
+          <Field label="Limit kartu">
+            <MoneyInput value={f.limit} onChange={set('limit')} cur={f.currency} />
+          </Field>
+          <div className="grid2">
+            <Field label="Tanggal cetak tagihan">
+              <input type="number" min="1" max="31" value={f.statementDay || ''} onChange={(e) => set('statementDay')(Number(e.target.value))} />
+            </Field>
+            <Field label="Tanggal jatuh tempo">
+              <input type="number" min="1" max="31" value={f.dueDay || ''} onChange={(e) => set('dueDay')(Number(e.target.value))} />
+            </Field>
+          </div>
+        </>
+      )}
+      <div className="row between mt12">
+        <div className="field-label">Desain kartu</div>
+        <Segmented value={dtab} onChange={setDtab} options={[['bank', 'Kartu bank'], ['own', 'Desain Celengan']]} small />
+      </div>
+      {dtab === 'bank' && (
+        <>
+          <div className="search">
+            <input placeholder="Cari bank: BCA, Mandiri, Amex…" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          {Object.entries(
+            BANK_DESIGNS.filter((d) => !q || (d.bank + ' ' + d.name).toLowerCase().includes(q.toLowerCase())).reduce((g, d) => ((g[d.bank] ||= []).push(d), g), {}),
+          ).map(([bank, list]) => (
+            <div key={bank}>
+              <div className="bank-h">{bank}</div>
+              <div className="design-grid">
+                {list.map((d) => (
+                  <button
+                    key={d.id}
+                    className={'design-opt bank' + (!f.photo && f.design === d.id ? ' on' : '')}
+                    style={{ background: d.bg, color: d.fg }}
+                    onClick={() => setF((x) => ({ ...x, design: d.id, photo: null, institution: d.bank, name: x.name && !BANK_DESIGNS.some((b) => b.name === x.name) ? x.name : d.name, type: editing ? x.type : d.type }))}
+                  >
+                    <b>{d.bank}</b>
+                    <span>{d.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+      {dtab === 'own' && <div className="design-grid">
+        <label className={'design-opt photo' + (f.photo ? ' on' : '')}>
+          {f.photo ? <img src={f.photo} alt="" /> : <ImagePlus size={20} />}
+          <span>Foto sendiri</span>
+          <input type="file" accept="image/*" hidden onChange={pickPhoto} />
+        </label>
+        {DESIGNS.map((d) => (
+          <button key={d.id} className={'design-opt' + (!f.photo && f.design === d.id ? ' on' : '')} style={{ background: d.bg, color: d.fg }} onClick={() => setF((x) => ({ ...x, design: d.id, photo: null }))}>
+            <span>{d.name}</span>
+          </button>
+        ))}
+      </div>}
+
+      <button className="btn primary wide big mt16" onClick={save}>Simpan</button>
+      {editing && (
+        <div className="row gap8 mt8">
+          <button
+            className="btn ghost grow"
+            onClick={() => {
+              upsert('accounts', { id: account.id, archived: !account.archived });
+              nav.close();
+              toast(account.archived ? 'Dipulihkan' : 'Diarsipkan');
+            }}
+          >
+            <Archive size={16} /> {account.archived ? 'Pulihkan' : 'Arsipkan'}
+          </button>
+          <button
+            className="btn ghost danger grow"
+            onClick={() =>
+              nav.sheet(() => (
+                <Confirm
+                  title="Hapus akun ini?"
+                  body={used ? 'Semua transaksi yang memakai akun ini juga akan terhapus. Pilih Arsipkan jika ingin menyimpan riwayat.' : 'Akun akan dihapus.'}
+                  onYes={() => {
+                    dispatch({ type: 'set', patch: { accounts: state.accounts.filter((x) => x.id !== account.id), txns: state.txns.filter((t) => t.accountId !== account.id && t.toAccountId !== account.id) } });
+                    nav.close();
+                    setTimeout(() => nav.close(), 300);
+                    toast('Akun dihapus');
+                  }}
+                />
+              ))
+            }
+          >
+            <Trash2 size={16} /> Hapus
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
