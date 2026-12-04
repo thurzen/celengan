@@ -1,0 +1,74 @@
+// Face ID / fingerprint via WebAuthn (passkey on this device only).
+// With the PRF extension the authenticator returns a secret that only exists after a successful
+// biometric check; we use it to wrap the PIN, so biometrics can stand in for typing the PIN
+// (unlock, backups, card numbers). Without PRF, biometrics only open the lock screen.
+import { encryptText, decryptText, checkPin } from './secure.js';
+
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+
+export async function bioAvailable() {
+  try {
+    return !!(window.PublicKeyCredential && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()));
+  } catch {
+    return false;
+  }
+}
+
+export const bioLabel = () => (/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'Face ID / Touch ID' : 'Sidik jari / wajah');
+
+async function prfKey(secret) {
+  return crypto.subtle.importKey('raw', secret, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+async function assert(bio) {
+  const cred = await navigator.credentials.get({
+    publicKey: {
+      challenge: rnd(32),
+      rpId: location.hostname,
+      allowCredentials: [{ type: 'public-key', id: unb64(bio.credId), transports: ['internal'] }],
+      userVerification: 'required',
+      timeout: 60000,
+      extensions: { prf: { eval: { first: unb64(bio.prfSalt) } } },
+    },
+  });
+  return cred.getClientExtensionResults()?.prf?.results?.first || null;
+}
+
+// Register this device. Needs the PIN once so it can be wrapped for later use.
+export async function enrollBio(pin) {
+  const prfSalt = rnd(32);
+  const cred = await navigator.credentials.create({
+    publicKey: {
+      rp: { name: 'Celengan', id: location.hostname },
+      user: { id: rnd(16), name: 'celengan', displayName: 'Celengan' },
+      challenge: rnd(32),
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+      timeout: 60000,
+      extensions: { prf: { eval: { first: prfSalt } } },
+    },
+  });
+  const bio = { credId: b64(cred.rawId), prfSalt: b64(prfSalt), wrappedPin: null };
+  let secret = cred.getClientExtensionResults()?.prf?.results?.first || null;
+  const prfOn = cred.getClientExtensionResults()?.prf?.enabled !== false;
+  // some platforms (iOS) only hand out the PRF secret on a sign-in, not on creation
+  if (!secret && prfOn) {
+    try { secret = await assert(bio); } catch {}
+  }
+  if (secret) bio.wrappedPin = await encryptText(await prfKey(secret), pin);
+  return bio;
+}
+
+// Biometric check. Returns { key } (AES key, same as the PIN gives) when PRF works,
+// { ok: true } when only the identity check is available, or throws when cancelled.
+export async function unlockWithBio(bio, lock) {
+  const secret = await assert(bio);
+  if (secret && bio.wrappedPin) {
+    const pin = await decryptText(await prfKey(secret), bio.wrappedPin);
+    const key = await checkPin(lock, pin);
+    if (key) return { key };
+  }
+  return { ok: true };
+}

@@ -210,6 +210,7 @@ export function installmentIndex(bill, ref = new Date()) {
 export function demoState() {
   const s = empty();
   s.onboarded = true;
+  s.demo = true;
   s.settings.payday = 25;
   s.settings.name = '';
   const A = (o) => ({ id: uid(), createdAt: Date.now(), ...o });
@@ -374,3 +375,16 @@ export function StoreProvider({ children }) {
 
 export const useStore = () => useContext(Ctx);
 export { empty as emptyState, KEY as STORAGE_KEY };
+
+// true while the sample data is loaded (older installs: recognised by the sample accounts)
+export const isDemo = (state) =>
+  !!state.demo || state.accounts.some((a) => a.institution === 'Jago' && a.last4 === '1190' && a.name === 'Kantong Harian');
+
+// wipe the sample data but keep the PIN, Google Drive link and look & feel
+export function leaveDemoState(state) {
+  const e = empty();
+  const keep = ['theme', 'drive', 'currency', 'rates', 'ratesAt', 'goldPrice', 'goldSpot', 'goldAt', 'goldAuto', 'goldMarkup', 'marketAt'];
+  const settings = { ...e.settings };
+  for (const k of keep) if (state.settings[k] !== undefined) settings[k] = state.settings[k];
+  return { ...e, onboarded: false, security: state.security, settings };
+}

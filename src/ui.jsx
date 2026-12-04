@@ -17,13 +17,15 @@ export function NavProvider({ children }) {
   useEffect(() => {
     const onPop = () => {
       if (depth.current <= 0) return;
-      depth.current -= 1;
+      // history.go(-n) fires a single popstate: close every layer above the new depth
+      const target = Math.min(depth.current - 1, Math.max(0, history.state?.d ?? 0));
+      const n = depth.current - target;
+      depth.current = target;
       setStack((s) => {
-        const i = s.findLastIndex((e) => !e.closing);
-        if (i < 0) return s;
-        const key = s[i].key;
-        setTimeout(() => setStack((x) => x.filter((e) => e.key !== key)), DUR);
-        return s.map((e, j) => (j === i ? { ...e, closing: true } : e));
+        const open = s.filter((e) => !e.closing);
+        const closing = new Set(open.slice(Math.max(0, open.length - n)).map((e) => e.key));
+        setTimeout(() => setStack((x) => x.filter((e) => !closing.has(e.key))), DUR);
+        return s.map((e) => (closing.has(e.key) ? { ...e, closing: true } : e));
       });
     };
     window.addEventListener('popstate', onPop);
@@ -47,10 +49,14 @@ export function NavProvider({ children }) {
   const close = useCallback(() => {
     if (depth.current > 0) history.back();
   }, []);
+  const closeAll = useCallback(() => {
+    if (depth.current > 0) history.go(-depth.current);
+  }, []);
   const api = {
     page: (render, opts) => push('page', render, opts),
     sheet: (render, opts) => push('sheet', render, opts),
     close,
+    closeAll,
   };
 
   return (

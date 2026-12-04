@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Delete, Lock, ShieldCheck } from 'lucide-react';
+import { Delete, Lock, ShieldCheck, ScanFace } from 'lucide-react';
+import { bioAvailable, bioLabel, enrollBio, unlockWithBio } from './bio.js';
 import { useStore } from './store.jsx';
 import { useNav, PageHeader, Confirm, toast } from './ui.jsx';
 import { checkPin, createLock, decryptText, encryptText, setSessionKey } from './secure.js';
@@ -7,7 +8,7 @@ import { checkPin, createLock, decryptText, encryptText, setSessionKey } from '.
 const LEN = 6;
 
 // Numeric PIN pad. onSubmit(pin) returns true when accepted, false to shake & retry.
-export function PinPad({ title, sub, onSubmit, icon = <Lock size={22} /> }) {
+export function PinPad({ title, sub, onSubmit, icon = <Lock size={22} />, onBio }) {
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(false);
@@ -54,34 +55,58 @@ export function PinPad({ title, sub, onSubmit, icon = <Lock size={22} /> }) {
           ),
         )}
       </div>
+      {onBio && (
+        <button className="btn ghost bio-btn" onClick={onBio}>
+          <ScanFace size={19} /> Pakai {bioLabel()}
+        </button>
+      )}
     </div>
   );
 }
 
 // Ask for the PIN in a sheet; resolves with the AES key, or null if dismissed.
-export function askPin(nav, lock, title = 'Masukkan PIN', sub) {
+const storedBio = () => {
+  try { return JSON.parse(localStorage.getItem('celengan.v1'))?.security?.bio || null; } catch { return null; }
+};
+
+// Ask for the PIN in a sheet (or Face ID / fingerprint when set up); resolves with the AES key,
+// or null if dismissed. With { raw: true } it resolves { key, pin } and only accepts the typed PIN.
+export function askPin(nav, lock, title = 'Masukkan PIN', sub, { raw = false } = {}) {
   return new Promise((resolve) => {
     let done = false;
+    const finish = (v) => { done = true; resolve(v); nav.close(); };
+    const bio = !raw && storedBio();
+    const useBio = bio?.wrappedPin
+      ? async () => {
+          try {
+            const r = await unlockWithBio(bio, lock);
+            if (r.key) { setSessionKey(r.key); finish(r.key); }
+          } catch { /* cancelled: PIN pad stays */ }
+        }
+      : null;
     nav.sheet(() => (
       <PinSheet
         title={title}
         sub={sub}
+        onBio={useBio}
+        autoBio={!!useBio}
         onUnmount={() => !done && resolve(null)}
         onSubmit={async (pin) => {
           const key = await checkPin(lock, pin);
           if (!key) return false;
           setSessionKey(key);
-          done = true;
-          resolve(key);
-          nav.close();
+          finish(raw ? { key, pin } : key);
           return true;
         }}
       />
     ));
   });
 }
-function PinSheet({ onUnmount, ...p }) {
-  useEffect(() => onUnmount, []);
+function PinSheet({ onUnmount, autoBio, ...p }) {
+  useEffect(() => {
+    if (autoBio) p.onBio();
+    return onUnmount;
+  }, []);
   return <div className="pad"><PinPad {...p} /></div>;
 }
 
@@ -89,9 +114,21 @@ function PinSheet({ onUnmount, ...p }) {
 export function LockScreen({ onUnlock }) {
   const { state } = useStore();
   const [fails, setFails] = useState(0);
+  const bio = state.security?.bio;
+  const tryBio = bio
+    ? async () => {
+        try {
+          const r = await unlockWithBio(bio, state.security.lock);
+          if (r.key) setSessionKey(r.key);
+          onUnlock(r.key || null);
+        } catch { /* cancelled */ }
+      }
+    : null;
+  useEffect(() => { tryBio?.(); }, []);
   return (
     <div className="lockscreen">
       <PinPad
+        onBio={tryBio}
         title="Celengan terkunci"
         sub={fails >= 3 ? `PIN salah ${fails}×. Lupa PIN? Pulihkan dari cadangan setelah hapus data aplikasi.` : 'Masukkan PIN untuk membuka'}
         icon={<img src="./icon.svg" alt="" width={56} height={56} style={{ borderRadius: 16 }} />}
@@ -204,6 +241,7 @@ export function SecuritySettings() {
               </label>
             )}
           </div>
+          <BioCard sec={sec} setSec={setSec} />
           <div className="card list">
             <button
               className="cat-row"
@@ -215,7 +253,7 @@ export function SecuritySettings() {
                 if (!r) return;
                 const accounts = await reencrypt(oldKey, r.key);
                 setSessionKey(r.key);
-                dispatch({ type: 'set', patch: { accounts, security: { ...sec, lock: r.lock } } });
+                dispatch({ type: 'set', patch: { accounts, security: { ...sec, lock: r.lock, bio: undefined } } });
                 toast('PIN diganti');
               }}
             >
@@ -266,5 +304,44 @@ function NewPin({ onDone }) {
         return true;
       }}
     />
+  );
+}
+
+function BioCard({ sec, setSec }) {
+  const nav = useNav();
+  const [avail, setAvail] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { bioAvailable().then(setAvail); }, []);
+  if (avail === null) return null;
+  const on = !!sec.bio;
+  const toggle = async () => {
+    if (on) { setSec({ bio: undefined }); toast(bioLabel() + ' dimatikan'); return; }
+    const r = await askPin(nav, sec.lock, 'Masukkan PIN', 'Sekali saja, untuk menghubungkan ' + bioLabel(), { raw: true });
+    if (!r) return;
+    await new Promise((res) => setTimeout(res, 420));
+    setBusy(true);
+    try {
+      const bio = await enrollBio(r.pin);
+      setSec({ bio });
+      toast(bio.wrappedPin ? bioLabel() + ' aktif ✓' : bioLabel() + ' aktif untuk membuka aplikasi');
+    } catch (e) {
+      toast(e?.name === 'NotAllowedError' ? 'Dibatalkan' : 'Perangkat ini tidak mendukung');
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="card pad">
+      <label className="toggle-row">
+        <span className="row gap8"><ScanFace size={18} /> Buka dengan {bioLabel()}</span>
+        <input type="checkbox" checked={on} disabled={!avail || busy} onChange={toggle} />
+      </label>
+      <small className="muted">
+        {!avail
+          ? 'HP atau browser ini belum mendukung kunci biometrik untuk aplikasi web.'
+          : on && !sec.bio.wrappedPin
+            ? 'Aktif untuk membuka aplikasi. Untuk backup dan melihat nomor kartu, HP ini masih meminta PIN.'
+            : 'Dipakai menggantikan PIN untuk membuka aplikasi, backup, dan melihat nomor kartu. PIN tetap jadi cadangan.'}
+      </small>
+    </div>
   );
 }

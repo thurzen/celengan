@@ -2,7 +2,7 @@
 // Scope drive.appdata: Celengan can only see the files it created there, nothing else in Drive.
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const API = 'https://www.googleapis.com/drive/v3';
-const KEEP = 10; // how many backups to keep
+const KEEP = 5; // how many backups to keep
 // OAuth Web client of the owner's Google Cloud project (public identifier, not a secret)
 export const DEFAULT_CLIENT_ID = '601589122036-u2b2ttuga2cn04v0lurli3nftq8bo1di.apps.googleusercontent.com';
 

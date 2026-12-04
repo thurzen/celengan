@@ -9,6 +9,7 @@ import { useWorthHistory, goalSaved } from './Worth.jsx';
 import { paceStatus } from './Stats.jsx';
 import { Settings } from './Settings.jsx';
 import { BackupReminder } from '../backup.jsx';
+import { DemoBanner } from '../demo.jsx';
 
 function greeting() {
   const h = new Date().getHours();
@@ -65,6 +66,7 @@ export function HomeTab({ go }) {
         </div>
       </div>
 
+      <DemoBanner />
       <BackupReminder />
 
       <button className="card hero worth-hero" onClick={() => go('worth')}>

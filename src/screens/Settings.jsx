@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Download, Upload, RefreshCw, Trash2, Moon, Sun, FileSpreadsheet, Tags, ChevronRight, Plus, ShieldCheck, Cloud } from 'lucide-react';
 import { SecuritySettings } from '../pin.jsx';
 import { BackupPage } from '../backup.jsx';
+import { DemoBanner } from '../demo.jsx';
 import { useStore, emptyState, demoState } from '../store.jsx';
 import { useNav, PageHeader, SheetHeader, Field, MoneyInput, Confirm, toast, Segmented, CatIcon, ColorPicker } from '../ui.jsx';
-import { CURRENCIES, todayStr, uid } from '../lib.js';
+import { CURRENCIES, todayStr, uid, fmt } from '../lib.js';
+import { refreshMarket } from '../market.js';
 import { PALETTE } from '../designs.js';
 
 function download(name, text, type = 'application/json') {
@@ -26,13 +28,8 @@ export function Settings() {
   const fetchRates = async () => {
     setLoading(true);
     try {
-      const r = await fetch(`https://open.er-api.com/v6/latest/${s.currency}`);
-      const j = await r.json();
-      if (j.result !== 'success') throw 0;
-      const rates = {};
-      for (const c of Object.keys(CURRENCIES)) if (c !== s.currency && j.rates[c]) rates[c] = Math.round((1 / j.rates[c]) * 100) / 100;
-      setSettings({ rates: { ...s.rates, ...rates }, ratesAt: todayStr() });
-      toast('Kurs diperbarui');
+      await refreshMarket(s, setSettings);
+      toast('Kurs & harga emas diperbarui');
     } catch {
       toast('Gagal mengambil kurs. Cek koneksi.');
     }
@@ -77,6 +74,7 @@ export function Settings() {
   return (
     <div className="screen">
       <PageHeader title="Pengaturan" />
+      <DemoBanner />
 
       <div className="section-title">Profil</div>
       <div className="card pad">
@@ -133,8 +131,27 @@ export function Settings() {
 
       <div className="section-title">Kurs & harga</div>
       <div className="card pad">
-        <Field label="Harga emas per gram"><MoneyInput value={s.goldPrice} onChange={(v) => setSettings({ goldPrice: v })} /></Field>
-        <div className="field-label mt8">Kurs ke {s.currency} {s.ratesAt && <span className="muted">· {s.ratesAt}</span>}</div>
+        <label className="toggle-row">
+          <span>Harga emas otomatis<br /><small className="muted">{s.goldAt ? `Harga dunia ${fmt(s.goldSpot)}/gram · ${s.goldAt}` : 'Diperbarui tiap hari saat online'}</small></span>
+          <input type="checkbox" checked={s.goldAuto !== false} onChange={(e) => {
+            const auto = e.target.checked;
+            setSettings({ goldAuto: auto, ...(auto && s.goldSpot ? { goldPrice: Math.round(s.goldSpot * (1 + (Number(s.goldMarkup) || 0) / 100)) } : {}) });
+          }} />
+        </label>
+        {s.goldAuto !== false ? (
+          <div className="grid2">
+            <Field label="Harga dipakai / gram"><div className="money-input"><span>Rp</span><b>{Number(s.goldPrice || 0).toLocaleString('id-ID')}</b></div></Field>
+            <Field label="Selisih harga toko (%)" hint="mis. 8 untuk mendekati Antam">
+              <input inputMode="decimal" value={s.goldMarkup ?? 0} onChange={(e) => {
+                const m = Number(e.target.value.replace(',', '.')) || 0;
+                setSettings({ goldMarkup: m, ...(s.goldSpot ? { goldPrice: Math.round(s.goldSpot * (1 + m / 100)) } : {}) });
+              }} />
+            </Field>
+          </div>
+        ) : (
+          <Field label="Harga emas per gram (manual)"><MoneyInput value={s.goldPrice} onChange={(v) => setSettings({ goldPrice: v })} /></Field>
+        )}
+        <div className="field-label mt8">Kurs ke {s.currency} <span className="muted">· otomatis tiap hari{s.ratesAt ? ` · ${s.ratesAt}` : ''}</span></div>
         <div className="rates">
           {Object.keys(CURRENCIES).filter((c) => c !== s.currency).map((c) => (
             <label key={c} className="rate">
@@ -144,7 +161,7 @@ export function Settings() {
           ))}
         </div>
         <button className="btn ghost wide mt8" onClick={fetchRates} disabled={loading}>
-          <RefreshCw size={16} className={loading ? 'spin' : ''} /> Perbarui kurs dari internet
+          <RefreshCw size={16} className={loading ? 'spin' : ''} /> Perbarui sekarang
         </button>
       </div>
 
@@ -158,7 +175,7 @@ export function Settings() {
         <button className="cat-row" onClick={exportCSV}>
           <FileSpreadsheet size={18} /><div className="grow"><div className="strong">Ekspor transaksi (CSV)</div><small className="muted">Buka di Excel / Google Sheets</small></div>
         </button>
-        <button className="cat-row danger" onClick={() => nav.sheet(() => <Confirm title="Hapus semua data?" body="Semua kartu, transaksi, tagihan, aset, dan target akan dihapus dari HP ini. Cadangkan dulu jika perlu." yes="Hapus semua" onYes={() => { dispatch({ type: 'replace', state: { ...emptyState(), onboarded: false } }); nav.close(); }} />)}>
+        <button className="cat-row danger" onClick={() => nav.sheet(() => <Confirm title="Hapus semua data?" body="Semua kartu, transaksi, tagihan, aset, dan target akan dihapus dari HP ini. Cadangkan dulu jika perlu." yes="Hapus semua" onYes={() => { setTimeout(() => nav.closeAll(), 300); setTimeout(() => dispatch({ type: 'replace', state: { ...emptyState(), onboarded: false } }), 450); }} />)}>
           <Trash2 size={18} /><div className="grow"><div className="strong">Hapus semua data</div></div>
         </button>
       </div>

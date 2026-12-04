@@ -11,6 +11,7 @@ import { WorthTab } from './screens/Worth.jsx';
 import { AddTxn } from './screens/Txn.jsx';
 import { LockScreen, useAppLock } from './pin.jsx';
 import { useAutoDrive } from './backup.jsx';
+import { useDailyMarket } from './market.js';
 
 const TABS = [
   ['home', 'Beranda', House],
@@ -30,6 +31,7 @@ export default function App() {
   const [unlockedAt, setUnlockedAt] = useState(0);
   const unlock = () => { unlockApp(); setUnlockedAt(Date.now()); };
   useAutoDrive(unlockedAt);
+  useDailyMarket();
 
   // theme
   useEffect(() => {

@@ -102,6 +102,7 @@ export function restoreFrom(nav, dispatch, current, data) {
         yes="Pulihkan"
         danger={false}
         onYes={() => {
+          setTimeout(() => nav.closeAll(), 300);
           const e = emptyState();
           dispatch({
             type: 'replace',
@@ -262,7 +263,7 @@ export function BackupPage() {
           <div className="card list">
             <button className="cat-row" disabled={!!busy} onClick={() => doDrive(false)}>
               <CloudUpload size={18} />
-              <div className="grow"><div className="strong">{busy === 'up' ? 'Mengunggah…' : 'Backup sekarang'}</div><small className="muted">Menyimpan 10 backup terakhir</small></div>
+              <div className="grow"><div className="strong">{busy === 'up' ? 'Mengunggah…' : 'Backup sekarang'}</div><small className="muted">Menyimpan 5 backup terakhir</small></div>
             </button>
             <button className="cat-row" disabled={!!busy} onClick={restoreDrive}>
               <CloudDownload size={18} />
