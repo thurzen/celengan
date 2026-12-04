@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
-import { uid, todayStr, ymd, addDays, monthKey, parseD, addMonths } from './lib.js';
+import { uid, todayStr, ymd, addDays, monthKey, parseD, addMonths, fmtPrefs } from './lib.js';
 
-const KEY = 'celengan.v1';
+import { storageKey } from './profiles.js';
+const KEY = storageKey();
 
 export const DEFAULT_CATEGORIES = [
   { id: 'makan', name: 'Makan & Minum', icon: '🍜', color: '#ff8a5b', type: 'expense' },
@@ -149,6 +150,7 @@ export function computeBalances(state) {
 
 export function assetValue(asset, settings) {
   if (asset.kind === 'gold' && asset.grams) return asset.grams * (settings.goldPrice || 0);
+  if (asset.kind === 'crypto' && asset.coin && asset.qty && settings.cryptoPrices?.[asset.coin]) return asset.qty * settings.cryptoPrices[asset.coin];
   return toMain(Number(asset.value) || 0, asset.currency, settings);
 }
 
@@ -163,7 +165,7 @@ export function computeWorth(state, bal) {
   }
   let liquid = 0, nonLiquid = 0, liab = 0;
   for (const x of state.assets) {
-    const k = ASSET_KINDS[x.kind] || ASSET_KINDS.other;
+    const k = kindsOf(state)[x.kind] || ASSET_KINDS.other;
     const v = assetValue(x, s);
     if (k.liability) liab += v;
     else if (k.liquid) liquid += v;
@@ -353,6 +355,8 @@ export function StoreProvider({ children }) {
     navigator.storage?.persist?.().catch(() => {});
   }, []);
 
+  fmtPrefs.decimals = !!state.settings.decimals;
+  fmtPrefs.symbol = state.settings.symbol !== false;
   const api = useMemo(() => {
     const catMap = Object.fromEntries(state.categories.map((c) => [c.id, c]));
     const accMap = Object.fromEntries(state.accounts.map((a) => [a.id, a]));
@@ -387,4 +391,13 @@ export function leaveDemoState(state) {
   const settings = { ...e.settings };
   for (const k of keep) if (state.settings[k] !== undefined) settings[k] = state.settings[k];
   return { ...e, onboarded: false, security: state.security, settings };
+}
+
+// built-in asset kinds plus the user's own asset categories (hidden built-ins removed)
+export function kindsOf(state) {
+  const hidden = new Set(state.hiddenAssetKinds || []);
+  const out = {};
+  for (const [k, v] of Object.entries(ASSET_KINDS)) if (!hidden.has(k)) out[k] = v;
+  for (const c of state.assetCats || []) out[c.id] = { label: c.label, icon: c.icon, color: c.color, liquid: !!c.liquid, liability: !!c.liability, custom: true };
+  return out;
 }

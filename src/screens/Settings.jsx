@@ -1,135 +1,241 @@
 import { useState } from 'react';
-import { Download, Upload, RefreshCw, Trash2, Moon, Sun, FileSpreadsheet, Tags, ChevronRight, Plus, ShieldCheck, Cloud } from 'lucide-react';
+import {
+  ChevronRight, Wand2, Sparkles, User, Fingerprint, CreditCard, ArrowDownLeft, ArrowUpRight, Briefcase, Layers, Tag, ArrowUpDown,
+  Cloud, Activity, Zap, TrendingUp, Palette, Flag, Bell, DollarSign, Globe, Info, ListPlus, Share2, Trash2, RefreshCw, ClipboardPaste,
+  Smartphone, Share, ShieldCheck, Lock,
+} from 'lucide-react';
 import { SecuritySettings } from '../pin.jsx';
 import { BackupPage } from '../backup.jsx';
 import { DemoBanner } from '../demo.jsx';
-import { useStore, emptyState, demoState } from '../store.jsx';
-import { useNav, PageHeader, SheetHeader, Field, MoneyInput, Confirm, toast, Segmented, CatIcon, ColorPicker } from '../ui.jsx';
-import { CURRENCIES, todayStr, uid, fmt } from '../lib.js';
+import { useStore, emptyState, demoState, isDemo, leaveDemoState } from '../store.jsx';
+import { useNav, PageHeader, Field, MoneyInput, Confirm, toast } from '../ui.jsx';
+import { CURRENCIES, fmt } from '../lib.js';
 import { refreshMarket } from '../market.js';
-import { PALETTE } from '../designs.js';
+import { AppearancePage, StartPagePage, startLabel, ACCENTS } from '../appearance.jsx';
+import { CategoriesPage, CardListPage, RulesPage, ImportExportPage, DataHealthPage } from '../manage.jsx';
+import { NotificationsPage } from '../notify.jsx';
+import { ProfileSheet } from '../profileUI.jsx';
+import { activeProfile, activeProfileId, listProfiles, saveProfiles, keyFor, switchProfile, deleteProfile } from '../profiles.js';
+import { Tour } from '../tour.jsx';
+import { LanguagePage, LANGS, useT } from '../i18n.jsx';
 
-function download(name, text, type = 'application/json') {
-  const blob = new Blob([text], { type });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+export const VERSION = '2.0';
+
+// one row with a coloured icon tile, label, value and chevron
+function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
+  return (
+    <button className={'set-row set-link' + (danger ? ' danger' : '')} onClick={onClick}>
+      <span className="set-ico" style={{ '--c': color }}><Icon size={17} /></span>
+      <span className="grow strong">{title}</span>
+      {value != null && <small className="muted set-val">{value}</small>}
+      {right ?? (!danger && <ChevronRight size={16} className="muted" />)}
+    </button>
+  );
 }
 
 export function Settings() {
-  const { state, s, setSettings, dispatch, cat, acc } = useStore();
+  const { state, s, setSettings, dispatch } = useStore();
   const nav = useNav();
-  const [loading, setLoading] = useState(false);
+  const t = useT();
+  const sec = state.security || {};
+  const demoOn = activeProfileId() === 'demo' || isDemo(state);
 
-  const fetchRates = async () => {
-    setLoading(true);
-    try {
-      await refreshMarket(s, setSettings);
-      toast('Kurs & harga emas diperbarui');
-    } catch {
-      toast('Gagal mengambil kurs. Cek koneksi.');
+  const toggleDemo = () => {
+    if (demoOn) {
+      if (activeProfileId() === 'demo') { deleteProfile('demo'); return; }
+      setTimeout(() => nav.closeAll(), 50);
+      setTimeout(() => dispatch({ type: 'replace', state: leaveDemoState(state) }), 300);
+      return;
     }
-    setLoading(false);
-  };
-
-  const exportCSV = () => {
-    const rows = [['tanggal', 'jenis', 'nominal', 'akun', 'akun_tujuan', 'kategori', 'catatan']];
-    for (const t of [...state.txns].sort((a, b) => (a.date < b.date ? -1 : 1)))
-      rows.push([t.date, t.type, t.amount, acc(t.accountId)?.name || '', acc(t.toAccountId)?.name || '', t.categoryId ? cat(t.categoryId).name : '', t.note || '']);
-    download(`celengan-transaksi-${todayStr()}.csv`, rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n'), 'text/csv');
-  };
-
-  const importJSON = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const rd = new FileReader();
-    rd.onload = () => {
-      try {
-        const data = JSON.parse(rd.result);
-        if (!data.accounts || !data.txns) throw 0;
-        nav.sheet(() => (
-          <Confirm
-            title="Pulihkan cadangan?"
-            body={`Data sekarang akan diganti dengan cadangan berisi ${data.accounts.length} akun dan ${data.txns.length} transaksi.`}
-            yes="Pulihkan"
-            danger={false}
-            onYes={() => {
-              dispatch({ type: 'replace', state: { ...emptyState(), ...data, settings: { ...emptyState().settings, ...data.settings } } });
-              toast('Data dipulihkan');
-            }}
-          />
-        ));
-      } catch {
-        toast('File bukan cadangan Celengan');
-      }
-    };
-    rd.readAsText(file);
-    e.target.value = '';
+    // sample data lives in its own profile, so real data is never touched
+    const d = demoState();
+    d.security = state.security;
+    d.settings = { ...d.settings, theme: s.theme, accent: s.accent, lang: s.lang, drive: undefined };
+    localStorage.setItem(keyFor('demo'), JSON.stringify(d));
+    if (!listProfiles().some((p) => p.id === 'demo')) saveProfiles([...listProfiles(), { id: 'demo', name: 'Contoh', kind: 'other' }]);
+    switchProfile('demo');
   };
 
   return (
     <div className="screen">
-      <PageHeader title="Pengaturan" />
+      <PageHeader title={t('Pengaturan')} />
       <DemoBanner />
 
-      <div className="section-title">Profil</div>
+      <button className="card prof-card" onClick={() => nav.sheet(() => <ProfileSheet />, { tall: true })}>
+        <span className="prof-ico" style={{ width: 52, height: 52, background: '#3e63dd', fontSize: 24 }}>{(s.name || activeProfile().name || 'C')[0].toUpperCase()}</span>
+        <div className="grow">
+          <div className="strong">{s.name || 'Tanpa nama'}</div>
+          <small className="muted">Profil {activeProfile().name} · {listProfiles().length} profil</small>
+        </div>
+        <ChevronRight size={16} className="muted" />
+      </button>
+
+      <div className="section-title">{t('Pelajari Celengan')}</div>
+      <div className="card list">
+        <div className="set-row">
+          <span className="set-ico" style={{ '--c': '#d6409f' }}><Wand2 size={17} /></span>
+          <span className="grow strong">{t('Data contoh')}</span>
+          <label className="toggle-row"><input type="checkbox" checked={demoOn} onChange={toggleDemo} /></label>
+        </div>
+        <Item icon={Sparkles} color="#f5a623" title={t('Putar ulang tur aplikasi')} onClick={() => nav.sheet(() => <Tour />, { tall: true })} />
+      </div>
+
+      <div className="section-title">{t('Akun & keamanan')}</div>
+      <div className="card list">
+        <Item icon={User} color="#7a5af8" title={t('Profil')} onClick={() => nav.page(() => <ProfilePage />)} />
+        <Item icon={Fingerprint} color="#e5484d" title={t('Kunci aplikasi')} value={sec.lock && sec.lockOnOpen ? (sec.bio ? 'Face ID' : 'PIN') : t('Mati')} onClick={() => nav.page(() => <SecuritySettings />)} />
+        <Item icon={CreditCard} color="#2f9e6b" title={t('Detail kartu')} value={sec.lock ? t('Aktif') : t('Mati')} onClick={() => nav.page(() => <CardDetailsInfo />)} />
+      </div>
+
+      <div className="section-title">{t('Kelola data')}</div>
+      <div className="card list">
+        <Item icon={ArrowDownLeft} color="#2f9e6b" title={t('Kategori pemasukan')} onClick={() => nav.page(() => <CategoriesPage initial="income" />)} />
+        <Item icon={ArrowUpRight} color="#e5484d" title={t('Kategori pengeluaran')} onClick={() => nav.page(() => <CategoriesPage initial="expense" />)} />
+        <Item icon={Briefcase} color="#7a5af8" title={t('Kategori aset')} onClick={() => nav.page(() => <CategoriesPage initial="assets" />)} />
+        <Item icon={Layers} color="#3e63dd" title={t('Daftar kartu')} value={state.accounts.length} onClick={() => nav.page(() => <CardListPage />)} />
+        <Item icon={Tag} color="#d6409f" title={t('Aturan kategori')} value={(state.rules || []).length || null} onClick={() => nav.page(() => <RulesPage />)} />
+        <Item icon={ArrowUpDown} color="#f5a623" title={t('Ekspor & impor')} onClick={() => nav.page(() => <ImportExportPage />)} />
+        <Item icon={Cloud} color="#0090ff" title={t('Backup & Cloud')} value={s.drive?.enabled ? 'Drive' : null} onClick={() => nav.page(() => <BackupPage />)} />
+        <Item icon={Activity} color="#f76b15" title={t('Kesehatan data')} onClick={() => nav.page(() => <DataHealthPage />)} />
+      </div>
+
+      <div className="section-title">{t('Otomasi')}</div>
+      <div className="card list">
+        <Item icon={Zap} color="#12a594" title={t('Otomasi')} onClick={() => nav.page(() => <AutomationPage />)} />
+        <Item icon={TrendingUp} color="#f76b15" title={t('Harga otomatis')} onClick={() => nav.page(() => <MarketPage />)} />
+      </div>
+
+      <div className="section-title">{t('Preferensi')}</div>
+      <div className="card list">
+        <Item icon={Palette} color="#d6409f" title={t('Tampilan')} value={{ dark: t('Gelap'), light: t('Terang'), auto: t('Sistem') }[s.theme]} onClick={() => nav.page(() => <AppearancePage />)} />
+        <Item icon={Flag} color="#7a5af8" title={t('Halaman awal')} value={startLabel(s.startTab)} onClick={() => nav.page(() => <StartPagePage />)} />
+        <Item icon={Bell} color="#f76b15" title={t('Notifikasi')} value={s.notify ? t('Aktif') : t('Mati')} onClick={() => nav.page(() => <NotificationsPage />)} />
+        <Item icon={DollarSign} color="#0090ff" title={t('Mata uang')} value={s.currency} onClick={() => nav.page(() => <CurrencyPage />)} />
+        <Item icon={Globe} color="#2f9e6b" title={t('Bahasa')} value={(LANGS[s.lang] || LANGS.id).name} onClick={() => nav.page(() => <LanguagePage />)} />
+      </div>
+
+      <div className="section-title">{t('Tentang')}</div>
+      <div className="card list">
+        <Item icon={Info} color="#0090ff" title={t('Tentang Celengan')} onClick={() => nav.page(() => <AboutPage />)} />
+        <Item icon={ListPlus} color="#7a5af8" title={t('Apa yang baru')} value={VERSION} onClick={() => nav.page(() => <WhatsNewPage />)} />
+        <Item icon={Share2} color="#2f9e6b" title={t('Bagikan Celengan')} onClick={() => {
+          const data = { title: 'Celengan', text: 'Aplikasi keuangan pribadi: kartu, tagihan, anggaran, kekayaan.', url: location.origin + location.pathname };
+          if (navigator.share) navigator.share(data).catch(() => {});
+          else { navigator.clipboard?.writeText(data.url); toast('Tautan disalin'); }
+        }} />
+      </div>
+
+      <div className="card list mt8">
+        <Item icon={Trash2} color="#e5484d" danger title={t('Hapus semua data')} onClick={() => nav.sheet(() => (
+          <Confirm title="Hapus semua data?" body="Semua kartu, transaksi, tagihan, aset, dan target di profil ini akan dihapus dari HP. Backup dulu jika perlu." yes="Hapus semua"
+            onYes={() => { setTimeout(() => nav.closeAll(), 300); setTimeout(() => dispatch({ type: 'replace', state: { ...emptyState(), onboarded: false } }), 450); }} />
+        ))} />
+      </div>
+      <p className="muted small center mt16">Celengan {VERSION} · {t('semua data tersimpan di perangkat ini saja.')}</p>
+    </div>
+  );
+}
+
+// ---------- sub pages ----------
+function ProfilePage() {
+  const { s, setSettings } = useStore();
+  const nav = useNav();
+  return (
+    <div className="screen">
+      <PageHeader title="Profil" />
       <div className="card pad">
         <Field label="Nama panggilan"><input value={s.name} onChange={(e) => setSettings({ name: e.target.value })} placeholder="Nama kamu" /></Field>
-        <div className="grid2">
-          <Field label="Mata uang utama">
-            <select value={s.currency} onChange={(e) => setSettings({ currency: e.target.value })}>
-              {Object.keys(CURRENCIES).map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </Field>
-          <Field label="Tanggal gajian" hint="Siklus anggaran mulai tgl ini">
-            <select value={s.payday} onChange={(e) => setSettings({ payday: Number(e.target.value) })}>
-              {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d === 1 ? '1 (bulan kalender)' : d}</option>)}
-            </select>
-          </Field>
-        </div>
-        <Field label="Ingatkan jatuh tempo">
-          <select value={s.remindDays} onChange={(e) => setSettings({ remindDays: Number(e.target.value) })}>
-            {[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{d} hari sebelumnya</option>)}
+        <Field label="Tanggal gajian" hint="Siklus anggaran mulai tanggal ini">
+          <select value={s.payday} onChange={(e) => setSettings({ payday: Number(e.target.value) })}>
+            {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d === 1 ? '1 (bulan kalender)' : d}</option>)}
           </select>
         </Field>
-      </div>
-
-      <div className="section-title">Keamanan</div>
-      <div className="card list">
-        <button className="cat-row" onClick={() => nav.page(() => <SecuritySettings />)}>
-          <ShieldCheck size={18} />
-          <div className="grow"><div className="strong">PIN &amp; kunci aplikasi</div><small className="muted">{state.security?.lock ? (state.security.lockOnOpen ? "Aktif, kunci saat dibuka" : "PIN aktif") : "Belum diatur"}</small></div>
-          <ChevronRight size={16} className="muted" />
-        </button>
-      </div>
-
-      <div className="section-title">Tampilan</div>
-      <div className="card pad">
-        <div className="row between">
-          <span className="row gap8">{s.theme === 'dark' ? <Moon size={17} /> : <Sun size={17} />} Tema</span>
-          <Segmented value={s.theme} onChange={(v) => setSettings({ theme: v })} options={[['dark', 'Gelap'], ['light', 'Terang'], ['auto', 'Otomatis']]} small />
-        </div>
-        <label className="toggle-row mt12">
+        <label className="toggle-row">
           <span>Sembunyikan nominal saat dibuka</span>
           <input type="checkbox" checked={!!s.hideOnOpen} onChange={(e) => setSettings({ hideOnOpen: e.target.checked })} />
         </label>
       </div>
-
-      <div className="section-title">Kategori</div>
       <div className="card list">
-        <button className="cat-row" onClick={() => nav.page(() => <Categories />)}>
-          <Tags size={18} />
-          <div className="grow strong">Atur kategori</div>
-          <small className="muted">{state.categories.length}</small>
-          <ChevronRight size={16} className="muted" />
-        </button>
+        <Item icon={User} color="#3e63dd" title="Ganti / tambah profil" value={activeProfile().name} onClick={() => nav.sheet(() => <ProfileSheet />, { tall: true })} />
       </div>
+      <p className="muted small center">Celengan tidak punya akun online. Semua profil hanya ada di HP ini.</p>
+    </div>
+  );
+}
 
-      <div className="section-title">Kurs & harga</div>
+function CardDetailsInfo() {
+  const { state } = useStore();
+  const nav = useNav();
+  const n = state.accounts.filter((a) => a.secret).length;
+  const steps = [
+    ['Simpan sekali', 'Isi nomor kartu saat menambah atau mengubah kartu. Boleh dilewati.'],
+    ['Buka untuk melihat', 'Buka kartu lalu ketuk ikon mata. PIN atau Face ID diminta setiap kali.'],
+    ['Salin lalu tempel', 'Ketuk ikon salin dan tempel di tempat pembayaran.'],
+  ];
+  const facts = [
+    [Smartphone, '#8d93a3', 'Hanya di HP ini', 'Dienkripsi AES-256 dengan kunci dari PIN-mu. Tanpa PIN tidak bisa dibaca.'],
+    [Cloud, '#2f9e6b', 'Ikut backup, tetap terkunci', 'Di file backup nomornya tetap terenkripsi, jadi aman di Google Drive.'],
+    [Fingerprint, '#e5484d', 'Buka setiap kali', 'Tampil 30 detik lalu tersembunyi lagi, juga saat aplikasi ditinggal.'],
+    [Lock, '#f5a623', 'Tanpa CVV', 'Kode CVV sengaja tidak bisa disimpan.'],
+  ];
+  return (
+    <div className="screen">
+      <PageHeader title="Detail kartu" sub={n ? `${n} kartu menyimpan nomor` : 'Belum ada nomor tersimpan'} />
+      <div className="card list">
+        {steps.map(([a, b], i) => (
+          <div key={a} className="set-row"><span className="step-n">{i + 1}</span><div className="grow"><div className="strong">{a}</div><small className="muted">{b}</small></div></div>
+        ))}
+      </div>
+      <div className="section-title">Detailmu tetap privat</div>
+      <div className="card list">
+        {facts.map(([I, c, a, b]) => (
+          <div key={a} className="set-row"><span className="set-ico" style={{ '--c': c }}><I size={17} /></span><div className="grow"><div className="strong">{a}</div><small className="muted">{b}</small></div></div>
+        ))}
+      </div>
+      {!state.security?.lock && <button className="btn primary wide big" onClick={() => nav.page(() => <SecuritySettings />)}>Buat PIN untuk mulai</button>}
+    </div>
+  );
+}
+
+function AutomationPage() {
+  const nav = useNav();
+  const ua = navigator.userAgent;
+  const android = /Android/.test(ua);
+  const tiles = [
+    [Share, '#d6409f', 'Bagikan ke Celengan', android ? 'Dari SMS / notifikasi bank: tekan lama → Bagikan → Celengan. Transaksinya langsung terisi.' : 'Salin teks SMS/notifikasi bank lalu tempel di Celengan.'],
+    [ClipboardPaste, '#0090ff', 'Tempel pesan', 'Saat mencatat, ketuk ikon papan klip lalu tempel. Nominal, merchant, kategori, dan kartu dibaca otomatis.'],
+    [Smartphone, '#7a5af8', 'Pintasan layar utama', 'Tekan lama ikon Celengan di layar utama → "Catat transaksi" untuk langsung mencatat.'],
+    [Tag, '#f5a623', 'Aturan kategori', 'Kata kunci seperti "indomaret" otomatis masuk kategori yang kamu pilih.'],
+  ];
+  return (
+    <div className="screen">
+      <PageHeader title="Otomasi" />
+      <div className="card list">
+        {tiles.map(([I, c, a, b]) => (
+          <div key={a} className="set-row"><span className="set-ico" style={{ '--c': c }}><I size={17} /></span><div className="grow"><div className="strong">{a}</div><small className="muted">{b}</small></div></div>
+        ))}
+      </div>
+      <button className="btn ghost wide" onClick={() => nav.page(() => <RulesPage />)}><Tag size={16} /> Atur aturan kategori</button>
+      <p className="muted small center">Pesan dan foto tidak pernah dikirim ke mana pun. Membaca notifikasi bank secara otomatis tanpa dibagikan hanya bisa dilakukan aplikasi native, bukan aplikasi web.</p>
+    </div>
+  );
+}
+
+function MarketPage() {
+  const { state, s, setSettings } = useStore();
+  const [loading, setLoading] = useState(false);
+  const coins = state.assets.filter((a) => a.kind === 'crypto' && a.coin);
+  const refresh = async () => {
+    setLoading(true);
+    try {
+      await refreshMarket(s, setSettings, [...new Set(coins.map((a) => a.coin))]);
+      toast('Harga diperbarui');
+    } catch { toast('Gagal mengambil harga. Cek koneksi.'); }
+    setLoading(false);
+  };
+  return (
+    <div className="screen">
+      <PageHeader title="Harga otomatis" sub="Emas, kripto, dan kurs gratis, tiap hari" />
       <div className="card pad">
         <label className="toggle-row">
           <span>Harga emas otomatis<br /><small className="muted">{s.goldAt ? `Harga dunia ${fmt(s.goldSpot)}/gram · ${s.goldAt}` : 'Diperbarui tiap hari saat online'}</small></span>
@@ -151,7 +257,17 @@ export function Settings() {
         ) : (
           <Field label="Harga emas per gram (manual)"><MoneyInput value={s.goldPrice} onChange={(v) => setSettings({ goldPrice: v })} /></Field>
         )}
-        <div className="field-label mt8">Kurs ke {s.currency} <span className="muted">· otomatis tiap hari{s.ratesAt ? ` · ${s.ratesAt}` : ''}</span></div>
+      </div>
+      <div className="section-title">Harga yang dipakai</div>
+      <div className="card list">
+        <div className="set-row"><span style={{ fontSize: 20 }}>🪙</span><div className="grow strong">Emas / gram</div><b>{fmt(s.goldPrice)}</b></div>
+        {coins.map((a) => (
+          <div key={a.id} className="set-row"><span style={{ fontSize: 20 }}>₿</span><div className="grow"><div className="strong">{a.name}</div><small className="muted">{a.qty} {a.coin.toUpperCase()}</small></div><b>{s.cryptoPrices?.[a.coin] ? fmt(s.cryptoPrices[a.coin]) : '—'}</b></div>
+        ))}
+        {!coins.length && <div className="set-row"><small className="muted">Tambahkan aset Kripto dan pilih koinnya agar nilainya ikut harga harian.</small></div>}
+      </div>
+      <div className="section-title">Kurs ke {s.currency} <small className="muted">{s.ratesAt ? '· ' + s.ratesAt : ''}</small></div>
+      <div className="card pad">
         <div className="rates">
           {Object.keys(CURRENCIES).filter((c) => c !== s.currency).map((c) => (
             <label key={c} className="rate">
@@ -160,75 +276,68 @@ export function Settings() {
             </label>
           ))}
         </div>
-        <button className="btn ghost wide mt8" onClick={fetchRates} disabled={loading}>
-          <RefreshCw size={16} className={loading ? 'spin' : ''} /> Perbarui sekarang
-        </button>
       </div>
-
-      <div className="section-title">Data</div>
-      <div className="card list">
-        <button className="cat-row" onClick={() => nav.page(() => <BackupPage />)}>
-          <Cloud size={18} />
-          <div className="grow"><div className="strong">Backup & Cloud</div><small className="muted">{state.settings.drive?.enabled ? 'Google Drive otomatis aktif' : 'Backup terenkripsi ke Drive, OneDrive, dll.'}</small></div>
-          <ChevronRight size={16} className="muted" />
-        </button>
-        <button className="cat-row" onClick={exportCSV}>
-          <FileSpreadsheet size={18} /><div className="grow"><div className="strong">Ekspor transaksi (CSV)</div><small className="muted">Buka di Excel / Google Sheets</small></div>
-        </button>
-        <button className="cat-row danger" onClick={() => nav.sheet(() => <Confirm title="Hapus semua data?" body="Semua kartu, transaksi, tagihan, aset, dan target akan dihapus dari HP ini. Cadangkan dulu jika perlu." yes="Hapus semua" onYes={() => { setTimeout(() => nav.closeAll(), 300); setTimeout(() => dispatch({ type: 'replace', state: { ...emptyState(), onboarded: false } }), 450); }} />)}>
-          <Trash2 size={18} /><div className="grow"><div className="strong">Hapus semua data</div></div>
-        </button>
-      </div>
-      <p className="muted small center mt16">Celengan 1.0 · semua data tersimpan di perangkat ini saja.</p>
+      <button className="btn ghost wide" onClick={refresh} disabled={loading}><RefreshCw size={16} className={loading ? 'spin' : ''} /> Perbarui sekarang</button>
+      <p className="muted small center">Harga bisa tertunda. Bukan saran investasi.</p>
     </div>
   );
 }
 
-function Categories() {
-  const { state } = useStore();
-  const nav = useNav();
-  const [type, setType] = useState('expense');
-  const cats = state.categories.filter((c) => c.type === type);
+function CurrencyPage() {
+  const { s, setSettings } = useStore();
   return (
     <div className="screen">
-      <PageHeader title="Kategori" right={<button className="icon-btn" onClick={() => nav.sheet(() => <CatEditor type={type} />)} aria-label="Tambah"><Plus size={20} /></button>} />
-      <Segmented value={type} onChange={setType} options={[['expense', 'Pengeluaran'], ['income', 'Pemasukan']]} />
-      <div className="card list mt12">
-        {cats.map((c) => (
-          <button key={c.id} className="cat-row" onClick={() => nav.sheet(() => <CatEditor cat={c} />)}>
-            <CatIcon cat={c} size={38} />
-            <div className="grow strong">{c.name}</div>
-            <ChevronRight size={16} className="muted" />
+      <PageHeader title="Mata uang utama" sub="Semua total dihitung dalam mata uang ini" />
+      <div className="card list">
+        {Object.entries(CURRENCIES).map(([c, v]) => (
+          <button key={c} className="cat-row" onClick={() => { setSettings({ currency: c, marketAt: null }); toast('Mata uang: ' + c); }}>
+            <span className="set-ico" style={{ '--c': '#0090ff' }}><b style={{ fontSize: 12 }}>{v.symbol}</b></span>
+            <div className="grow"><div className="strong">{c}</div><small className="muted">{v.name}</small></div>
+            {s.currency === c && <span className="accent-text strong">✓</span>}
           </button>
         ))}
       </div>
+      <p className="muted small center">Kartu atau dompet boleh punya mata uangnya sendiri; totalnya dikonversi dengan kurs harian.</p>
     </div>
   );
 }
 
-const CAT_EMOJI = ['🍜', '☕', '🛒', '🛵', '🚗', '💡', '🎬', '🎮', '💊', '🏠', '📚', '👕', '🎁', '🧾', '📦', '💼', '🎉', '🏪', '📈', '✨', '🐾', '👶', '💄', '✂️', '🏋️', '✈️', '🕌', '⛪', '🙏', '🚬', '🍺', '📱', '💻', '🔧', '🌱', '💸'];
-
-function CatEditor({ cat, type }) {
-  const { state, upsert, dispatch } = useStore();
-  const nav = useNav();
-  const [f, setF] = useState(cat || { name: '', icon: '📦', color: PALETTE[state.categories.length % PALETTE.length], type });
-  const used = cat && state.txns.some((t) => t.categoryId === cat.id);
+function AboutPage() {
   return (
-    <div className="pad">
-      <SheetHeader title={cat ? 'Ubah kategori' : 'Kategori baru'} />
-      <Field label="Nama"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-      <div className="field-label mt8">Ikon</div>
-      <div className="emoji-grid">
-        {CAT_EMOJI.map((i) => <button key={i} className={'emoji' + (f.icon === i ? ' on' : '')} onClick={() => setF({ ...f, icon: i })}>{i}</button>)}
+    <div className="screen">
+      <PageHeader title="Tentang Celengan" />
+      <div className="card goal-hero">
+        <img src="./icon.svg" alt="" width={84} height={84} style={{ borderRadius: 24 }} />
+        <h2 className="mt12">Celengan</h2>
+        <small className="muted">Versi {VERSION}</small>
+        <p className="muted small mt12">Aplikasi keuangan pribadi buatanmu sendiri: kartu, tagihan, anggaran, dan kekayaan dalam satu dompet. Tanpa iklan, tanpa server, tanpa menjual data.</p>
       </div>
-      <div className="field-label mt8">Warna</div>
-      <ColorPicker value={f.color} onChange={(c) => setF({ ...f, color: c })} colors={['#ff8a5b', '#f6c445', '#4fc3f7', '#9b8cff', '#ff6fae', '#5ee0a0', '#7aa2ff', '#c792ea', '#ffb86b', '#ff7a7a', '#a3b18a', '#8d93a3']} />
-      <button className="btn primary wide big mt16" onClick={() => { if (!f.name.trim()) return toast('Nama belum diisi'); upsert('categories', { ...f, id: f.id || uid(), name: f.name.trim() }); nav.close(); }}>Simpan</button>
-      {cat && (
-        <button className="btn ghost danger wide mt8" onClick={() => nav.sheet(() => <Confirm title="Hapus kategori?" body={used ? 'Transaksi dengan kategori ini akan menjadi “Tanpa kategori”.' : 'Kategori akan dihapus.'} onYes={() => { dispatch({ type: 'remove', coll: 'categories', id: cat.id }); nav.close(); }} />)}>
-          <Trash2 size={16} /> Hapus
-        </button>
-      )}
+      <div className="card list">
+        <div className="set-row"><span className="grow">Data</span><small className="muted">Hanya di HP ini</small></div>
+        <div className="set-row"><span className="grow">Enkripsi</span><small className="muted">AES-256 (PIN)</small></div>
+        <div className="set-row"><span className="grow">Backup</span><small className="muted">Google Drive, terenkripsi</small></div>
+      </div>
+    </div>
+  );
+}
+
+const CHANGES = [
+  ['2.0', ['Profil Pribadi / Bisnis', 'Pilihan bahasa: Indonesia, English, 中文, 日本語, Español', 'Streak harian 🔥', 'Tampilan: warna aksen, gaya tumpukan kartu, desimal, simbol, warna nominal', 'Keypad kalkulator', 'Halaman awal pilihan', 'Kategori bergaya grid + kategori aset sendiri', 'Aturan kategori otomatis', 'Impor CSV', 'Kesehatan data', 'Harga kripto otomatis', 'Pengingat tagihan', 'Tur aplikasi']],
+  ['1.5', ['Face ID / sidik jari', 'Harga emas & kurs otomatis', 'Keluar dari data contoh']],
+  ['1.4', ['Backup terenkripsi + Google Drive otomatis', 'Pengingat backup 3 hari']],
+  ['1.3', ['PIN & kunci aplikasi', 'Nomor kartu terenkripsi', 'Foto kartu asli']],
+  ['1.2', ['Animasi ala iOS', 'Preset kartu bank']],
+];
+function WhatsNewPage() {
+  return (
+    <div className="screen">
+      <PageHeader title="Apa yang baru" />
+      {CHANGES.map(([v, items]) => (
+        <div key={v} className="card">
+          <b>Versi {v}</b>
+          <ul className="changes">{items.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+      ))}
     </div>
   );
 }

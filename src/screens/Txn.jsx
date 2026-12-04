@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, ClipboardPaste, Trash2, CalendarDays, Search } from 'lucide-react';
 import { useStore } from '../store.jsx';
-import { useNav, Segmented, Keypad, CatIcon, Money, PageHeader, Confirm, toast, Empty, Chips } from '../ui.jsx';
+import { useNav, Segmented, Keypad, evalExpr, CatIcon, Money, PageHeader, Confirm, toast, Empty, Chips } from '../ui.jsx';
 import { fmt, todayStr, uid, parseBankText, fmtDayHeader, CURRENCIES } from '../lib.js';
+import { ruleFor } from '../manage.jsx';
 import { designById } from '../designs.js';
 
 // ---------- row ----------
@@ -28,7 +29,7 @@ export function TxnRow({ t, showAccount = true, onClick }) {
         v={t.type === 'expense' ? -t.amount : t.type === 'income' ? t.amount : t.amount}
         cur={a?.currency}
         sign={t.type === 'income'}
-        className={'txn-amt ' + (t.type === 'income' ? 'pos' : t.type === 'transfer' ? 'muted' : '')}
+        className={'txn-amt ' + (t.type === 'income' ? 'pos' : t.type === 'transfer' ? 'muted' : 'exp')}
       />
     </button>
   );
@@ -111,6 +112,7 @@ export function AddTxn({ initial = {}, shared }) {
   const [type, setType] = useState(initial.type || 'expense');
   const [digits, setDigits] = useState(initial.amount ? String(Math.round(initial.amount)) : '');
   const [categoryId, setCategoryId] = useState(initial.categoryId || null);
+  const pickedCat = useRef(!!initial.categoryId);
   const [accountId, setAccountId] = useState(initial.accountId || defaultAcc);
   const [toAccountId, setTo] = useState(initial.toAccountId || accounts.find((a) => a.id !== (initial.accountId || defaultAcc))?.id);
   const [date, setDate] = useState(initial.date || todayStr());
@@ -121,11 +123,21 @@ export function AddTxn({ initial = {}, shared }) {
   const cats = state.categories.filter((c) => c.type === (type === 'income' ? 'income' : 'expense'));
   const curAcc = acc(accountId);
   const cur = curAcc?.currency || s.currency;
-  const amount = Number(digits || 0);
+  const calc = !!s.calc;
+  const hasOp = /[+\-×÷]/.test(digits.slice(1));
+  const amount = calc ? evalExpr(digits.replace(/−/g, '-')) : Number(digits || 0);
 
   const onKey = (k) => {
-    if (k === 'del') setDigits((d) => d.slice(0, -1));
-    else setDigits((d) => (d + k).replace(/^0+/, '').slice(0, 13));
+    if (k === 'del') return setDigits((d) => d.slice(0, -1));
+    if (/[+−×÷]/.test(k)) {
+      const op = k === '−' ? '-' : k;
+      return setDigits((d) => (!d ? d : /[+\-×÷]$/.test(d) ? d.slice(0, -1) + op : d + op));
+    }
+    setDigits((d) => {
+      const parts = d.split(/([+\-×÷])/);
+      parts[parts.length - 1] = (parts[parts.length - 1] + k).replace(/^0+/, '').slice(0, 13);
+      return parts.join('').slice(0, 60);
+    });
   };
 
   const applyParsed = (text) => {
@@ -134,7 +146,7 @@ export function AddTxn({ initial = {}, shared }) {
     setType(p.type);
     setDigits(String(Math.round(p.amount)));
     if (p.merchant) setNote(p.merchant);
-    const hint = state.categories.find((c) => c.id === p.categoryHint);
+    const hint = state.categories.find((c) => c.id === (ruleFor(state, p.merchant || text) || p.categoryHint));
     if (hint) setCategoryId(hint.id);
     if (p.accountId) setAccountId(p.accountId);
     setPaste(false);
@@ -168,6 +180,15 @@ export function AddTxn({ initial = {}, shared }) {
     navigator.vibrate?.(15);
     nav.close();
     toast(initial.id ? 'Transaksi diperbarui' : 'Tercatat ' + fmt(amount, { cur }));
+    // moved to another category: offer a rule for next time
+    const n = note.trim().toLowerCase();
+    if (initial.id && initial.categoryId && item.categoryId && initial.categoryId !== item.categoryId && n.length >= 3 && !(state.rules || []).some((r) => r.match === n)) {
+      const c = store.cat(item.categoryId);
+      setTimeout(() => nav.sheet(() => (
+        <Confirm title="Buat aturan?" body={`Selalu masukkan transaksi berisi “${note.trim()}” ke ${c.icon} ${c.name}?`} yes="Ya, buat aturan" danger={false}
+          onYes={() => store.dispatch({ type: 'set', patch: { rules: [...(state.rules || []), { id: uid(), match: n, categoryId: item.categoryId }] } })} />
+      )), 500);
+    }
   };
 
   const AccPick = ({ value, onChange, exclude }) => (
@@ -240,11 +261,12 @@ export function AddTxn({ initial = {}, shared }) {
         <span className="num">{amount ? amount.toLocaleString('id-ID') : '0'}</span>
         <span className="caret" />
       </div>
+      {calc && hasOp && <div className="add-expr">{digits.replace(/\d+/g, (x) => Number(x).toLocaleString('id-ID')).replace(/-/g, ' − ').replace(/([+×÷])/g, ' $1 ')} = {amount.toLocaleString('id-ID')}</div>}
 
       {type !== 'transfer' ? (
         <div className="cat-scroll">
           {cats.map((c) => (
-            <button key={c.id} className={'cat-pill' + (categoryId === c.id ? ' on' : '')} onClick={() => setCategoryId(c.id)} style={categoryId === c.id ? { borderColor: c.color, background: c.color + '22' } : null}>
+            <button key={c.id} className={'cat-pill' + (categoryId === c.id ? ' on' : '')} onClick={() => { pickedCat.current = true; setCategoryId(c.id); }} style={categoryId === c.id ? { borderColor: c.color, background: c.color + '22' } : null}>
               <span>{c.icon}</span>
               {c.name}
             </button>
@@ -262,7 +284,12 @@ export function AddTxn({ initial = {}, shared }) {
       )}
 
       <div className="add-meta">
-        <input className="note-in" placeholder="Catatan (opsional)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <input className="note-in" placeholder="Catatan (opsional)" value={note} onChange={(e) => {
+          const v = e.target.value;
+          setNote(v);
+          const r = ruleFor(state, v);
+          if (r && !pickedCat.current && state.categories.find((c) => c.id === r)?.type === (type === 'income' ? 'income' : 'expense')) setCategoryId(r);
+        }} />
         <label className="date-in">
           <CalendarDays size={16} />
           <span>{date === todayStr() ? 'Hari ini' : date.split('-').reverse().slice(0, 2).join('/')}</span>
@@ -270,7 +297,7 @@ export function AddTxn({ initial = {}, shared }) {
         </label>
       </div>
 
-      <Keypad onKey={onKey} />
+      <Keypad onKey={onKey} calc={calc} />
       <button className="btn primary wide big" onClick={save}>
         {initial.id ? 'Simpan perubahan' : 'Simpan'}
       </button>

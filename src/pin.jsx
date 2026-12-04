@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Delete, Lock, ShieldCheck, ScanFace } from 'lucide-react';
 import { bioAvailable, bioLabel, enrollBio, unlockWithBio } from './bio.js';
+import { storageKey } from './profiles.js';
 import { useStore } from './store.jsx';
 import { useNav, PageHeader, Confirm, toast } from './ui.jsx';
 import { checkPin, createLock, decryptText, encryptText, setSessionKey } from './secure.js';
@@ -66,7 +67,7 @@ export function PinPad({ title, sub, onSubmit, icon = <Lock size={22} />, onBio 
 
 // Ask for the PIN in a sheet; resolves with the AES key, or null if dismissed.
 const storedBio = () => {
-  try { return JSON.parse(localStorage.getItem('celengan.v1'))?.security?.bio || null; } catch { return null; }
+  try { return JSON.parse(localStorage.getItem(storageKey()))?.security?.bio || null; } catch { return null; }
 };
 
 // Ask for the PIN in a sheet (or Face ID / fingerprint when set up); resolves with the AES key,

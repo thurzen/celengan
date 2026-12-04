@@ -478,14 +478,33 @@ export function MoneyInput({ value, onChange, placeholder = '0', cur }) {
 }
 
 // Big custom keypad for the quick-add sheet
-export function Keypad({ onKey }) {
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'del'];
+// evaluate "45000+12500*2" left to right with × ÷ before + −
+export function evalExpr(expr) {
+  const toks = String(expr).match(/\d+|[+\-×÷]/g) || [];
+  const nums = [], ops = [];
+  for (const t of toks) (/\d/.test(t) ? nums : ops).push(/\d/.test(t) ? Number(t) : t);
+  if (!nums.length) return 0;
+  const n2 = [nums[0]], o2 = [];
+  ops.forEach((op, i) => {
+    const b = nums[i + 1];
+    if (b === undefined) return;
+    if (op === '×') n2[n2.length - 1] *= b;
+    else if (op === '÷') n2[n2.length - 1] = b ? n2[n2.length - 1] / b : n2[n2.length - 1];
+    else { n2.push(b); o2.push(op); }
+  });
+  return Math.round(o2.reduce((acc, op, i) => (op === '+' ? acc + n2[i + 1] : acc - n2[i + 1]), n2[0]));
+}
+
+export function Keypad({ onKey, calc }) {
+  const keys = calc
+    ? ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '000', '0', 'del', '+']
+    : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'del'];
   return (
-    <div className="keypad">
+    <div className={'keypad' + (calc ? ' calc' : '')}>
       {keys.map((k) => (
         <button
           key={k}
-          className="key"
+          className={'key' + (/[+−×÷]/.test(k) ? ' op' : '')}
           onClick={() => {
             navigator.vibrate?.(8);
             onKey(k);

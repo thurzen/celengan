@@ -12,9 +12,13 @@ export const CURRENCIES = {
   AUD: { symbol: 'A$', decimals: 2, name: 'Dolar Australia' },
 };
 
+// display preferences (set from settings by the store)
+export const fmtPrefs = { decimals: false, symbol: true };
+
 export function fmt(n, opts = {}) {
   const { cur = 'IDR', compact = false, sign = false, hide = false } = opts;
-  const c = CURRENCIES[cur] || CURRENCIES.IDR;
+  const c0 = CURRENCIES[cur] || CURRENCIES.IDR;
+  const c = { ...c0, symbol: fmtPrefs.symbol ? c0.symbol : '', decimals: fmtPrefs.decimals ? 2 : c0.decimals, min: fmtPrefs.decimals ? 2 : 0 };
   if (hide) return c.symbol + '•••••';
   const v = Number(n) || 0;
   const neg = v < 0;
@@ -32,7 +36,7 @@ export function fmt(n, opts = {}) {
     body = x.toLocaleString('id-ID', { maximumFractionDigits: x < 10 ? 1 : 0 }) + s;
   } else {
     body = a.toLocaleString('id-ID', {
-      minimumFractionDigits: 0,
+      minimumFractionDigits: c.min,
       maximumFractionDigits: c.decimals,
     });
   }

@@ -27,9 +27,20 @@ async function fetchGold(base, rates) {
   return (j.price * usd) / OZ;
 }
 
-export async function refreshMarket(s, setSettings) {
+async function fetchCoin(coin, base) {
+  const j = await (await fetch(`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${coin}.json`)).json();
+  return j[coin]?.[base.toLowerCase()] || null;
+}
+
+export async function refreshMarket(s, setSettings, coins = s.coins || []) {
   const rates = { ...s.rates, ...(await fetchRates(s.currency)) };
   const patch = { rates, ratesAt: todayStr(), marketAt: todayStr() };
+  if (coins.length) {
+    const prices = { ...(s.cryptoPrices || {}) };
+    await Promise.all(coins.map((c) => fetchCoin(c, s.currency).then((p) => { if (p) prices[c] = p; }).catch(() => {})));
+    patch.cryptoPrices = prices;
+    patch.coins = coins;
+  }
   try {
     const spot = await fetchGold(s.currency, rates);
     patch.goldSpot = Math.round(spot);
@@ -46,7 +57,8 @@ export function useDailyMarket() {
   useEffect(() => {
     const run = () => {
       if (!state.onboarded || !navigator.onLine || s.marketAt === todayStr()) return;
-      refreshMarket(s, setSettings).catch(() => {});
+      const coins = [...new Set(state.assets.filter((a) => a.kind === 'crypto' && a.coin).map((a) => a.coin))];
+      refreshMarket(s, setSettings, coins).catch(() => {});
     };
     run();
     const on = () => !document.hidden && run();

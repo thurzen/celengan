@@ -1,4 +1,4 @@
-import { Settings as Gear, ChevronRight, TrendingUp, TrendingDown } from 'lucide-react';
+import { Settings as Gear, ChevronRight, ChevronDown, TrendingUp, TrendingDown } from 'lucide-react';
 import { useStore, txnsBetween, toMain } from '../store.jsx';
 import { useNav, Money, Progress, AreaChart, HideToggle, Ring, Empty } from '../ui.jsx';
 import { cycleRange, diffDays, pct, fmt, fmtDate } from '../lib.js';
@@ -10,6 +10,9 @@ import { paceStatus } from './Stats.jsx';
 import { Settings } from './Settings.jsx';
 import { BackupReminder } from '../backup.jsx';
 import { DemoBanner } from '../demo.jsx';
+import { ProfileSheet, ProfileBadge } from '../profileUI.jsx';
+import { activeProfile } from '../profiles.js';
+import { StreakChip } from '../streak.jsx';
 
 function greeting() {
   const h = new Date().getHours();
@@ -54,11 +57,15 @@ export function HomeTab({ go }) {
   return (
     <div className="screen">
       <div className="top">
-        <div>
-          <small className="muted">{greeting()}{s.name ? ',' : ''}</small>
-          <h1 className="h-name">{s.name || 'Celengan'}</h1>
-        </div>
+        <button className="prof-btn" onClick={() => nav.sheet(() => <ProfileSheet />, { tall: true })}>
+          <ProfileBadge p={activeProfile()} size={38} />
+          <div>
+            <small className="muted">{greeting()}{s.name ? ', ' + s.name : ''}</small>
+            <h1 className="h-name row gap8">{activeProfile().name}<ChevronDown size={18} className="muted" /></h1>
+          </div>
+        </button>
         <div className="row gap8">
+          <StreakChip />
           <HideToggle />
           <button className="icon-btn" onClick={() => nav.page(() => <Settings />)} aria-label="Pengaturan">
             <Gear size={19} />

@@ -86,7 +86,7 @@ export function CardsTab() {
           action={<button className="btn primary" onClick={() => nav.sheet(() => <AccountEditor preset={filter !== 'all' ? filter : 'bank'} />, { tall: true })}>Tambah akun</button>}
         />
       ) : (
-        <div className="stack">
+        <div className={'stack ' + (s.stack || 'compact')}>
           {list.map((a, i) => {
             const b = bal[a.id] || 0;
             const ci = a.type === 'credit' ? creditInfo(a, bal) : null;

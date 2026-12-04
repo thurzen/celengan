@@ -12,6 +12,10 @@ import { AddTxn } from './screens/Txn.jsx';
 import { LockScreen, useAppLock } from './pin.jsx';
 import { useAutoDrive } from './backup.jsx';
 import { useDailyMarket } from './market.js';
+import { applyAccent } from './appearance.jsx';
+import { useBillReminders } from './notify.jsx';
+import { installTranslator } from './i18n.jsx';
+import { Tour } from './tour.jsx';
 
 const TABS = [
   ['home', 'Beranda', House],
@@ -22,9 +26,9 @@ const TABS = [
 ];
 
 export default function App() {
-  const { state, s, setSettings } = useStore();
+  const { state, s, setSettings, bal } = useStore();
   const nav = useNav();
-  const [tab, setTab] = useState(() => sessionStorage.getItem('celengan.tab') || 'home');
+  const [tab, setTab] = useState(() => sessionStorage.getItem('celengan.tab') || s.startTab || 'home');
   useEffect(() => sessionStorage.setItem('celengan.tab', tab), [tab]);
   const [sub, setSub] = useState(null);
   const [locked, unlockApp] = useAppLock();
@@ -32,19 +36,26 @@ export default function App() {
   const unlock = () => { unlockApp(); setUnlockedAt(Date.now()); };
   useAutoDrive(unlockedAt);
   useDailyMarket();
+  useBillReminders(bal);
+  useEffect(() => { installTranslator(s.lang); }, [s.lang]);
+  useEffect(() => {
+    if (state.onboarded && !s.tourDone && !locked) setTimeout(() => nav.sheet(() => <Tour onDone={() => setSettings({ tourDone: true })} />, { tall: true }), 600);
+  }, [state.onboarded, locked]);
 
   // theme
   useEffect(() => {
     const apply = () => {
       const dark = s.theme === 'dark' || (s.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      applyAccent(s.accent, dark);
+      document.documentElement.dataset.colorAmounts = s.colorAmounts === false ? 'off' : 'on';
       document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0c0d10' : '#f3f2ee');
     };
     apply();
     const mq = matchMedia('(prefers-color-scheme: dark)');
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
-  }, [s.theme]);
+  }, [s.theme, s.accent, s.colorAmounts]);
 
   // privacy on open + shared text from bank notifications (PWA share target)
   useEffect(() => {

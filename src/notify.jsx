@@ -1,0 +1,86 @@
+import { useEffect } from 'react';
+import { Bell, BellRing } from 'lucide-react';
+import { useStore } from './store.jsx';
+import { PageHeader, toast } from './ui.jsx';
+import { billsForMonth } from './screens/Bills.jsx';
+import { creditInfo } from './screens/Cards.jsx';
+import { fmt, todayStr } from './lib.js';
+
+const supported = () => 'Notification' in window;
+
+async function show(title, body) {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) return reg.showNotification(title, { body, icon: './icon-192.png', badge: './icon-192.png', tag: 'celengan-' + title });
+  } catch {}
+  try { new Notification(title, { body, icon: './icon-192.png' }); } catch {}
+}
+
+// what is due within the reminder window
+export function dueSoon(state) {
+  const s = state.settings;
+  const days = s.remindDays || 3;
+  const now = new Date();
+  const items = [...billsForMonth(state, now), ...billsForMonth(state, new Date(now.getFullYear(), now.getMonth() + 1, 1))]
+    .filter((x) => !x.paid && x.days <= days && x.days >= -7)
+    .map((x) => ({ name: x.b.name, amount: x.b.amount, days: x.days }));
+  return items;
+}
+
+// Once a day when the app is opened: a notification for bills due soon
+export function useBillReminders(bal) {
+  const { state, setSettings } = useStore();
+  const s = state.settings;
+  useEffect(() => {
+    if (!s.notify || !supported() || Notification.permission !== 'granted' || s.notifiedAt === todayStr() || !state.onboarded) return;
+    const items = dueSoon(state);
+    const cards = state.accounts
+      .filter((a) => a.type === 'credit' && !a.archived)
+      .map((a) => ({ a, ...creditInfo(a, bal) }))
+      .filter((c) => c.used > 0 && c.daysLeft != null && c.daysLeft <= (s.remindDays || 3));
+    const lines = [
+      ...items.map((x) => `${x.name} ${fmt(x.amount)} · ${x.days < 0 ? 'telat ' + -x.days + ' hari' : x.days === 0 ? 'hari ini' : x.days + ' hari lagi'}`),
+      ...cards.map((c) => `Kartu ${c.a.name} ${fmt(c.used)} · ${c.daysLeft === 0 ? 'hari ini' : c.daysLeft + ' hari lagi'}`),
+    ];
+    setSettings({ notifiedAt: todayStr() });
+    if (lines.length) show(`${lines.length} tagihan segera jatuh tempo`, lines.slice(0, 4).join('\n'));
+  }, [state.onboarded]);
+}
+
+export function NotificationsPage() {
+  const { s, setSettings } = useStore();
+  const perm = supported() ? Notification.permission : 'unsupported';
+  const enable = async (on) => {
+    if (!on) return setSettings({ notify: false });
+    if (!supported()) return toast('HP/browser ini belum mendukung notifikasi web');
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') return toast('Izin notifikasi ditolak. Aktifkan di pengaturan HP.');
+    setSettings({ notify: true, notifiedAt: null });
+    toast('Pengingat aktif 🔔');
+  };
+  return (
+    <div className="screen">
+      <PageHeader title="Notifikasi" />
+      <div className="card pad">
+        <label className="toggle-row">
+          <span className="row gap8"><BellRing size={18} /> Pengingat tagihan</span>
+          <input type="checkbox" checked={!!s.notify && perm === 'granted'} onChange={(e) => enable(e.target.checked)} />
+        </label>
+        <label className="field">
+          <span className="field-label">Ingatkan sebelum jatuh tempo</span>
+          <select value={s.remindDays || 3} onChange={(e) => setSettings({ remindDays: Number(e.target.value), notifiedAt: null })}>
+            {[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{d} hari sebelumnya</option>)}
+          </select>
+        </label>
+        {s.notify && perm === 'granted' && (
+          <button className="btn ghost wide" onClick={() => show('Celengan', 'Notifikasi berfungsi ✓')}><Bell size={16} /> Kirim notifikasi uji</button>
+        )}
+      </div>
+      <p className="muted small center">
+        {perm === 'unsupported'
+          ? 'Browser ini belum mendukung notifikasi. Pasang Celengan ke layar utama dulu.'
+          : 'Pengingat dikirim sekali sehari saat kamu membuka Celengan. Aplikasi web tidak bisa mengirim notifikasi saat benar-benar tertutup tanpa server.'}
+      </p>
+    </div>
+  );
+}

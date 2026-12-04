@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Plus, Pencil, Trash2, ChevronRight, TrendingUp, TrendingDown } from 'lucide-react';
-import { useStore, ASSET_KINDS, assetValue, toMain } from '../store.jsx';
+import { useStore, ASSET_KINDS, kindsOf, assetValue, toMain } from '../store.jsx';
 import { useNav, Money, Segmented, Chips, AreaChart, PageHeader, SheetHeader, Field, MoneyInput, Confirm, toast, Empty, Ring, ColorPicker, HideToggle, Progress } from '../ui.jsx';
 import { fmt, pct, MONTHS, monthKey, addMonths, uid, todayStr, fmtDate, diffDays, parseD } from '../lib.js';
 import { PALETTE } from '../designs.js';
+import { refreshMarket } from '../market.js';
+
+const COINS = [['btc', 'Bitcoin'], ['eth', 'Ethereum'], ['bnb', 'BNB'], ['sol', 'Solana'], ['xrp', 'XRP'], ['usdt', 'Tether'], ['usdc', 'USD Coin'], ['doge', 'Dogecoin'], ['ada', 'Cardano'], ['trx', 'TRON'], ['ton', 'Toncoin'], ['avax', 'Avalanche'], ['dot', 'Polkadot'], ['link', 'Chainlink'], ['matic', 'Polygon'], ['ltc', 'Litecoin'], ['shib', 'Shiba Inu'], ['pepe', 'Pepe']];
 
 export function WorthTab({ initial }) {
   const [view, setView] = useState(initial || 'worth');
@@ -58,7 +61,7 @@ function NetWorth() {
     const accs = state.accounts.filter((a) => !a.archived && a.type !== 'credit');
     if (accs.length)
       g.push({ key: 'accounts', label: 'Kas & bank', icon: '🏦', color: '#2f9e6b', sub: `Likuid · ${accs.length}`, value: worth.cash, liability: false });
-    for (const [k, meta] of Object.entries(ASSET_KINDS)) {
+    for (const [k, meta] of Object.entries(kindsOf(state))) {
       const items = state.assets.filter((x) => x.kind === k);
       if (!items.length) continue;
       const value = items.reduce((a, x) => a + assetValue(x, s), 0);
@@ -123,7 +126,7 @@ function NetWorth() {
 function AssetGroup({ kind }) {
   const { state, bal, s } = useStore();
   const nav = useNav();
-  const meta = kind === 'accounts' ? { label: 'Kas & bank' } : kind === 'credit' ? { label: 'Kartu kredit' } : ASSET_KINDS[kind];
+  const meta = kind === 'accounts' ? { label: 'Kas & bank' } : kind === 'credit' ? { label: 'Kartu kredit' } : kindsOf(state)[kind] || ASSET_KINDS.other;
   let rows;
   if (kind === 'accounts' || kind === 'credit') {
     rows = state.accounts
@@ -167,15 +170,17 @@ function Spark({ hist }) {
 }
 
 export function AssetEditor({ asset, kind = 'investment' }) {
-  const { upsert, remove, s, setSettings } = useStore();
+  const { state, upsert, remove, s, setSettings } = useStore();
   const nav = useNav();
   const [f, setF] = useState(asset || { name: '', kind, value: 0, grams: 0, history: [] });
   const [gold, setGold] = useState(s.goldPrice);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
-  const meta = ASSET_KINDS[f.kind];
+  const meta = kindsOf(state)[f.kind] || ASSET_KINDS.other;
   const save = () => {
     if (!f.name.trim()) return toast('Nama belum diisi');
-    const value = f.kind === 'gold' && f.grams ? f.grams * gold : Number(f.value) || 0;
+    const auto = f.kind === 'crypto' && f.coin && f.qty && s.cryptoPrices?.[f.coin];
+    const value = f.kind === 'gold' && f.grams ? f.grams * gold : auto ? f.qty * s.cryptoPrices[f.coin] : Number(f.value) || 0;
+    if (f.kind === 'crypto' && f.coin && !s.cryptoPrices?.[f.coin]) refreshMarket({ ...s, coins: [...new Set([...(s.coins || []), f.coin])] }, setSettings).catch(() => {});
     const hist = [...(f.history || [])];
     const today = todayStr();
     if (!hist.length || hist[hist.length - 1].value !== value) {
@@ -191,7 +196,7 @@ export function AssetEditor({ asset, kind = 'investment' }) {
     <div className="pad">
       <SheetHeader title={asset ? 'Ubah' : 'Tambah aset / utang'} />
       <div className="kind-grid">
-        {Object.entries(ASSET_KINDS).map(([k, m]) => (
+        {Object.entries(kindsOf(state)).map(([k, m]) => (
           <button key={k} className={'kind' + (f.kind === k ? ' on' : '')} style={{ '--c': m.color }} onClick={() => set('kind')(k)}>
             <span>{m.icon}</span>
             {m.label}
@@ -201,7 +206,21 @@ export function AssetEditor({ asset, kind = 'investment' }) {
       <Field label="Nama">
         <input value={f.name} onChange={set('name')} placeholder={meta?.liability ? 'KPR, Pinjaman kantor…' : f.kind === 'gold' ? 'Emas Antam' : 'Reksa dana, Saham, Rumah…'} />
       </Field>
-      {f.kind === 'gold' ? (
+      {f.kind === 'crypto' && (
+        <div className="grid2">
+          <Field label="Koin" hint={f.coin && s.cryptoPrices?.[f.coin] ? `1 ${f.coin.toUpperCase()} = ${fmt(s.cryptoPrices[f.coin])}` : 'Harga otomatis tiap hari'}>
+            <select value={f.coin || ''} onChange={(e) => { const c = e.target.value; setF((x) => ({ ...x, coin: c })); if (c && !s.cryptoPrices?.[c]) refreshMarket({ ...s, coins: [...new Set([...(s.coins || []), c])] }, setSettings).catch(() => {}); }}>
+              <option value="">Manual</option>
+              {COINS.map(([k, n]) => <option key={k} value={k}>{k.toUpperCase()} · {n}</option>)}
+            </select>
+          </Field>
+          {f.coin ? (
+            <Field label="Jumlah koin"><input inputMode="decimal" value={f.qty ?? ''} onChange={(e) => set('qty')(Number(e.target.value.replace(',', '.')) || 0)} placeholder="0,015" /></Field>
+          ) : <span />}
+        </div>
+      )}
+      {f.kind === 'crypto' && f.coin && f.qty > 0 && s.cryptoPrices?.[f.coin] && <p className="muted small">Nilai sekarang: {fmt(f.qty * s.cryptoPrices[f.coin])}</p>}
+      {f.kind === 'crypto' && f.coin ? null : f.kind === 'gold' ? (
         <div className="grid2">
           <Field label="Berat (gram)"><input inputMode="decimal" value={f.grams || ''} onChange={(e) => set('grams')(Number(e.target.value.replace(',', '.')) || 0)} /></Field>
           <Field label="Harga per gram"><MoneyInput value={gold} onChange={setGold} /></Field>
