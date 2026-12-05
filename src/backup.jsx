@@ -347,6 +347,8 @@ function RestoreChoice({ st, current, dispatch }) {
   const empty = !current.txns.length && current.accounts.length <= 1;
   const done = (state, msg) => {
     setTimeout(() => nav.closeAll(), 300);
+    // the Google Sheets / Drive connection belongs to this phone: a backup or another phone's data never replaces it
+    state = { ...state, settings: { ...state.settings, sheets: current.settings.sheets, drive: current.settings.drive || state.settings?.drive } };
     dispatch({ type: 'replace', state });
     toast(msg);
   };

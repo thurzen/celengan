@@ -38,7 +38,9 @@ const label = () => (activeProfileId() === 'main' ? '' : activeProfile().name);
 
 export async function pushToSheets(state, setSettings) {
   const cfg = state.settings.sheets;
-  const r = await sheetsCall(cfg, 'push', { profile: activeProfileId(), label: label(), device: deviceId(), state, tables: tablesOf(state) });
+  // never send this phone's connection code inside the data
+  const { sheets: _own, ...settings } = state.settings;
+  const r = await sheetsCall(cfg, 'push', { profile: activeProfileId(), label: label(), device: deviceId(), state: { ...state, settings }, tables: tablesOf(state) });
   setSettings({ sheets: { ...cfg, lastPush: r.updatedAt } });
   return r;
 }

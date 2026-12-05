@@ -22,7 +22,7 @@ import { isNative, NativeAutomation } from '../native.jsx';
 import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 
-export const VERSION = '3.0';
+export const VERSION = '3.0.1';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -320,6 +320,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['3.0.1', ['Perbaikan: memulihkan data dari HP lain tidak lagi memutus Google Sheets di HP ini']],
   ['3.0', ['Dompet Tiket baru: boarding pass pesawat, tiket kereta, konser, bioskop, paspor, kartu member', 'Kode QR dan barcode siap dipindai, bisa diperbesar', 'Paspor mengingatkan kalau masa berlaku kurang dari 6 bulan', 'Menu Bagian dan tombol + punya Tiket']],
   ['2.10', ['Semua kartu bank kini mirip aslinya: BNI, CIMB Niaga, Permata, Danamon, UOB, Jago, SeaBank, blu, Jenius, OVO, DANA, ShopeePay, Amex, Citi, HSBC, DBS Treasures, dan kartu BCA/Mandiri/BRI lainnya', 'Logo BCA dan Mandiri lebih rapi', 'Kartu yang sudah pakai desain bank lama otomatis ikut berubah']],
   ['2.9', ['Font bawaan HP, huruf lebih ringan dan tidak kaku', 'Semua angka besar bisa diketuk: Ringkasan, Tagihan, Kekayaan bersih, Target membuka rinciannya', 'Ketuk angka tidak lagi memunculkan pencarian Google']],
