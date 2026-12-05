@@ -1,3 +1,4 @@
+import { ART_DESIGNS } from './cardart.js';
 // Original card designs. Patterns are drawn with CSS + inline SVG, no brand artwork.
 const svg = (s) => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
 
@@ -35,7 +36,8 @@ export const DESIGNS = [
   { id: 'anggur', name: 'Anggur', fg: '#fbefff', bg: `${guilloche('#f3d6ff', 0.1)}, linear-gradient(140deg, #3b0a45, #6d1a7e 60%, #9b2fae)` },
 ];
 
-export const designById = (id) => [...DESIGNS, ...BANK_DESIGNS].find((d) => d.id === id) || DESIGNS[0];
+export const designById = (id) => [...ART_DESIGNS, ...DESIGNS, ...BANK_DESIGNS].find((d) => d.id === id) || DESIGNS[0];
+export { ART_DESIGNS };
 
 // tile colour for list rows / bills
 export const PALETTE = ['#e5484d', '#f76b15', '#f5a623', '#3fbf6f', '#12a594', '#0090ff', '#3e63dd', '#7a5af8', '#ab4aba', '#d6409f', '#8d93a3', '#1f2937'];
@@ -89,4 +91,4 @@ export const BANK_DESIGNS = [
   { id: 'hsbc-premier', name: 'Premier', bank: 'HSBC', type: 'credit', fg: '#f2f2f2', bg: metal('#3a3d42', '#1c1e21', '#55595f') },
 ];
 
-export const ALL_DESIGNS = [...DESIGNS, ...BANK_DESIGNS];
+export const ALL_DESIGNS = [...ART_DESIGNS, ...DESIGNS, ...BANK_DESIGNS];

@@ -803,3 +803,45 @@ html.switching .gdock { opacity: 0; }
 .img-opt:active img { transform: scale(0.97); }
 .img-busy { position: absolute; inset: 0 0 18px; display: grid; place-items: center; border-radius: 12px; background: rgba(0,0,0,.45); color: #fff; }
 @keyframes skelPulse { from { opacity: .45; } to { opacity: 1; } }
+
+/* ---------- vector card art ---------- */
+.design-opt.bank.art { justify-content: flex-end; padding: 0; }
+.design-opt.bank.art .art-name { width: 100%; padding: 14px 7px 5px; font-size: 9.5px; font-weight: 700; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.55)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 1; }
+.cardv.photo { justify-content: flex-start; align-items: flex-end; }
+
+/* ---------- card page: swipe between cards + info sheets ---------- */
+.detail-card.swipe { touch-action: pan-y; }
+.detail-card.from-l { animation: cardFromL 0.36s var(--ease-out); }
+.detail-card.from-r { animation: cardFromR 0.36s var(--ease-out); }
+.detail-card.bump-l { animation: bumpL 0.26s ease; }
+.detail-card.bump-r { animation: bumpR 0.26s ease; }
+@keyframes cardFromL { from { transform: translateX(-38%) rotate(-3deg); opacity: 0; } }
+@keyframes cardFromR { from { transform: translateX(38%) rotate(3deg); opacity: 0; } }
+@keyframes bumpL { 40% { transform: translateX(14px); } }
+@keyframes bumpR { 40% { transform: translateX(-14px); } }
+.card-dots { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px 0 8px; }
+.card-dots .dots { display: flex; gap: 6px; align-items: center; }
+.card-dots .dots i { width: 6px; height: 6px; border-radius: 9px; background: var(--muted); opacity: 0.4; transition: all 0.25s var(--ease-out); cursor: pointer; }
+.card-dots .dots i.on { width: 18px; opacity: 1; background: var(--text); }
+.tap-info { all: unset; display: flex; flex-direction: column; gap: 6px; cursor: pointer; border-radius: 14px; -webkit-tap-highlight-color: transparent; transition: transform 0.12s; box-sizing: border-box; width: 100%; }
+.tap-info:active { transform: scale(0.98); }
+.subcard.tap-info { flex-direction: row; padding: 12px; background: var(--surface2); border-radius: 16px; margin-top: 8px; }
+.grid2 .subcard.tap-info { flex-direction: column; align-items: flex-start; margin-top: 0; }
+.tap-info .label svg { vertical-align: -2px; opacity: 0.55; margin-left: 2px; }
+.info-big { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 10px; }
+.info-list { display: flex; flex-direction: column; margin-top: 12px; border-radius: 16px; background: var(--surface2); padding: 2px 14px; }
+.info-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.info-row:last-child { border-bottom: 0; }
+.info-row .strong { text-align: right; white-space: nowrap; }
+.info-row .neg { color: var(--neg); } .info-row .pos { color: var(--pos, var(--accent)); }
+.info-tip { margin-top: 12px; padding: 12px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.45; background: rgba(200, 241, 105, 0.1); border: 1px solid rgba(200, 241, 105, 0.25); }
+.info-tip.warn { background: rgba(255, 170, 60, 0.1); border-color: rgba(255, 170, 60, 0.35); }
+.mini-bars { display: flex; gap: 8px; height: 110px; align-items: stretch; margin-top: 10px; }
+.mb-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mb-pair { flex: 1; width: 100%; display: flex; gap: 3px; align-items: flex-end; justify-content: center; }
+.mb-pair i { width: 9px; border-radius: 4px 4px 2px 2px; min-height: 2px; }
+.mb-pair i.in, i.lg.in { background: var(--accent); } .mb-pair i.out, i.lg.out { background: var(--neg); opacity: .8; }
+i.lg { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.mb-col small { font-size: 10.5px; color: var(--muted); }
+.cardv-photo-row { position: relative; display: flex; gap: 6px; align-items: center; }
+.cardv-photo-row .due-tag { position: static; padding: 5px 10px; font-size: 12px; }

@@ -22,7 +22,7 @@ import { isNative, NativeAutomation } from '../native.jsx';
 import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 
-export const VERSION = '2.7';
+export const VERSION = '2.8';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -320,6 +320,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['2.8', ['9 desain kartu vektor mirip aslinya: BCA Black, BCA Prioritas, OCBC Premier, Mandiri Prioritas, Mandiri Bonvoy, BRI Prioritas, DBS live fresh, GoPay, SPayLater', 'Di halaman kartu: geser kiri/kanan untuk pindah kartu', 'Ketuk saldo, limit, tagihan, uang masuk/keluar untuk lihat detailnya']],
   ['2.7', ['Cari gambar kartu langsung di aplikasi: ketik nama kartu, ketuk gambarnya', 'Tempel gambar atau tautan gambar kartu yang kamu salin']],
   ['2.6', ['Dock kaca baru: 3 tombol (Bagian, Tambah, Menu) dengan menu melayang', 'Kaca gelap di tema gelap, kaca bening di tema terang', 'Server Google Sheets lebih aman dari folder ganda']],
   ['2.5', ['Google Sheets sebagai server gratis di akun Google-mu', 'Data otomatis tersalin ke Google Sheet (bisa dibuka di laptop)', 'Sinkron ke HP lain dengan kode sinkron', 'Scan struk pakai Google OCR (gratis)']],

@@ -588,19 +588,19 @@ export function ColorPicker({ value, onChange, colors }) {
 }
 
 // ---------- card visual ----------
-export function CardVisual({ account, compact, balanceText }) {
+export function CardVisual({ account, compact, balanceText, badge }) {
   const d = designById(account.design);
   const style = account.photo
     ? { backgroundImage: `url(${account.photo})`, backgroundSize: 'cover', backgroundPosition: 'center', color: '#fff' }
     : { background: d.bg, color: d.fg };
   const t = ACCOUNT_TYPES[account.type];
-  if (account.photo) {
+  if (account.photo || d.full) {
     // a real card photo already shows the bank, chip and logo: only add the balance
     return (
       <div className={'cardv photo' + (compact ? ' compact' : '')} style={style}>
         <div className="cardv-sheen" />
         {compact && <div className="cardv-top"><div className="cardv-inst">{account.institution || account.name}</div></div>}
-        {!compact && balanceText && <div className="cardv-photo-bal">{balanceText}</div>}
+        {!compact && (balanceText || badge) && <div className="cardv-photo-row">{badge}{balanceText && <div className="cardv-photo-bal">{balanceText}</div>}</div>}
       </div>
     );
   }

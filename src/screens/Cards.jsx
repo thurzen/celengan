@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Lock, Eye, EyeOff, Copy, Plus, Pencil, ChevronLeft, ChevronRight, ImagePlus, Trash2, Archive, Receipt, CreditCard } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Lock, Eye, EyeOff, Copy, Plus, Pencil, ChevronLeft, ChevronRight, ImagePlus, Trash2, Archive, Receipt, CreditCard, Info } from 'lucide-react';
 import { useStore, ACCOUNT_TYPES, toMain } from '../store.jsx';
 import { useNav, setFlyFrom, useFlyIn, CardVisual, Money, Progress, PageHeader, SheetHeader, Field, MoneyInput, Segmented, Chips, Confirm, toast, Empty, HideToggle } from '../ui.jsx';
-import { fmt, nextDayOfMonth, diffDays, MONTHS_LONG, ymd, fileToDataURL, uid, CURRENCIES, fmtDate, pct } from '../lib.js';
-import { DESIGNS, BANK_DESIGNS, designById } from '../designs.js';
+import { fmt, nextDayOfMonth, diffDays, MONTHS_LONG, ymd, fileToDataURL, uid, CURRENCIES, fmtDate, pct, cycleRange } from '../lib.js';
+import { DESIGNS, BANK_DESIGNS, ART_DESIGNS, designById } from '../designs.js';
 import { PhotoButtons } from '../photo.jsx';
 import { askPin } from '../pin.jsx';
 import { encryptText, decryptText, formatCardNumber } from '../secure.js';
@@ -90,19 +90,22 @@ export function CardsTab() {
           {list.map((a, i) => {
             const b = bal[a.id] || 0;
             const ci = a.type === 'credit' ? creditInfo(a, bal) : null;
+            const due = ci && ci.daysLeft != null && ci.used > 0 && (
+              <span className={'due-tag' + (ci.daysLeft <= (s.remindDays || 3) ? ' hot' : '')}>
+                {ci.daysLeft === 0 ? 'Jatuh tempo hari ini' : `${ci.daysLeft} hari lagi`}
+              </span>
+            );
+            const inPill = !!(a.photo || designById(a.design).full);
             return (
               <button key={a.id} className="stack-item" style={{ zIndex: i, '--i': i }} onClick={(e) => { setFlyFrom(e.currentTarget.querySelector('.cardv')); nav.page(() => <CardDetail id={a.id} />, { fly: true }); }}>
                 <CardVisual
                   account={a}
+                  badge={inPill ? due : null}
                   balanceText={
                     s.hide ? '•••••' : ci ? `Sisa ${fmt(ci.left, { cur: a.currency, compact: true })}` : fmt(b, { cur: a.currency })
                   }
                 />
-                {ci && ci.daysLeft != null && ci.used > 0 && (
-                  <span className={'due-tag' + (ci.daysLeft <= (s.remindDays || 3) ? ' hot' : '')}>
-                    {ci.daysLeft === 0 ? 'Jatuh tempo hari ini' : `${ci.daysLeft} hari lagi`}
-                  </span>
-                )}
+                {!inPill && due}
               </button>
             );
           })}
@@ -112,57 +115,107 @@ export function CardsTab() {
   );
 }
 
+// One card per page. Swipe the card left for the card above it in the list, right for the one below.
 export function CardDetail({ id }) {
   const { state, acc, bal, s } = useStore();
   const nav = useNav();
-  const a = acc(id);
+  const [cid, setCid] = useState(id);
+  const [slide, setSlide] = useState('');
+  const a = acc(cid);
   const [off, setOff] = useState(0);
   const flyRef = useFlyIn();
+  const order = state.accounts.filter((x) => !x.archived);
+  const idx = order.findIndex((x) => x.id === cid);
+  const touch = useRef(null);
+  const swiped = useRef(false);
   if (!a) return <div className="screen"><PageHeader title="Akun dihapus" /></div>;
+
+  const go = (step) => {
+    const next = order[idx + step];
+    if (!next) { navigator.vibrate?.([6, 40, 6]); setSlide(step < 0 ? 'bump-l' : 'bump-r'); setTimeout(() => setSlide(''), 260); return; }
+    navigator.vibrate?.(8);
+    setSlide(step < 0 ? 'from-l' : 'from-r');
+    setCid(next.id);
+    setTimeout(() => setSlide(''), 380);
+  };
+  const onStart = (e) => { const p = e.touches?.[0] || e; touch.current = { x: p.clientX, y: p.clientY, moved: false }; };
+  const onEnd = (e) => {
+    const t = touch.current; touch.current = null;
+    if (!t) return;
+    const p = e.changedTouches?.[0] || e;
+    const dx = p.clientX - t.x, dy = p.clientY - t.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      e.preventDefault?.();
+      swiped.current = true;
+      setTimeout(() => (swiped.current = false), 300);
+      go(dx < 0 ? -1 : 1); // swipe left = card above, swipe right = card below
+    }
+  };
+
   const now = new Date();
   const m = new Date(now.getFullYear(), now.getMonth() + off, 1);
   const from = ymd(m), to = ymd(new Date(m.getFullYear(), m.getMonth() + 1, 0));
-  const txns = state.txns.filter((t) => (t.accountId === id || t.toAccountId === id) && t.date >= from && t.date <= to);
+  const txns = state.txns.filter((t) => (t.accountId === cid || t.toAccountId === cid) && t.date >= from && t.date <= to);
   let inflow = 0, outflow = 0;
+  const ins = [], outs = [];
   for (const t of txns) {
-    if (t.type === 'income' || (t.type === 'transfer' && t.toAccountId === id)) inflow += t.type === 'transfer' ? t.toAmount ?? t.amount : t.amount;
-    else outflow += t.amount;
+    if (t.type === 'income' || (t.type === 'transfer' && t.toAccountId === cid)) { inflow += t.type === 'transfer' ? t.toAmount ?? t.amount : t.amount; ins.push(t); }
+    else { outflow += t.amount; outs.push(t); }
   }
   const ci = a.type === 'credit' ? creditInfo(a, bal) : null;
   const cur = a.currency;
+  const monthName = MONTHS_LONG[m.getMonth()];
+  const info = (title, body) => nav.sheet(() => <InfoSheet title={title}>{body}</InfoSheet>, { tall: true });
 
   return (
     <div className="screen">
       <PageHeader
         title={a.name}
-        sub={ACCOUNT_TYPES[a.type]?.label}
+        sub={[ACCOUNT_TYPES[a.type]?.label, a.institution].filter(Boolean).join(' · ')}
         right={
           <button className="icon-btn" onClick={() => nav.sheet(() => <AccountEditor account={a} />, { tall: true })} aria-label="Ubah">
             <Pencil size={18} />
           </button>
         }
       />
-      <div className="detail-card" ref={flyRef}>
-        <FlipCard a={a} lock={state.security?.lock} />
+      <div
+        className={'detail-card swipe ' + slide}
+        ref={flyRef}
+        onTouchStart={onStart}
+        onTouchEnd={onEnd}
+        onPointerDown={(e) => e.pointerType === 'mouse' && onStart(e)}
+        onPointerUp={(e) => e.pointerType === 'mouse' && onEnd(e)}
+        onClickCapture={(e) => { if (swiped.current) { e.stopPropagation(); e.preventDefault(); } }}
+      >
+        <FlipCard key={cid} a={a} lock={state.security?.lock} />
       </div>
+      {order.length > 1 && (
+        <div className="card-dots" aria-label={`Kartu ${idx + 1} dari ${order.length}`}>
+          <button className="icon-btn sm ghost" onClick={() => go(-1)} disabled={idx <= 0} aria-label="Kartu sebelumnya"><ChevronLeft size={16} /></button>
+          <div className="dots">{order.map((x, i) => <i key={x.id} className={i === idx ? 'on' : ''} onClick={() => go(i - idx)} />)}</div>
+          <button className="icon-btn sm ghost" onClick={() => go(1)} disabled={idx >= order.length - 1} aria-label="Kartu berikutnya"><ChevronRight size={16} /></button>
+        </div>
+      )}
       {a.secret && state.security?.lock && <CardNumber a={a} lock={state.security.lock} />}
 
       {ci ? (
         <div className="card hero">
-          <div className="label">Sisa limit</div>
-          <div className="row between baseline">
-            <Money v={ci.left} cur={cur} className="big" animate />
-            <span className="badge">{pct((ci.used / (ci.limit || 1)) * 100)} terpakai</span>
-          </div>
-          <Progress value={ci.used} max={ci.limit} color={ci.used / (ci.limit || 1) > 0.7 ? 'var(--neg)' : 'var(--accent)'} />
-          <div className="row between small muted mt6">
-            <span><Money v={ci.used} cur={cur} /> terpakai</span>
-            <span>dari <Money v={ci.limit} cur={cur} /></span>
-          </div>
+          <button className="tap-info" onClick={() => info('Limit kartu', <LimitInfo a={a} ci={ci} />)}>
+            <div className="label">Sisa limit <Info size={13} /></div>
+            <div className="row between baseline">
+              <Money v={ci.left} cur={cur} className="big" animate />
+              <span className="badge">{pct((ci.used / (ci.limit || 1)) * 100)} terpakai</span>
+            </div>
+            <Progress value={ci.used} max={ci.limit} color={ci.used / (ci.limit || 1) > 0.7 ? 'var(--neg)' : 'var(--accent)'} />
+            <div className="row between small muted mt6">
+              <span><Money v={ci.used} cur={cur} /> terpakai</span>
+              <span>dari <Money v={ci.limit} cur={cur} /></span>
+            </div>
+          </button>
           {ci.due && (
-            <div className="subcard row between">
+            <button className="subcard row between tap-info" onClick={() => info('Tagihan berjalan', <DueInfo a={a} ci={ci} />)}>
               <div>
-                <div className="label">Tagihan berjalan</div>
+                <div className="label">Tagihan berjalan <Info size={13} /></div>
                 <Money v={ci.used} cur={cur} className="mid" />
               </div>
               <div className="right">
@@ -171,7 +224,7 @@ export function CardDetail({ id }) {
                   {ci.daysLeft === 0 ? 'Hari ini' : `${ci.daysLeft} hari lagi`}
                 </span>
               </div>
-            </div>
+            </button>
           )}
           <div className="row gap8 mt12">
             <button
@@ -190,17 +243,19 @@ export function CardDetail({ id }) {
         </div>
       ) : (
         <div className="card hero">
-          <div className="label">Saldo</div>
-          <Money v={bal[a.id] || 0} cur={cur} className="big" animate />
+          <button className="tap-info" onClick={() => info('Saldo ' + a.name, <BalanceInfo a={a} />)}>
+            <div className="label">Saldo <Info size={13} /></div>
+            <Money v={bal[a.id] || 0} cur={cur} className="big" animate />
+          </button>
           <div className="grid2 mt12">
-            <div className="subcard">
-              <div className="label">Masuk {MONTHS_LONG[m.getMonth()]}</div>
+            <button className="subcard tap-info" onClick={() => info('Uang masuk ' + monthName, <FlowInfo list={ins} total={inflow} cur={cur} kind="in" />)}>
+              <div className="label">Masuk {monthName} <Info size={12} /></div>
               <Money v={inflow} cur={cur} className="mid pos" />
-            </div>
-            <div className="subcard">
-              <div className="label">Keluar {MONTHS_LONG[m.getMonth()]}</div>
+            </button>
+            <button className="subcard tap-info" onClick={() => info('Uang keluar ' + monthName, <FlowInfo list={outs} total={outflow} cur={cur} kind="out" />)}>
+              <div className="label">Keluar {monthName} <Info size={12} /></div>
               <Money v={outflow} cur={cur} className="mid" />
-            </div>
+            </button>
           </div>
           <button className="btn ghost wide mt12" onClick={() => nav.sheet(() => <AddTxn initial={{ accountId: a.id }} />, { tall: true })}>
             <Receipt size={17} /> Catat transaksi
@@ -210,11 +265,177 @@ export function CardDetail({ id }) {
 
       <div className="month-nav">
         <button className="icon-btn sm ghost" onClick={() => setOff(off - 1)} aria-label="Bulan sebelumnya"><ChevronLeft size={18} /></button>
-        <b>{MONTHS_LONG[m.getMonth()]} {m.getFullYear()}</b>
+        <b>{monthName} {m.getFullYear()}</b>
         <button className="icon-btn sm ghost" disabled={off >= 0} onClick={() => setOff(off + 1)} aria-label="Bulan berikutnya"><ChevronRight size={18} /></button>
       </div>
       <TxnGroups txns={txns} showAccount={false} />
     </div>
+  );
+}
+
+// ---------- detail sheets behind every number on the card page ----------
+function InfoSheet({ title, children }) {
+  return (
+    <div className="pad info-sheet">
+      <SheetHeader title={title} />
+      {children}
+    </div>
+  );
+}
+const Row = ({ k, v, sub, tone }) => (
+  <div className="info-row">
+    <div><div>{k}</div>{sub && <small className="muted">{sub}</small>}</div>
+    <div className={'strong ' + (tone || '')}>{v}</div>
+  </div>
+);
+const Tip = ({ children, warn }) => <div className={'info-tip' + (warn ? ' warn' : '')}>{children}</div>;
+
+function spendOf(state, accId, start, end) {
+  const a = ymd(start), b = ymd(end);
+  return state.txns.filter((t) => t.accountId === accId && t.type === 'expense' && t.date >= a && t.date <= b);
+}
+function byCategory(list, cat) {
+  const g = {};
+  for (const t of list) {
+    const c = t.type === 'transfer' ? { id: 'transfer', name: 'Transfer', icon: '↔️', color: '#8d93a3' } : t.type === 'income' ? { ...(cat(t.categoryId) || {}), id: t.categoryId || 'income' } : cat(t.categoryId) || { id: 'lain', name: 'Lainnya', icon: '•', color: '#8d93a3' };
+    const k = c.id || 'lain';
+    (g[k] ||= { c, total: 0, n: 0 }).total += t.type === 'transfer' && t.toAmount != null ? t.toAmount : t.amount;
+    g[k].n++;
+  }
+  return Object.values(g).sort((x, y) => y.total - x.total);
+}
+
+function LimitInfo({ a, ci }) {
+  const { state } = useStore();
+  const cur = a.currency;
+  const cyc = cycleRange((Number(a.statementDay) || 20) + 1);
+  const spent = spendOf(state, a.id, cyc.start, cyc.end);
+  const total = spent.reduce((x, t) => x + t.amount, 0);
+  const days = Math.max(1, diffDays(cyc.start, new Date()) + 1);
+  const left = Math.max(0, diffDays(new Date(), cyc.end));
+  const perDay = total / days;
+  const proj = total + perDay * left;
+  const ratio = ci.used / (ci.limit || 1);
+  return (
+    <>
+      <div className="info-big"><Money v={ci.left} cur={cur} className="big" /><small className="muted">sisa dari limit <Money v={ci.limit} cur={cur} /></small></div>
+      <Progress value={ci.used} max={ci.limit} color={ratio > 0.7 ? 'var(--neg)' : 'var(--accent)'} />
+      <div className="info-list">
+        <Row k="Terpakai" v={<Money v={ci.used} cur={cur} />} sub={pct(ratio * 100) + ' dari limit'} />
+        <Row k="Belanja siklus ini" v={<Money v={total} cur={cur} />} sub={`${fmtDate(ymd(cyc.start))} – ${fmtDate(ymd(cyc.end))} · ${spent.length} transaksi`} />
+        <Row k="Rata-rata per hari" v={<Money v={perDay} cur={cur} />} />
+        <Row k="Perkiraan akhir siklus" v={<Money v={proj} cur={cur} />} sub={`kalau tetap seperti ini, ${left} hari lagi`} tone={proj > ci.limit ? 'neg' : ''} />
+        <Row k="Tanggal cetak tagihan" v={'Tiap tgl ' + (a.statementDay || '—')} />
+        <Row k="Jatuh tempo" v={'Tiap tgl ' + (a.dueDay || '—')} />
+      </div>
+      {ratio > 0.3 ? (
+        <Tip warn>Pemakaian di atas 30% dari limit. Bank melihat rasio ini saat menilai skor kredit (SLIK OJK). Usahakan di bawah 30%.</Tip>
+      ) : (
+        <Tip>Pemakaian masih sehat, di bawah 30% dari limit.</Tip>
+      )}
+    </>
+  );
+}
+
+function DueInfo({ a, ci }) {
+  const { state } = useStore();
+  const nav = useNav();
+  const cur = a.currency;
+  const cyc = cycleRange((Number(a.statementDay) || 20) + 1);
+  const spent = spendOf(state, a.id, cyc.start, cyc.end).sort((x, y) => (x.date < y.date ? 1 : -1));
+  const minPay = Math.max(Math.min(ci.used, 50000), ci.used * 0.05);
+  return (
+    <>
+      <div className="info-big"><Money v={ci.used} cur={cur} className="big" /><small className="muted">jatuh tempo {fmtDate(ci.due)} · {ci.daysLeft === 0 ? 'hari ini' : ci.daysLeft + ' hari lagi'}</small></div>
+      <div className="info-list">
+        <Row k="Bayar penuh" v={<Money v={ci.used} cur={cur} />} sub="tanpa bunga" />
+        <Row k="Perkiraan bayar minimum" v={<Money v={minPay} cur={cur} />} sub="umumnya 5% (min. Rp50.000)" />
+        <Row k="Transaksi siklus ini" v={spent.length + 'x'} sub={`${fmtDate(ymd(cyc.start))} – ${fmtDate(ymd(cyc.end))}`} />
+      </div>
+      <Tip warn={ci.daysLeft <= 3}>Bayar minimum saja akan kena bunga sekitar 1,75% per bulan dari sisa tagihan. Bayar penuh sebelum {fmtDate(ci.due)} supaya gratis.</Tip>
+      {spent.length > 0 && <><div className="label mt12">Transaksi terbaru</div><TxnGroups txns={spent} showAccount={false} limit={8} /></>}
+      <button
+        className="btn primary wide big mt12"
+        onClick={() => {
+          const src = state.accounts.find((x) => x.type === 'bank' && !x.archived);
+          nav.close();
+          setTimeout(() => nav.sheet(() => <AddTxn initial={{ type: 'transfer', accountId: src?.id, toAccountId: a.id, amount: ci.used, note: 'Bayar ' + a.name }} />, { tall: true }), 200);
+        }}
+      >
+        <CreditCard size={17} /> Bayar tagihan
+      </button>
+    </>
+  );
+}
+
+function BalanceInfo({ a }) {
+  const { state, bal } = useStore();
+  const cur = a.currency;
+  const now = new Date();
+  const months = [];
+  for (let i = 5; i >= 0; i--) {
+    const m = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const f = ymd(m), t = ymd(new Date(m.getFullYear(), m.getMonth() + 1, 0));
+    let inn = 0, out = 0;
+    for (const x of state.txns) {
+      if (x.date < f || x.date > t) continue;
+      if (x.type === 'income' && x.accountId === a.id) inn += x.amount;
+      else if (x.type === 'transfer' && x.toAccountId === a.id) inn += x.toAmount ?? x.amount;
+      else if (x.accountId === a.id) out += x.amount;
+    }
+    months.push({ label: MONTHS_LONG[m.getMonth()].slice(0, 3), inn, out });
+  }
+  const max = Math.max(1, ...months.map((x) => Math.max(x.inn, x.out)));
+  const cur0 = months[5];
+  const start = (bal[a.id] || 0) - cur0.inn + cur0.out;
+  const monthStart = ymd(new Date(now.getFullYear(), now.getMonth(), 1));
+  const thisOut = state.txns.filter((x) => x.accountId === a.id && x.type === 'expense' && x.date >= monthStart);
+  const biggest = thisOut.reduce((m2, x) => (!m2 || x.amount > m2.amount ? x : m2), null);
+  return (
+    <>
+      <div className="info-big"><Money v={bal[a.id] || 0} cur={cur} className="big" /><small className="muted">saldo sekarang</small></div>
+      <div className="info-list">
+        <Row k="Awal bulan" v={<Money v={start} cur={cur} />} />
+        <Row k="Uang masuk" v={<Money v={cur0.inn} cur={cur} />} tone="pos" />
+        <Row k="Terpakai bulan ini" v={<Money v={cur0.out} cur={cur} />} />
+        <Row k="Bersih bulan ini" v={<Money v={cur0.inn - cur0.out} cur={cur} />} tone={cur0.inn - cur0.out < 0 ? 'neg' : 'pos'} />
+        {biggest && <Row k="Pengeluaran terbesar" v={<Money v={biggest.amount} cur={cur} />} sub={(biggest.note || 'Tanpa catatan') + ' · ' + fmtDate(biggest.date)} />}
+      </div>
+      <div className="label mt12">6 bulan terakhir</div>
+      <div className="mini-bars">
+        {months.map((x) => (
+          <div key={x.label} className="mb-col">
+            <div className="mb-pair">
+              <i className="in" style={{ height: (x.inn / max) * 100 + '%' }} />
+              <i className="out" style={{ height: (x.out / max) * 100 + '%' }} />
+            </div>
+            <small>{x.label}</small>
+          </div>
+        ))}
+      </div>
+      <div className="row gap12 small muted mt6"><span><i className="lg in" /> Masuk</span><span><i className="lg out" /> Keluar</span></div>
+    </>
+  );
+}
+
+function FlowInfo({ list, total, cur, kind }) {
+  const { cat } = useStore();
+  const groups = byCategory(list, cat);
+  if (!list.length) return <Empty icon={kind === 'in' ? '💸' : '🧾'} title="Belum ada transaksi" body="Belum ada yang tercatat di bulan ini." />;
+  return (
+    <>
+      <div className="info-big"><Money v={total} cur={cur} className={'big ' + (kind === 'in' ? 'pos' : '')} /><small className="muted">{list.length} transaksi</small></div>
+      <div className="info-list">
+        {groups.map(({ c, total: t, n }) => (
+          <div key={c.id || c.name} className="info-row">
+            <div className="row gap8"><span className="emoji sm" style={{ background: (c.color || '#888') + '33' }}>{c.icon || '•'}</span><div><div>{c.name || 'Lainnya'}</div><small className="muted">{n} transaksi · {pct((t / (total || 1)) * 100)}</small></div></div>
+            <div className="strong"><Money v={t} cur={cur} /></div>
+          </div>
+        ))}
+      </div>
+      <div className="label mt12">Semua transaksi</div>
+      <TxnGroups txns={list} showAccount={false} />
+    </>
   );
 }
 
@@ -226,7 +447,7 @@ export function AccountEditor({ account, preset = 'bank' }) {
     account || { name: '', institution: '', type: preset, last4: '', design: DESIGNS[(state.accounts.length * 3) % DESIGNS.length].id, currency: s.currency, limit: 0, statementDay: 20, dueDay: 5, opening: 0 },
   );
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
-  const [dtab, setDtab] = useState(account && !BANK_DESIGNS.some((d) => d.id === account.design) ? 'own' : 'bank');
+  const [dtab, setDtab] = useState(account && ![...ART_DESIGNS, ...BANK_DESIGNS].some((d) => d.id === account.design) ? 'own' : 'bank');
   const [q, setQ] = useState('');
   const curBal = editing ? bal[account.id] || 0 : 0;
   // what the user types: current balance (or current credit used)
@@ -358,7 +579,7 @@ export function AccountEditor({ account, preset = 'bank' }) {
             <input placeholder="Cari bank: BCA, Mandiri, Amex…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           {Object.entries(
-            BANK_DESIGNS.filter((d) => !q || (d.bank + ' ' + d.name).toLowerCase().includes(q.toLowerCase())).reduce((g, d) => ((g[d.bank] ||= []).push(d), g), {}),
+            [...ART_DESIGNS, ...BANK_DESIGNS].filter((d) => !q || (d.bank + ' ' + d.name).toLowerCase().includes(q.toLowerCase())).reduce((g, d) => ((g[d.bank] ||= []).push(d), g), {}),
           ).map(([bank, list]) => (
             <div key={bank}>
               <div className="bank-h">{bank}</div>
@@ -366,12 +587,12 @@ export function AccountEditor({ account, preset = 'bank' }) {
                 {list.map((d) => (
                   <button
                     key={d.id}
-                    className={'design-opt bank' + (!f.photo && f.design === d.id ? ' on' : '')}
+                    className={'design-opt bank' + (d.full ? ' art' : '') + (!f.photo && f.design === d.id ? ' on' : '')}
                     style={{ background: d.bg, color: d.fg }}
-                    onClick={() => setF((x) => ({ ...x, design: d.id, photo: null, institution: d.bank, name: x.name && !BANK_DESIGNS.some((b) => b.name === x.name) ? x.name : d.name, type: editing ? x.type : d.type }))}
+                    aria-label={d.bank + ' ' + d.name}
+                    onClick={() => setF((x) => ({ ...x, design: d.id, photo: null, institution: d.bank, name: x.name && ![...ART_DESIGNS, ...BANK_DESIGNS].some((b) => b.name === x.name) ? x.name : d.name, type: editing ? x.type : d.type }))}
                   >
-                    <b>{d.bank}</b>
-                    <span>{d.name}</span>
+                    {d.full ? <span className="art-name">{d.name}</span> : <><b>{d.bank}</b><span>{d.name}</span></>}
                   </button>
                 ))}
               </div>
