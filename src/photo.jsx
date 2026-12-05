@@ -1,18 +1,51 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ImagePlus } from 'lucide-react';
+import { Camera, ImagePlus, Search, ClipboardPaste } from 'lucide-react';
 import { useNav, SheetHeader, toast } from './ui.jsx';
 
 const RATIO = 1.586;
 
-// Two buttons: take a photo with the camera, or pick from the gallery. Opens the crop sheet.
-export function PhotoButtons({ onPhoto }) {
+// Take a photo, pick from the gallery, find the card art online, or paste a copied image / image link.
+export function PhotoButtons({ onPhoto, query }) {
   const nav = useNav();
+  const crop = (url, blur = true) => nav.sheet(() => <CardCrop src={url} onDone={onPhoto} blurDefault={blur} />, { tall: true });
   const pick = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    nav.sheet(() => <CardCrop src={url} onDone={onPhoto} />, { tall: true });
+    crop(URL.createObjectURL(file));
+  };
+  const search = () => {
+    const q = (query || '').trim() || 'kartu debit kredit';
+    window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q + ' card'), '_blank', 'noopener');
+    toast('Tekan lama gambarnya → Salin gambar, lalu kembali dan ketuk Tempel');
+  };
+  const fromLink = async (link) => {
+    try {
+      const r = await fetch(link, { mode: 'cors' });
+      const b = await r.blob();
+      if (!b.type.startsWith('image/')) throw 0;
+      crop(URL.createObjectURL(b), false);
+    } catch {
+      // the site does not allow copying: show the image straight from its link
+      onPhoto(link);
+      toast('Gambar dipakai dari tautannya');
+    }
+  };
+  const paste = async () => {
+    try {
+      if (navigator.clipboard?.read) {
+        for (const item of await navigator.clipboard.read()) {
+          const type = item.types.find((t) => t.startsWith('image/'));
+          if (type) return crop(URL.createObjectURL(await item.getType(type)), false);
+        }
+      }
+      const t = (await navigator.clipboard?.readText?.())?.trim();
+      if (t && /^https?:\/\//i.test(t)) return fromLink(t);
+      toast('Belum ada gambar yang disalin');
+    } catch {
+      const t = window.prompt('Tempel tautan gambar kartu');
+      if (t && /^https?:\/\//i.test(t.trim())) fromLink(t.trim());
+    }
   };
   return (
     <div className="photo-btns">
@@ -24,12 +57,18 @@ export function PhotoButtons({ onPhoto }) {
         <ImagePlus size={17} /> Dari galeri
         <input type="file" accept="image/*" hidden onChange={pick} />
       </label>
+      <button type="button" className="btn ghost" onClick={search}>
+        <Search size={17} /> Cari online
+      </button>
+      <button type="button" className="btn ghost" onClick={paste}>
+        <ClipboardPaste size={17} /> Tempel gambar
+      </button>
     </div>
   );
 }
 
 // Pan / pinch / zoom the photo inside a card-shaped frame, optionally blur the number strip.
-function CardCrop({ src, onDone }) {
+function CardCrop({ src, onDone, blurDefault = true }) {
   const nav = useNav();
   const box = useRef(null);
   const imgRef = useRef(null);
@@ -37,7 +76,7 @@ function CardCrop({ src, onDone }) {
   const [W, setW] = useState(320);
   const [z, setZ] = useState(1);
   const [o, setO] = useState({ x: 0, y: 0 });
-  const [blur, setBlur] = useState(true);
+  const [blur, setBlur] = useState(blurDefault);
   const ptrs = useRef(new Map());
   const pinch = useRef(null);
 

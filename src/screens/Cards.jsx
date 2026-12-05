@@ -350,8 +350,8 @@ export function AccountEditor({ account, preset = 'bank' }) {
         <>
           <div className="subcard" style={{ marginTop: 0 }}>
             <div className="strong">Pakai kartu aslimu</div>
-            <small className="muted block" style={{ marginBottom: 8 }}>Foto kartumu sendiri biar tampilannya persis. Foto hanya disimpan di HP ini.</small>
-            <PhotoButtons onPhoto={(url) => setF((x) => ({ ...x, photo: url }))} />
+            <small className="muted block" style={{ marginBottom: 8 }}>Foto kartumu, atau cari gambar kartunya online lalu salin & tempel di sini.</small>
+            <PhotoButtons query={[f.institution, f.name].filter(Boolean).join(' ')} onPhoto={(url) => setF((x) => ({ ...x, photo: url }))} />
             {f.photo && <button className="link mt8" onClick={() => setF((x) => ({ ...x, photo: null }))}>Hapus foto, pakai desain</button>}
           </div>
           <div className="search">
