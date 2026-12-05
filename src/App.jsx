@@ -1,5 +1,6 @@
+import { PassesTab, PassEditor } from './screens/Passes.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { House, CreditCard, CalendarClock, Plus, Briefcase, ShoppingCart, LayoutGrid, X, ArrowUpDown, ScanLine, Image as ImageIcon, Settings as Gear } from 'lucide-react';
+import { House, CreditCard, CalendarClock, Plus, Briefcase, ShoppingCart, LayoutGrid, X, ArrowUpDown, ScanLine, Image as ImageIcon, Settings as Gear, Ticket } from 'lucide-react';
 import { useReceiptCapture } from './receipt.jsx';
 import { useSheetsAutoPush } from './sheets.jsx';
 import { useStore, demoState } from './store.jsx';
@@ -27,7 +28,7 @@ import { RecoverCard } from './safety.jsx';
 import { useWidgetSync, useNativeActions, InboxPage } from './native.jsx';
 import { storageKey, activeProfileId } from './profiles.js';
 
-const TABS = ['home', 'cards', 'stats', 'bills', 'worth'];
+const TABS = ['home', 'cards', 'stats', 'bills', 'worth', 'passes'];
 
 export default function App() {
   const { state, s, setSettings, bal } = useStore();
@@ -105,6 +106,7 @@ export default function App() {
         {tab === 'stats' && <StatsTab />}
         {tab === 'bills' && <BillsTab />}
         {tab === 'worth' && <WorthTab key={sub || 'w'} initial={sub} />}
+        {tab === 'passes' && <PassesTab />}
       </main>
       <Chrome tab={tab} go={go} onAdd={() => nav.sheet(() => <AddTxn />, { tall: true })} />
       <Toaster />
@@ -116,6 +118,7 @@ export default function App() {
 // the middle one adds things, the right one holds home + settings. Each opens a small
 // fan of glass buttons above it. Folds smaller while scrolling down.
 const SECTIONS = [
+  ['passes', 'Tiket', Ticket],
   ['worth', 'Aset', Briefcase],
   ['bills', 'Tagihan', CalendarClock],
   ['stats', 'Pengeluaran', ShoppingCart],
@@ -169,6 +172,7 @@ function Chrome({ tab, go, onAdd }) {
     ['Tambah kartu', CreditCard, () => sheet(<AccountEditor />)],
     ['Tambah tagihan', CalendarClock, () => sheet(<BillEditor />)],
     ['Tambah aset', Briefcase, () => sheet(<AssetEditor />)],
+    ['Tambah tiket', Ticket, () => sheet(<PassEditor />)],
   ];
   const moreItems = [
     ['Pengaturan', Gear, () => nav.page(() => <Settings />)],
