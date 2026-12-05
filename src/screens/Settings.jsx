@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   ChevronRight, Wand2, Sparkles, User, Fingerprint, CreditCard, ArrowDownLeft, ArrowUpRight, Briefcase, Layers, Tag, ArrowUpDown,
   Cloud, Activity, Zap, TrendingUp, Palette, Flag, Bell, DollarSign, Globe, Info, ListPlus, Share2, Trash2, RefreshCw, ClipboardPaste,
-  Smartphone, Share, ShieldCheck, Lock,
+  Smartphone, Share, ShieldCheck, Lock, Sheet,
 } from 'lucide-react';
 import { SecuritySettings } from '../pin.jsx';
 import { BackupPage } from '../backup.jsx';
@@ -20,8 +20,9 @@ import { Tour } from '../tour.jsx';
 import { LanguagePage, LANGS, useT } from '../i18n.jsx';
 import { isNative, NativeAutomation } from '../native.jsx';
 import { AiSettingsPage, getAiKey } from '../receipt.jsx';
+import { SheetsPage } from '../sheets.jsx';
 
-export const VERSION = '2.4';
+export const VERSION = '2.5';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -88,13 +89,14 @@ export function Settings() {
         <Item icon={Layers} color="#3e63dd" title={t('Daftar kartu')} value={state.accounts.length} onClick={() => nav.page(() => <CardListPage />)} />
         <Item icon={Tag} color="#d6409f" title={t('Aturan kategori')} value={(state.rules || []).length || null} onClick={() => nav.page(() => <RulesPage />)} />
         <Item icon={ArrowUpDown} color="#f5a623" title={t('Ekspor & impor')} onClick={() => nav.page(() => <ImportExportPage />)} />
+        <Item icon={Sheet} color="#1e8e3e" title={t('Google Sheets')} value={s.sheets?.sheetUrl ? t('Aktif') : null} onClick={() => nav.page(() => <SheetsPage />)} />
         <Item icon={Cloud} color="#0090ff" title={t('Backup & Cloud')} value={s.drive?.enabled ? 'Drive' : null} onClick={() => nav.page(() => <BackupPage />)} />
         <Item icon={Activity} color="#f76b15" title={t('Kesehatan data')} onClick={() => nav.page(() => <DataHealthPage />)} />
       </div>
 
       <div className="section-title">{t('Otomasi')}</div>
       <div className="card list">
-        <Item icon={Sparkles} color="#7a5af8" title={t('Scan struk')} value={state.settings.scanMode === 'ai' && getAiKey() ? 'AI' : 'Standar'} onClick={() => nav.page(() => <AiSettingsPage />)} />
+        <Item icon={Sparkles} color="#7a5af8" title={t('Scan struk')} value={{ ai: 'AI', google: 'Google' }[state.settings.scanMode] || 'Standar'} onClick={() => nav.page(() => <AiSettingsPage />)} />
         <Item icon={Zap} color="#12a594" title={t('Otomasi')} onClick={() => nav.page(() => <AutomationPage />)} />
         <Item icon={TrendingUp} color="#f76b15" title={t('Harga otomatis')} onClick={() => nav.page(() => <MarketPage />)} />
       </div>
@@ -318,6 +320,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['2.5', ['Google Sheets sebagai server gratis di akun Google-mu', 'Data otomatis tersalin ke Google Sheet (bisa dibuka di laptop)', 'Sinkron ke HP lain dengan kode sinkron', 'Scan struk pakai Google OCR (gratis)']],
   ['2.4', ['Scan struk Standar: gratis, dibaca langsung di HP', 'Pilih Standar atau AI (Haiku) di Pengaturan → Scan struk', 'Hasil Standar bisa dibaca ulang dengan AI sekali ketuk']],
   ['2.3', ['Scan struk dengan AI Claude Haiku (sekitar Rp10 per scan): tombol kamera di tengah dock', 'Toko, tanggal, total, item, kategori, dan kartu terisi otomatis']],
   ['2.2', ['Pengaman data: salinan otomatis harian + sebelum data diganti, bisa dikembalikan', 'Perbaikan bug demo yang menyembunyikan data asli', 'Coba demo di profil terpisah', 'Impor dari Excel / CSV dengan template', 'Ekspor semua ke Excel', 'Kirim backup ke HP lain (WA, Telegram, Drive), gabungkan atau ganti', 'Dasbor Ringkasan', 'Saran tagihan rutin & peringatan tagihan naik/turun', 'Jenis tagihan: KPR, Utang, Piutang', 'Kartu bisa dibalik untuk melihat nomor', 'Animasi pegas yang lebih halus, tab meluncur, angka bergulir']],

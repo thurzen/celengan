@@ -33,7 +33,7 @@ function shrink(file, max) {
 
 // ---------- capture ----------
 // A hidden file input opened by the dock's camera button (camera on phones, file picker elsewhere)
-export const scanModeOf = (s) => (s.scanMode === 'ai' && getAiKey() ? 'ai' : 'ocr');
+export const scanModeOf = (s) => (s.scanMode === 'ai' && getAiKey() ? 'ai' : s.scanMode === 'google' && s.sheets?.sheetUrl ? 'google' : 'ocr');
 
 export function useReceiptCapture() {
   const nav = useNav();
@@ -85,6 +85,10 @@ function ReceiptSheet({ image, retake }) {
       if (useMode === 'ai') {
         const { readReceipt } = await ai();
         out = await readReceipt(state, image, getAiKey());
+      } else if (useMode === 'google') {
+        setProgress('Google sedang membaca struk…');
+        const [{ googleOcr }, { parseReceiptText }] = await Promise.all([import('./sheets.jsx'), import('./ocr.js')]);
+        out = parseReceiptText(await googleOcr(state, image), state);
       } else {
         const { ocrReceipt } = await import('./ocr.js');
         out = await ocrReceipt(state, image, (m) => {
@@ -101,7 +105,8 @@ function ReceiptSheet({ image, retake }) {
       if (useMode === 'ai') {
         const { friendlyError } = await ai();
         setErr(friendlyError(e));
-      } else setErr(navigator.onLine ? 'Pembaca teks gagal: ' + (e?.message || e) : 'Pertama kali perlu internet untuk mengunduh pembaca teks.');
+      } else if (useMode === 'google') setErr('OCR Google gagal: ' + (e?.message || e));
+      else setErr(navigator.onLine ? 'Pembaca teks gagal: ' + (e?.message || e) : 'Pertama kali perlu internet untuk mengunduh pembaca teks.');
     }
   };
   useEffect(() => { run(); }, []);
@@ -148,9 +153,9 @@ function ReceiptSheet({ image, retake }) {
           <button className="btn primary wide" onClick={() => { nav.close(); setTimeout(retake, 400); }}><Camera size={16} /> Foto ulang</button>
         </>
       )}
-      {r && mode === 'ocr' && (
+      {r && mode !== 'ai' && (
         <div className="row between ocr-note">
-          <small className="muted">Dibaca gratis di HP (Standar). Periksa lagi sebelum simpan.</small>
+          <small className="muted">{mode === 'google' ? 'Dibaca gratis oleh Google OCR.' : 'Dibaca gratis di HP (Standar).'} Periksa lagi sebelum simpan.</small>
           {getAiKey() && <button className="link" onClick={() => run('ai')}>Baca dengan AI</button>}
         </div>
       )}
@@ -258,14 +263,19 @@ export function AiSettingsPage() {
   const nav = useNav();
   const { s, setSettings } = useStore();
   const on = !!getAiKey();
-  const mode = s.scanMode === 'ai' ? 'ai' : 'ocr';
+  const mode = ['ai', 'google'].includes(s.scanMode) ? s.scanMode : 'ocr';
   const pick = (m) => {
+    if (m === 'google' && !s.sheets?.sheetUrl) {
+      toast('Hubungkan Google Sheets dulu');
+      import('./sheets.jsx').then(({ SheetsPage }) => nav.page(() => <SheetsPage />));
+      return;
+    }
     if (m === 'ai' && !on) {
       nav.sheet(() => <AiSetup onDone={() => setSettings({ scanMode: 'ai' })} />, { tall: true });
       return;
     }
     setSettings({ scanMode: m });
-    toast(m === 'ai' ? 'Scan pakai AI (Haiku)' : 'Scan pakai Standar (gratis)');
+    toast(m === 'ai' ? 'Scan pakai AI (Haiku)' : m === 'google' ? 'Scan pakai Google OCR (gratis)' : 'Scan pakai Standar (gratis)');
   };
   return (
     <div className="screen">
@@ -275,6 +285,11 @@ export function AiSettingsPage() {
           <span className="set-ico" style={{ '--c': '#2f9e6b' }}><Images size={17} /></span>
           <div className="grow"><div className="strong">Standar · gratis</div><small className="muted">Dibaca langsung di HP seperti GoPay. Tanpa daftar, data tidak keluar dari HP. Cocok untuk struk yang jelas.</small></div>
           {mode === 'ocr' && <Check size={19} className="accent-text" />}
+        </button>
+        <button className={'set-row set-link scan-opt' + (mode === 'google' ? ' on' : '')} onClick={() => pick('google')}>
+          <span className="set-ico" style={{ '--c': '#1e8e3e' }}><Sparkles size={17} /></span>
+          <div className="grow"><div className="strong">Google OCR · gratis, lebih akurat</div><small className="muted">Dibaca oleh Google lewat server Google Sheets milikmu. Butuh internet dan Google Sheets terhubung.</small></div>
+          {mode === 'google' && <Check size={19} className="accent-text" />}
         </button>
         <button className={'set-row set-link scan-opt' + (mode === 'ai' ? ' on' : '')} onClick={() => pick('ai')}>
           <span className="set-ico" style={{ '--c': '#7a5af8' }}><Sparkles size={17} /></span>

@@ -8,7 +8,7 @@ import { uid, parseAmount, ymd, todayStr } from './lib.js';
 const loadXLSX = () => import('xlsx');
 
 // ---------- column layout ----------
-const SHEETS = {
+export const SHEETS = {
   Transaksi: ['tanggal', 'jenis', 'nominal', 'akun', 'akun_tujuan', 'kategori', 'catatan'],
   Akun: ['nama', 'bank', 'jenis', 'saldo', 'limit', 'digit_terakhir', 'mata_uang', 'jatuh_tempo'],
   Tagihan: ['nama', 'nominal', 'tanggal_jatuh_tempo', 'frekuensi', 'kategori', 'bayar_dari', 'jenis'],

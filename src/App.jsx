@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { House, CreditCard, PieChart, CalendarClock, Landmark, Plus, Camera } from 'lucide-react';
 import { useReceiptCapture } from './receipt.jsx';
+import { useSheetsAutoPush } from './sheets.jsx';
 import { useStore, demoState } from './store.jsx';
 import { useNav, Toaster, toast } from './ui.jsx';
 import { uid } from './lib.js';
@@ -44,6 +45,7 @@ export default function App() {
   useDailyMarket();
   useBillReminders(bal);
   useWidgetSync();
+  useSheetsAutoPush();
   useNativeActions((a) => {
     if (a === 'add') nav.sheet(() => <AddTxn />, { tall: true });
     else if (a === 'inbox') nav.page(() => <InboxPage />);

@@ -416,6 +416,9 @@ const D = {
   'Claude sedang membaca struk…': ['Claude is reading the receipt…', 'Claude 正在读取收据…', 'Claude がレシートを読み取り中…', 'Claude está leyendo el recibo…'],
   'Foto ulang': ['Retake', '重拍', '撮り直す', 'Repetir foto'],
   'Coba lagi': ['Try again', '重试', '再試行', 'Reintentar'],
+  'Google Sheets': ['Google Sheets', 'Google 表格', 'Google スプレッドシート', 'Google Sheets'],
+  'Ada data lebih baru dari HP lain': ['Newer data from another phone', '另一部手机有更新的数据', '別の端末に新しいデータがあります', 'Hay datos más nuevos de otro móvil'],
+  'Lihat & gabungkan': ['Review & merge', '查看并合并', '確認して統合', 'Revisar y combinar'],
   // default categories
   'Makan & Minum': ['Food & drink', '餐饮', '飲食', 'Comida y bebida'],
   'Belanja': ['Shopping', '购物', '買い物', 'Compras'],

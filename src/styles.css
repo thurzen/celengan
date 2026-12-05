@@ -719,3 +719,8 @@ button, a, label { touch-action: manipulation; }
 .ai-steps code { background: var(--surface2); padding: 1px 5px; border-radius: 5px; }
 .ocr-note { gap: 10px; align-items: center; }
 .scan-opt.on { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.code-row { display: flex; align-items: center; gap: 8px; background: var(--surface2); border-radius: 12px; padding: 6px 6px 6px 12px; }
+.code-row code { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-row .grow .muted, .set-row .grow small { white-space: normal; }
+a.btn { text-decoration: none; color: inherit; }
+a.set-link { text-decoration: none; color: inherit; }
