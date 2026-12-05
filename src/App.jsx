@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { House, CreditCard, PieChart, CalendarClock, Landmark, Plus } from 'lucide-react';
+import { House, CreditCard, PieChart, CalendarClock, Landmark, Plus, Camera } from 'lucide-react';
+import { useReceiptCapture } from './receipt.jsx';
 import { useStore, demoState } from './store.jsx';
 import { useNav, Toaster, toast } from './ui.jsx';
 import { uid } from './lib.js';
@@ -113,8 +114,11 @@ export default function App() {
 
 // Dock that folds down to one icon while scrolling down (unfolds on scroll up),
 // plus a compact title bar that replaces the large title.
+const SHORT = { worth: 'Aset' };
+
 function Chrome({ tab, go, onAdd }) {
   const [mini, setMini] = useState(false);
+  const scan = useReceiptCapture();
   const pill = useRef(null);
   const [ind, setInd] = useState({ opacity: 0 });
   useLayoutEffect(() => {
@@ -154,7 +158,12 @@ function Chrome({ tab, go, onAdd }) {
       <nav className={'dock' + (mini ? ' mini' : '')}>
         <div className="dock-pill" ref={pill} onClick={() => mini && setMini(false)}>
           <span className="dock-ind" style={ind} />
-          {TABS.map(([id, l, Icon]) => (
+          {TABS.map(([id, l, Icon], i) => [
+            i === 2 && (
+              <button key="scan" className="dock-scan" aria-label="Scan struk" onClick={(e) => { if (mini) { e.stopPropagation(); setMini(false); return; } navigator.vibrate?.(10); scan.open(false); }} onContextMenu={(e) => { e.preventDefault(); scan.open(true); }}>
+                <span className="dock-scan-ring"><Camera size={22} strokeWidth={2.3} /></span>
+              </button>
+            ),
             <button
               key={id}
               className={'dock-btn' + (tab === id ? ' on' : '')}
@@ -166,10 +175,11 @@ function Chrome({ tab, go, onAdd }) {
               aria-label={l}
             >
               <Icon size={21} strokeWidth={tab === id ? 2.4 : 1.9} />
-              <span>{l}</span>
-            </button>
-          ))}
+              <span>{SHORT[id] || l}</span>
+            </button>,
+          ])}
         </div>
+        {scan.input}
         <button className="fab" onClick={onAdd} aria-label="Catat transaksi">
           <Plus size={26} strokeWidth={2.6} />
         </button>

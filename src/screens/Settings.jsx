@@ -19,8 +19,9 @@ import { activeProfile, activeProfileId, listProfiles, saveProfiles, keyFor, swi
 import { Tour } from '../tour.jsx';
 import { LanguagePage, LANGS, useT } from '../i18n.jsx';
 import { isNative, NativeAutomation } from '../native.jsx';
+import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 
-export const VERSION = '2.2';
+export const VERSION = '2.3';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -93,6 +94,7 @@ export function Settings() {
 
       <div className="section-title">{t('Otomasi')}</div>
       <div className="card list">
+        <Item icon={Sparkles} color="#7a5af8" title={t('AI · Scan struk')} value={getAiKey() ? t('Aktif') : t('Mati')} onClick={() => nav.page(() => <AiSettingsPage />)} />
         <Item icon={Zap} color="#12a594" title={t('Otomasi')} onClick={() => nav.page(() => <AutomationPage />)} />
         <Item icon={TrendingUp} color="#f76b15" title={t('Harga otomatis')} onClick={() => nav.page(() => <MarketPage />)} />
       </div>
@@ -316,6 +318,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['2.3', ['Scan struk dengan AI (Claude): tombol kamera di tengah dock', 'Toko, tanggal, total, item, kategori, dan kartu terisi otomatis']],
   ['2.2', ['Pengaman data: salinan otomatis harian + sebelum data diganti, bisa dikembalikan', 'Perbaikan bug demo yang menyembunyikan data asli', 'Coba demo di profil terpisah', 'Impor dari Excel / CSV dengan template', 'Ekspor semua ke Excel', 'Kirim backup ke HP lain (WA, Telegram, Drive), gabungkan atau ganti', 'Dasbor Ringkasan', 'Saran tagihan rutin & peringatan tagihan naik/turun', 'Jenis tagihan: KPR, Utang, Piutang', 'Kartu bisa dibalik untuk melihat nomor', 'Animasi pegas yang lebih halus, tab meluncur, angka bergulir']],
   ['2.0', ['Profil Pribadi / Bisnis', 'Pilihan bahasa: Indonesia, English, 中文, 日本語, Español', 'Streak harian 🔥', 'Tampilan: warna aksen, gaya tumpukan kartu, desimal, simbol, warna nominal', 'Keypad kalkulator', 'Halaman awal pilihan', 'Kategori bergaya grid + kategori aset sendiri', 'Aturan kategori otomatis', 'Impor CSV', 'Kesehatan data', 'Harga kripto otomatis', 'Pengingat tagihan', 'Tur aplikasi']],
   ['1.5', ['Face ID / sidik jari', 'Harga emas & kurs otomatis', 'Keluar dari demo']],

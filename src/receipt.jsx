@@ -1,0 +1,250 @@
+// Receipt scanning: photo → Claude (vision + structured output) → a ready-to-save transaction.
+// The user's own Anthropic API key is kept on this phone only (not in backups or exports).
+import { useEffect, useRef, useState } from 'react';
+import { Camera, Images, Sparkles, KeyRound, Check, Pencil, RotateCcw, ExternalLink } from 'lucide-react';
+import { useStore } from './store.jsx';
+import { useNav, SheetHeader, Field, toast, CatIcon, PageHeader } from './ui.jsx';
+import { fmt, todayStr, uid } from './lib.js';
+import { designById } from './designs.js';
+
+const KEY = 'celengan.aiKey';
+export const getAiKey = () => localStorage.getItem(KEY) || '';
+const setAiKey = (k) => (k ? localStorage.setItem(KEY, k) : localStorage.removeItem(KEY));
+const ai = () => import('./receipt-ai.js');
+
+// scale so the longer side is at most `max` px, re-encode as JPEG
+function shrink(file, max) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = rej;
+    img.src = url;
+  });
+}
+
+// ---------- capture ----------
+// A hidden file input opened by the dock's camera button (camera on phones, file picker elsewhere)
+export function useReceiptCapture() {
+  const nav = useNav();
+  const input = useRef(null);
+  const pending = useRef(false);
+  const open = (gallery = false) => {
+    if (!getAiKey()) {
+      nav.sheet(() => <AiSetup onDone={() => setTimeout(() => open(gallery), 450)} />, { tall: true });
+      return;
+    }
+    const el = input.current;
+    if (!el) return;
+    if (gallery) el.removeAttribute('capture');
+    else el.setAttribute('capture', 'environment');
+    pending.current = true;
+    el.click();
+  };
+  const onFile = async (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const url = await shrink(f, 1568); // long side 1568 px keeps text legible at low cost
+      nav.sheet(() => <ReceiptSheet image={url} retake={() => open(false)} />, { tall: true });
+    } catch {
+      toast('Foto tidak bisa dibuka');
+    }
+  };
+  const el = <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />;
+  return { open, input: el };
+}
+
+// ---------- result sheet ----------
+function ReceiptSheet({ image, retake }) {
+  const store = useStore();
+  const { state, upsert, cat, acc } = store;
+  const nav = useNav();
+  const [r, setR] = useState(null);
+  const [err, setErr] = useState('');
+  const [accountId, setAccountId] = useState(null);
+  const [categoryId, setCategoryId] = useState(null);
+  const run = async () => {
+    setErr(''); setR(null);
+    try {
+      const { readReceipt } = await ai();
+      const out = await readReceipt(state, image, getAiKey());
+      setR(out);
+      setCategoryId(out.category_id);
+      const guess = state.accounts.find((a) => a.id === out.account_id);
+      setAccountId(guess?.id || localStorage.getItem('celengan.lastAcc') || state.accounts[0]?.id);
+      navigator.vibrate?.([10, 40, 10]);
+    } catch (e) {
+      const { friendlyError } = await ai();
+      setErr(friendlyError(e));
+    }
+  };
+  useEffect(() => { run(); }, []);
+  const accounts = state.accounts.filter((a) => !a.archived);
+  const cats = state.categories.filter((c) => c.type === 'expense');
+  const txn = () => ({
+    id: uid(),
+    type: 'expense',
+    amount: Math.round(r.total),
+    accountId,
+    categoryId,
+    note: r.merchant || r.note,
+    date: /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.date <= todayStr() ? r.date : todayStr(),
+    items: r.items.slice(0, 30),
+    createdAt: Date.now(),
+    auto: 'receipt',
+  });
+  const save = () => {
+    upsert('txns', txn());
+    localStorage.setItem('celengan.lastAcc', accountId);
+    nav.close();
+    toast('Tercatat ' + fmt(r.total));
+  };
+  return (
+    <div className="pad receipt">
+      <SheetHeader title="Scan struk" />
+      <div className={'rc-photo' + (!r && !err ? ' scanning' : '')}>
+        <img src={image} alt="Struk" />
+        {!r && !err && <div className="rc-beam" />}
+      </div>
+      {!r && !err && <p className="center muted small row gap8" style={{ justifyContent: 'center' }}><Sparkles size={15} className="accent-text" /> Claude sedang membaca struk…</p>}
+      {err && (
+        <>
+          <p className="bad-text small center">{err}</p>
+          <div className="row gap8">
+            <button className="btn ghost grow" onClick={run}><RotateCcw size={16} /> Coba lagi</button>
+            <button className="btn primary grow" onClick={() => { nav.close(); setTimeout(retake, 400); }}><Camera size={16} /> Foto ulang</button>
+          </div>
+        </>
+      )}
+      {r && !r.is_receipt && (
+        <>
+          <p className="warn-text small center">Ini sepertinya bukan struk. Foto ulang dengan struk terlihat jelas.</p>
+          <button className="btn primary wide" onClick={() => { nav.close(); setTimeout(retake, 400); }}><Camera size={16} /> Foto ulang</button>
+        </>
+      )}
+      {r && r.is_receipt && (
+        <>
+          <div className="card rc-sum">
+            <div className="row between baseline">
+              <div className="grow">
+                <div className="strong ellipsis">{r.merchant || 'Tanpa nama'}</div>
+                <small className="muted">{r.date || 'Tanggal tidak tertulis'}{r.currency && r.currency !== state.settings.currency ? ' · ' + r.currency : ''}</small>
+              </div>
+              <b className="mid">{fmt(r.total, { cur: r.currency in { IDR: 1, USD: 1, SGD: 1, MYR: 1, EUR: 1, JPY: 1, SAR: 1, AUD: 1 } ? r.currency : state.settings.currency })}</b>
+            </div>
+            {r.items.length > 0 && (
+              <div className="rc-items">
+                {r.items.slice(0, 12).map((it, i) => (
+                  <div key={i} className="row between"><small className="ellipsis grow">{it.qty > 1 ? it.qty + '× ' : ''}{it.name}</small><small className="muted">{fmt(it.price)}</small></div>
+                ))}
+                {r.items.length > 12 && <small className="muted">+{r.items.length - 12} item lagi</small>}
+              </div>
+            )}
+          </div>
+          <div className="add-label">Kategori</div>
+          <div className="cat-scroll">
+            {cats.map((c) => (
+              <button key={c.id} className={'cat-pill' + (categoryId === c.id ? ' on' : '')} onClick={() => setCategoryId(c.id)} style={categoryId === c.id ? { borderColor: c.color, background: c.color + '22' } : null}>
+                <span>{c.icon}</span>{c.name}
+              </button>
+            ))}
+          </div>
+          <div className="add-label">Dibayar pakai {r.card_hint ? <span className="muted">· struk: {r.card_hint}</span> : null}</div>
+          <div className="acc-pick">
+            {accounts.map((a) => (
+              <button key={a.id} className={'acc-chip' + (a.id === accountId ? ' on' : '')} onClick={() => setAccountId(a.id)}>
+                <span className="acc-dot" style={{ background: designById(a.design).bg }} />{a.name}
+              </button>
+            ))}
+          </div>
+          <div className="row gap8 mt8">
+            <button className="btn ghost grow" onClick={async () => {
+              const t = txn();
+              nav.close();
+              const { AddTxn } = await import('./screens/Txn.jsx');
+              setTimeout(() => nav.sheet(() => <AddTxn initial={{ ...t, id: undefined }} />, { tall: true }), 420);
+            }}><Pencil size={16} /> Ubah</button>
+            <button className="btn primary grow big" onClick={save} disabled={!accountId || !r.total}><Check size={18} /> Simpan</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- AI settings ----------
+export function AiSetup({ onDone }) {
+  const nav = useNav();
+  const [k, setK] = useState(getAiKey());
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const key = k.trim();
+    if (!key) { setAiKey(''); toast('AI dimatikan'); nav.close(); return; }
+    if (!key.startsWith('sk-ant-')) return toast('API key Claude diawali "sk-ant-"');
+    setBusy(true);
+    try {
+      // cheap check that the key works: look up the model
+      const { checkKey } = await ai();
+      await checkKey(key);
+      setAiKey(key);
+      toast('AI siap ✓');
+      nav.close();
+      onDone?.();
+    } catch (e) {
+      const { friendlyError } = await ai();
+      toast(friendlyError(e));
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="pad">
+      <SheetHeader title="Aktifkan scan struk AI" />
+      <div className="card ai-hero">
+        <Sparkles size={26} className="accent-text" />
+        <div>
+          <b>Claude membaca struk untukmu</b>
+          <p className="muted small">Foto struk → nama toko, tanggal, total, daftar item, kategori, dan kartu yang dipakai terisi otomatis.</p>
+        </div>
+      </div>
+      <ol className="ai-steps small">
+        <li>Buka <b>platform.claude.com</b> dan masuk (akun Claude Console, terpisah dari claude.ai).</li>
+        <li>Isi saldo kredit (Billing). Satu scan biasanya sekitar Rp300–600.</li>
+        <li>Buka <b>API keys → Create key</b>, salin key-nya (diawali <code>sk-ant-</code>), lalu tempel di bawah.</li>
+      </ol>
+      <a className="btn ghost wide" href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer"><ExternalLink size={16} /> Buka Claude Console</a>
+      <Field label="API key Claude" hint="Disimpan hanya di HP ini, tidak ikut backup atau ekspor.">
+        <input value={k} onChange={(e) => setK(e.target.value)} placeholder="sk-ant-…" autoComplete="off" spellCheck={false} type="password" />
+      </Field>
+      <button className="btn primary wide big" onClick={save} disabled={busy}><KeyRound size={17} /> {busy ? 'Mengecek…' : 'Simpan & cek'}</button>
+      {getAiKey() && <button className="btn ghost danger wide" onClick={() => { setAiKey(''); setK(''); toast('API key dihapus dari HP'); }}>Hapus API key</button>}
+      <p className="muted small center">Foto struk dikirim ke Anthropic (Claude) hanya saat kamu scan, beserta nama kategori dan akunmu agar bisa dipilihkan. Data keuangan lain tidak dikirim.</p>
+    </div>
+  );
+}
+
+export function AiSettingsPage() {
+  const nav = useNav();
+  const on = !!getAiKey();
+  return (
+    <div className="screen">
+      <PageHeader title="AI" sub="Scan struk dengan Claude" />
+      <div className="card pad">
+        <div className="row between"><b>Scan struk</b><span className={'pill ' + (on ? 'good' : 'soft')}>{on ? 'Aktif' : 'Belum aktif'}</span></div>
+        <small className="muted">Model: Claude Opus 5.5. Tombol kamera ada di tengah dock bawah.</small>
+        <button className="btn primary wide" onClick={() => nav.sheet(() => <AiSetup />, { tall: true })}><KeyRound size={16} /> {on ? 'Ganti / hapus API key' : 'Masukkan API key'}</button>
+      </div>
+    </div>
+  );
+}
+
+export { Images as GalleryIcon };

@@ -411,6 +411,11 @@ const D = {
   'Ganti semua': ['Replace all', '全部替换', 'すべて置き換え', 'Reemplazar todo'],
   'Template Excel': ['Excel template', 'Excel 模板', 'Excel テンプレート', 'Plantilla Excel'],
   'Template CSV': ['CSV template', 'CSV 模板', 'CSV テンプレート', 'Plantilla CSV'],
+  'AI · Scan struk': ['AI · Receipt scan', 'AI · 扫描收据', 'AI · レシート読取', 'IA · Escanear recibo'],
+  'Scan struk': ['Scan receipt', '扫描收据', 'レシート読取', 'Escanear recibo'],
+  'Claude sedang membaca struk…': ['Claude is reading the receipt…', 'Claude 正在读取收据…', 'Claude がレシートを読み取り中…', 'Claude está leyendo el recibo…'],
+  'Foto ulang': ['Retake', '重拍', '撮り直す', 'Repetir foto'],
+  'Coba lagi': ['Try again', '重试', '再試行', 'Reintentar'],
   // default categories
   'Makan & Minum': ['Food & drink', '餐饮', '飲食', 'Comida y bebida'],
   'Belanja': ['Shopping', '购物', '買い物', 'Compras'],

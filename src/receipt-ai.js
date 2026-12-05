@@ -1,0 +1,84 @@
+// Loaded only when a receipt is scanned, so the SDK does not slow down app start.
+import Anthropic from '@anthropic-ai/sdk';
+import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import { z } from 'zod';
+
+export const MODEL = 'claude-opus-5-5';
+
+function schemaFor(state) {
+  const cats = state.categories.filter((c) => c.type === 'expense').map((c) => c.id);
+  const accs = state.accounts.filter((a) => !a.archived).map((a) => a.id);
+  return z.object({
+    is_receipt: z.boolean().describe('true if the photo is a receipt, invoice, bill or payment proof'),
+    merchant: z.string().describe('store / merchant name as printed, or empty'),
+    date: z.string().describe('purchase date as YYYY-MM-DD, or empty if not printed'),
+    total: z.number().describe('final amount paid, after tax/discount, in the receipt currency'),
+    currency: z.string().describe('ISO code such as IDR, USD, SGD'),
+    items: z.array(z.object({ name: z.string(), qty: z.number(), price: z.number() })).describe('line items, at most 30'),
+    category_id: z.enum(cats.length ? cats : ['lainnya']),
+    payment_method: z.enum(['cash', 'debit', 'credit', 'qris', 'ewallet', 'transfer', 'unknown']),
+    card_hint: z.string().describe('issuer / app / last 4 digits seen on the receipt, e.g. "BCA 4821", "GoPay", or empty'),
+    account_id: z.enum([...(accs.length ? accs : ['none']), 'unknown']),
+    note: z.string().describe('short note in Indonesian, e.g. "Belanja bulanan" or "Makan siang"'),
+  });
+}
+
+function promptFor(state) {
+  const cats = state.categories.filter((c) => c.type === 'expense').map((c) => `${c.id}: ${c.name}`).join('\n');
+  const accs = state.accounts.filter((a) => !a.archived).map((a) => `${a.id}: ${a.name} (${a.institution || ''}, ${a.type}${a.last4 ? ', ****' + a.last4 : ''})`).join('\n');
+  return `Read this receipt photo for a personal finance app (Indonesia, amounts usually in Rupiah).
+
+Return the purchase: merchant, date, final total actually paid, currency, and the line items.
+Indonesian receipts use dots as thousand separators ("Rp 25.500" = 25500) and may show "TOTAL", "GRAND TOTAL", "TOTAL BAYAR" or "TUNAI/KEMBALI"; use the amount paid, not the cash handed over or the change.
+
+Pick the spending category from this list (id: name):
+${cats}
+
+Pick which of the user's accounts paid, from this list (id: name), using card digits, bank names (BCA, Mandiri, BNI, BRI…), e-wallets (GoPay, OVO, DANA, ShopeePay) or "TUNAI" for cash printed on the receipt. Use "unknown" when the receipt does not show it:
+${accs}
+
+If the photo is not a receipt, set is_receipt to false and total to 0.`;
+}
+
+export function friendlyError(e) {
+  if (e instanceof Anthropic.AuthenticationError) return 'API key salah atau sudah dicabut. Periksa di Pengaturan → AI.';
+  if (e instanceof Anthropic.PermissionDeniedError) return 'API key ini tidak punya akses. Cek akun Claude Console-mu.';
+  if (e instanceof Anthropic.RateLimitError) return 'Terlalu banyak permintaan. Coba lagi sebentar lagi.';
+  if (e instanceof Anthropic.BadRequestError && /credit|balance|billing/i.test(e.message)) return 'Saldo kredit Claude Console habis. Isi ulang di platform.claude.com.';
+  if (e instanceof Anthropic.APIConnectionError) return 'Tidak ada koneksi internet.';
+  if (e instanceof Anthropic.BadRequestError) return 'Claude menolak permintaan: ' + String(e.message || '').slice(0, 160);
+  if (e instanceof Anthropic.APIError) return 'Claude sedang bermasalah (' + (e.status || '') + '). Coba lagi.';
+  return e?.message || 'Gagal membaca struk';
+}
+
+export async function readReceipt(state, dataUrl, apiKey) {
+  if (!apiKey) throw new Error('no-key');
+  // the key lives on this phone only, so calling the API straight from the app is intended here
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const data = dataUrl.split(',')[1];
+  const response = await client.beta.messages.parse({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { format: betaZodOutputFormat(schemaFor(state)) },
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } },
+          { type: 'text', text: promptFor(state) },
+        ],
+      },
+    ],
+  });
+  if (response.stop_reason === 'refusal') throw new Error('Claude menolak membaca foto ini.');
+  if (!response.parsed_output) throw new Error('Hasil tidak terbaca, coba foto ulang yang lebih jelas.');
+  return response.parsed_output;
+}
+
+
+export async function checkKey(apiKey) {
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  await client.models.retrieve(MODEL);
+}
