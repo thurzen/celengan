@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { X, ChevronLeft, Delete, Wifi, Eye, EyeOff, Check, Wallet as WalletIcon, Banknote } from 'lucide-react';
 import { fmt, uid, clamp } from './lib.js';
 import { useStore, ACCOUNT_TYPES } from './store.jsx';
@@ -38,6 +38,7 @@ export function NavProvider({ children }) {
   useEffect(() => {
     const h = document.documentElement;
     h.dataset.layer = top ? top.kind : '';
+    h.dataset.fly = top?.fly ? '1' : '';
     h.style.setProperty('--sy', window.scrollY + 'px');
   }, [top?.key]);
 
@@ -82,6 +83,11 @@ export function NavProvider({ children }) {
 function Page({ children, closing, under, fly, onClose }) {
   const ref = useRef(null);
   const drag = useRef(null);
+  const [back, setBack] = useState(false);
+  // a card page closes by shrinking the card back into its place in the stack
+  useLayoutEffect(() => {
+    if (closing && fly && ref.current && !ref.current.style.transform) setBack(flyBack(ref.current));
+  }, [closing]);
   const onDown = (ev) => {
     if (ev.clientX > 28 || closing) return;
     drag.current = { x: ev.clientX, dx: 0 };
@@ -107,7 +113,7 @@ function Page({ children, closing, under, fly, onClose }) {
   return (
     <div
       ref={ref}
-      className={'page' + (fly ? ' fly' : '') + (closing ? ' out' : '') + (under ? ' under' : '')}
+      className={'page' + (fly ? ' fly' : '') + (closing ? (back ? ' out fly-back' : ' out') : '') + (under ? ' under' : '')}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
     >
       {children}
@@ -199,6 +205,23 @@ export function useFlyIn() {
     }));
   }, []);
   return ref;
+}
+
+// reverse of useFlyIn: move the page's card onto its tile in the stack underneath
+function flyBack(page) {
+  const card = page.querySelector('.detail-card[data-id]');
+  const tile = card && document.querySelector(`.stack-item[data-id="${card.dataset.id}"] .cardv`);
+  if (!card || !tile) return false;
+  const from = card.querySelector('.cardv')?.getBoundingClientRect() || card.getBoundingClientRect();
+  const to = tile.getBoundingClientRect();
+  if (!to.width || to.bottom < 0 || to.top > window.innerHeight) return false;
+  const holder = tile.closest('.stack-item');
+  holder.style.visibility = 'hidden';
+  setTimeout(() => (holder.style.visibility = ''), DUR + 20);
+  card.style.transformOrigin = 'top left';
+  card.style.transition = `transform ${DUR}ms var(--ease-spring)`;
+  card.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})`;
+  return true;
 }
 
 // ---------- toast ----------

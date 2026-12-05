@@ -97,7 +97,7 @@ export function CardsTab() {
             );
             const inPill = !!(a.photo || designById(a.design).full);
             return (
-              <button key={a.id} className="stack-item" style={{ zIndex: i, '--i': i }} onClick={(e) => { setFlyFrom(e.currentTarget.querySelector('.cardv')); nav.page(() => <CardDetail id={a.id} />, { fly: true }); }}>
+              <button key={a.id} data-id={a.id} className="stack-item" style={{ zIndex: i, '--i': i }} onClick={(e) => { setFlyFrom(e.currentTarget.querySelector('.cardv')); nav.page(() => <CardDetail id={a.id} />, { fly: true }); }}>
                 <CardVisual
                   account={a}
                   badge={inPill ? due : null}
@@ -179,6 +179,7 @@ export function CardDetail({ id }) {
         }
       />
       <div
+        data-id={cid}
         className={'detail-card swipe ' + slide}
         ref={flyRef}
         onTouchStart={onStart}

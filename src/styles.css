@@ -920,3 +920,80 @@ button.card.tap { background: var(--surface); border: 1px solid var(--line); }
 .pass-item.under { margin-top: -14px; }
 .pass-item.front + .pass-item.under { margin-top: 14px; }
 .pass-stack.past .pass-item.under:first-child { margin-top: 0; }
+
+/* ---------- liquid glass dock: one pill, five buttons ----------
+   Layers, back to front: blurred + saturated backdrop, refracted rim (SVG displacement, Chromium),
+   a tilt-driven specular highlight, and the glass drop that springs to the active button. */
+.ldock { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 30; display: flex; justify-content: center; padding: 0 14px; pointer-events: none; transition: transform 0.55s var(--spring-soft), opacity 0.3s; }
+.ldock > * { pointer-events: auto; }
+.ldock.away, html[data-layer='sheet'] .ldock, html[data-layer='page'] .ldock { transform: translateY(150%); opacity: 0; }
+html.switching .ldock { opacity: 0; }
+.ldock-pill { --lx: 30%; --ly: 15%; position: relative; width: min(100%, 420px); height: 70px; padding: 0 8px; border-radius: 999px; display: flex; align-items: center; justify-content: space-between; isolation: isolate; touch-action: pan-y;
+  background: var(--glass-bg); backdrop-filter: blur(18px) saturate(1.9) brightness(1.04); -webkit-backdrop-filter: blur(18px) saturate(1.9) brightness(1.04);
+  box-shadow: var(--glass-shade), inset 0 0 0 1px var(--glass-edge); transition: height 0.5s var(--spring-soft), width 0.5s var(--spring-soft), padding 0.5s var(--spring-soft); }
+.ldock.mini .ldock-pill { height: 56px; width: min(100%, 340px); padding: 0 6px; }
+/* refracted rim: the backdrop is bent near the edge like thick glass */
+.ldock-refract { position: absolute; inset: 0; border-radius: inherit; z-index: -2; backdrop-filter: url(#lg-refract) blur(1px) saturate(1.5); pointer-events: none; }
+/* specular: a bright rim on the side facing the light, follows tilt */
+.ldock-spec { position: absolute; inset: 0; border-radius: inherit; z-index: 3; pointer-events: none;
+  background: radial-gradient(120% 160% at var(--lx) var(--ly), rgba(255, 255, 255, 0.22), transparent 45%);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.55), inset 0 -1px 1px rgba(255, 255, 255, 0.12), inset 0 0 18px rgba(255, 255, 255, 0.06);
+  mix-blend-mode: screen; }
+[data-theme='light'] .ldock-spec { background: radial-gradient(120% 160% at var(--lx) var(--ly), rgba(255, 255, 255, 0.7), transparent 50%); box-shadow: inset 0 1px 0.5px #fff, inset 0 -1px 1px rgba(0, 0, 0, 0.06); mix-blend-mode: normal; }
+/* the glass drop behind the active button */
+.ldock-lens { position: absolute; left: -29px; top: 50%; width: 58px; height: 58px; margin-top: -29px; border-radius: 50%; z-index: -1; pointer-events: none; will-change: transform;
+  background: radial-gradient(90% 90% at 35% 25%, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.08) 55%, rgba(255, 255, 255, 0.04));
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), inset 0 -2px 6px rgba(0, 0, 0, 0.18), 0 4px 14px rgba(0, 0, 0, 0.25);
+  transition: width 0.5s var(--spring-soft), height 0.5s var(--spring-soft), margin 0.5s var(--spring-soft), left 0.5s var(--spring-soft), opacity 0.3s; }
+[data-theme='light'] .ldock-lens { background: radial-gradient(90% 90% at 35% 25%, #fff, rgba(255, 255, 255, 0.55) 60%, rgba(255, 255, 255, 0.35)); box-shadow: inset 0 1px 1px #fff, inset 0 -2px 6px rgba(0, 0, 0, 0.08), 0 4px 14px rgba(40, 40, 60, 0.16); }
+.ldock-lens.off { opacity: 0; }
+.ldock.mini .ldock-lens { width: 46px; height: 46px; margin-top: -23px; left: -23px; }
+.ldock-pill.dragging .ldock-lens { box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.7), inset 0 -2px 6px rgba(0, 0, 0, 0.18), 0 10px 26px rgba(0, 0, 0, 0.35); }
+.ldock-btn { position: relative; z-index: 2; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; color: var(--text); opacity: 0.78; transition: width 0.5s var(--spring-soft), height 0.5s var(--spring-soft), opacity 0.2s, transform 0.4s var(--spring), color 0.2s; }
+.ldock-btn svg { transition: transform 0.5s var(--spring); }
+.ldock-btn.on, .ldock-btn.open { opacity: 1; }
+.ldock-btn.on { color: var(--accent-text); }
+.ldock-btn.plus { background: var(--text); color: var(--bg); opacity: 1; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3); }
+.ldock-btn:active { transform: scale(0.86); transition-duration: 0.1s; }
+.ldock.mini .ldock-btn { width: 44px; height: 44px; }
+.ldock.mini .ldock-btn svg { transform: scale(0.86); }
+.ldock-fan { position: absolute; bottom: calc(100% + 12px); left: max(14px, calc(50% - 210px)); display: flex; flex-direction: column; gap: 12px; pointer-events: none; }
+.ldock-fan.show { pointer-events: auto; }
+.ldock-fan .gfan-row { opacity: 0; transform: translateY(22px) scale(0.6); transform-origin: 31px 50%; transition: opacity 0.22s, transform 0.5s var(--spring); }
+.ldock-fan.show .gfan-row { opacity: 1; transform: none; transition-delay: calc(var(--i) * 45ms); }
+.ldock-menu { bottom: calc(100% + 14px); }
+@media (prefers-reduced-motion: reduce) { .ldock-pill, .ldock-lens, .ldock-btn, .ldock-fan .gfan-row { transition-duration: 0.01s !important; } }
+
+/* ---------- floating search ---------- */
+.sfab { position: fixed; z-index: 31; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); width: 48px; display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+  transition: width 0.55s var(--spring), right 0.55s var(--spring), bottom 0.45s var(--spring-soft); }
+html[data-layer='page'] .sfab:not(.open) { bottom: calc(18px + env(safe-area-inset-bottom)); }
+html[data-layer='sheet'] .sfab:not(.open) { opacity: 0; pointer-events: none; }
+.sfab.open { width: calc(min(100vw, 540px) - 28px); right: max(14px, calc(50vw - 256px)); bottom: calc(14px + env(safe-area-inset-bottom)); }
+.sfab-bar { position: relative; height: 48px; border-radius: 999px; display: flex; align-items: center; overflow: hidden; }
+.sfab-btn { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; }
+.sfab-bar input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--text); font-size: 16px; opacity: 0; transition: opacity 0.2s 0.15s; }
+.sfab-bar input:focus { outline: none; }
+.sfab-bar:focus-within { box-shadow: inset 0 0 0 2px var(--accent), var(--glass-shade); }
+.sfab-close { width: 44px; height: 44px; flex: none; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.sfab.open .sfab-bar input, .sfab.open .sfab-close { opacity: 1; pointer-events: auto; }
+.sfab:not(.open) .sfab-bar input { pointer-events: none; }
+.sfab-results { max-height: min(56vh, 460px); overflow-y: auto; border-radius: 24px; padding: 6px; animation: sfabIn 0.38s var(--spring); transform-origin: 90% 100%; overscroll-behavior: contain; background: var(--glass-bg-strong); }
+@keyframes sfabIn { from { opacity: 0; transform: translateY(14px) scale(0.94); } }
+.sfab-group { font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 10px 12px 4px; }
+.sfab-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; min-height: 52px; border-radius: 16px; text-align: left; }
+.sfab-row:active, .sfab-row:focus-visible { background: var(--glass-hi); }
+.sfab-row b { display: block; font-weight: 600; font-size: 15px; }
+.sfab-row small { display: block; color: var(--muted); font-size: 12.5px; }
+.sfab-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface2); flex: none; }
+.sfab-empty { padding: 16px; color: var(--muted); font-size: 14px; }
+.sfab-veil { position: fixed; inset: 0; z-index: 31; background: var(--glass-veil); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+.sfab-veil.show { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .sfab, .sfab-results { transition: none; animation: none; } }
+
+/* card page: the list stays put underneath (only dimmed) so the card can fly back onto its tile */
+html[data-fly='1'] .app { transform: none; }
+.page.fly-back { animation: none; background: transparent; box-shadow: none; transition: background var(--dur) var(--ease-ios); }
+.page.fly-back > .screen > :not(.detail-card) { animation: none; opacity: 0; transition: opacity 0.18s ease; }
+.page.fly-back .detail-card .flip-inner { transform: none !important; }
+@media (prefers-reduced-motion: reduce) { .page.fly-back .detail-card { transition: none !important; } }
