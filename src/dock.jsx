@@ -163,7 +163,7 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, sheetAdd, hidden }
     navigator.vibrate?.(7);
     if (i === 0) return setMenu((m) => (m === 'money' ? null : 'money'));
     setMenu(null);
-    if (i === 1) return tab === 'cards' ? onAddCard() : go('cards');
+    if (i === 1) return tab === 'cards' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go('cards');
     if (i === 2) return setMenu('add');
     if (i === 3) return go('passes');
     if (i === 4) return tab === 'home' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go('home');
@@ -212,7 +212,7 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, sheetAdd, hidden }
   ];
   const BTN = [
     [Wallet, MONEY.find((m) => m[0] === tab)?.[1] || 'Uang: aset, tagihan, pengeluaran'],
-    [CreditCard, tab === 'cards' ? 'Tambah kartu' : 'Kartu'],
+    [CreditCard, 'Kartu'],
     [Plus, 'Tambah'],
     [Ticket, 'Tiket dan paspor'],
     [House, 'Beranda'],

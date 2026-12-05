@@ -997,3 +997,7 @@ html[data-fly='1'] .app { transform: none; }
 .page.fly-back > .screen > :not(.detail-card) { animation: none; opacity: 0; transition: opacity 0.18s ease; }
 .page.fly-back .detail-card .flip-inner { transform: none !important; }
 @media (prefers-reduced-motion: reduce) { .page.fly-back .detail-card { transition: none !important; } }
+/* hidden menus must never catch taps (the shell rule above re-enables pointer events on its children) */
+.ldock > .ldock-fan:not(.show), .ldock > .ldock-menu:not(.show) { pointer-events: none; visibility: hidden; transition: visibility 0s 0.4s, opacity 0.22s, transform 0.5s var(--spring); }
+.ldock > .ldock-fan.show, .ldock > .ldock-menu.show { visibility: visible; transition-delay: 0s; }
+.ldock-fan:not(.show) .gfan-row, .ldock-menu:not(.show) .gmenu-row { pointer-events: none; }
