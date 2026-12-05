@@ -4,13 +4,16 @@
  * - Lets your other phone pull the same data
  * - Reads receipts with Google OCR (needs Services → Drive API)
  */
-var VERSION = 1;
+var VERSION = 2;
 
 function doGet() {
   return json({ ok: true, app: 'celengan', version: VERSION });
 }
 
 function doPost(e) {
+  // one request at a time: two phones (or two quick taps) must not create duplicate folders
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(25000); } catch (err) { return json({ ok: false, error: 'busy' }); }
   try {
     var req = JSON.parse(e.postData.contents);
     var props = PropertiesService.getScriptProperties();
@@ -32,6 +35,8 @@ function doPost(e) {
     return json({ ok: false, error: 'unknown action' });
   } catch (err) {
     return json({ ok: false, error: String(err && err.message || err) });
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -48,9 +53,20 @@ function book() {
   return ss;
 }
 
+// remembered by id; if several "Celengan Sync" folders exist, use the one that has files
 function folder() {
-  var it = DriveApp.getFoldersByName('Celengan Sync');
-  return it.hasNext() ? it.next() : DriveApp.createFolder('Celengan Sync');
+  var p = PropertiesService.getScriptProperties();
+  var id = p.getProperty('FOLDER');
+  if (id) { try { var known = DriveApp.getFolderById(id); if (!known.isTrashed()) return known; } catch (e) {} }
+  var it = DriveApp.getFoldersByName('Celengan Sync'), pick = null;
+  while (it.hasNext()) {
+    var f = it.next();
+    if (f.isTrashed()) continue;
+    if (!pick || (!pick.getFiles().hasNext() && f.getFiles().hasNext())) pick = f;
+  }
+  if (!pick) pick = DriveApp.createFolder('Celengan Sync');
+  p.setProperty('FOLDER', pick.getId());
+  return pick;
 }
 
 function syncFile(profile) {
