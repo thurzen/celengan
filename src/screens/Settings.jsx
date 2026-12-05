@@ -22,7 +22,7 @@ import { isNative, NativeAutomation } from '../native.jsx';
 import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 
-export const VERSION = '2.5';
+export const VERSION = '2.6';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -320,6 +320,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['2.6', ['Dock kaca baru: 3 tombol (Bagian, Tambah, Menu) dengan menu melayang', 'Kaca gelap di tema gelap, kaca bening di tema terang', 'Server Google Sheets lebih aman dari folder ganda']],
   ['2.5', ['Google Sheets sebagai server gratis di akun Google-mu', 'Data otomatis tersalin ke Google Sheet (bisa dibuka di laptop)', 'Sinkron ke HP lain dengan kode sinkron', 'Scan struk pakai Google OCR (gratis)']],
   ['2.4', ['Scan struk Standar: gratis, dibaca langsung di HP', 'Pilih Standar atau AI (Haiku) di Pengaturan → Scan struk', 'Hasil Standar bisa dibaca ulang dengan AI sekali ketuk']],
   ['2.3', ['Scan struk dengan AI Claude Haiku (sekitar Rp10 per scan): tombol kamera di tengah dock', 'Toko, tanggal, total, item, kategori, dan kartu terisi otomatis']],

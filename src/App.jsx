@@ -1,9 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { House, CreditCard, PieChart, CalendarClock, Landmark, Plus, Camera } from 'lucide-react';
+import { House, CreditCard, CalendarClock, Plus, Briefcase, ShoppingCart, LayoutGrid, X, ArrowUpDown, ScanLine, Image as ImageIcon, Settings as Gear } from 'lucide-react';
 import { useReceiptCapture } from './receipt.jsx';
 import { useSheetsAutoPush } from './sheets.jsx';
 import { useStore, demoState } from './store.jsx';
 import { useNav, Toaster, toast } from './ui.jsx';
+import { Settings } from './screens/Settings.jsx';
+import { AccountEditor } from './screens/Cards.jsx';
+import { BillEditor } from './screens/Bills.jsx';
+import { AssetEditor } from './screens/Worth.jsx';
 import { uid } from './lib.js';
 import { HomeTab } from './screens/Home.jsx';
 import { CardsTab } from './screens/Cards.jsx';
@@ -23,13 +27,7 @@ import { RecoverCard } from './safety.jsx';
 import { useWidgetSync, useNativeActions, InboxPage } from './native.jsx';
 import { storageKey, activeProfileId } from './profiles.js';
 
-const TABS = [
-  ['home', 'Beranda', House],
-  ['cards', 'Kartu', CreditCard],
-  ['stats', 'Statistik', PieChart],
-  ['bills', 'Tagihan', CalendarClock],
-  ['worth', 'Kekayaan', Landmark],
-];
+const TABS = ['home', 'cards', 'stats', 'bills', 'worth'];
 
 export default function App() {
   const { state, s, setSettings, bal } = useStore();
@@ -91,7 +89,7 @@ export default function App() {
   if (locked) return <LockScreen onUnlock={unlock} />;
 
   const go = (t, sb = null) => {
-    const order = TABS.map((x) => x[0]);
+    const order = TABS;
     setDir(order.indexOf(t) >= order.indexOf(tab) ? 'from-right' : 'from-left');
     navigator.vibrate?.(6);
     setTab(t);
@@ -114,26 +112,21 @@ export default function App() {
   );
 }
 
-// Dock that folds down to one icon while scrolling down (unfolds on scroll up),
-// plus a compact title bar that replaces the large title.
-const SHORT = { worth: 'Aset' };
+// Glass dock: three buttons. Left opens the sections (cards, spending, bills, assets),
+// the middle one adds things, the right one holds home + settings. Each opens a small
+// fan of glass buttons above it. Folds smaller while scrolling down.
+const SECTIONS = [
+  ['worth', 'Aset', Briefcase],
+  ['bills', 'Tagihan', CalendarClock],
+  ['stats', 'Pengeluaran', ShoppingCart],
+  ['cards', 'Kartu', CreditCard],
+];
 
 function Chrome({ tab, go, onAdd }) {
-  const [mini, setMini] = useState(false);
+  const nav = useNav();
   const scan = useReceiptCapture();
-  const pill = useRef(null);
-  const [ind, setInd] = useState({ opacity: 0 });
-  useLayoutEffect(() => {
-    const place = () => {
-      const el = pill.current?.querySelector('.dock-btn.on');
-      if (!el) return;
-      setInd({ left: el.offsetLeft, width: el.offsetWidth, opacity: 1 });
-    };
-    place();
-    const t = setTimeout(place, 560);
-    window.addEventListener('resize', place);
-    return () => { clearTimeout(t); window.removeEventListener('resize', place); };
-  }, [tab, mini]);
+  const [mini, setMini] = useState(false);
+  const [menu, setMenu] = useState(null); // 'sections' | 'add' | 'more'
   const [bar, setBar] = useState(false);
   useEffect(() => {
     let last = window.scrollY, raf = 0;
@@ -144,7 +137,7 @@ function Chrome({ tab, go, onAdd }) {
         document.documentElement.style.setProperty('--tc', Math.min(1, Math.max(0, y / 60)));
         setBar(y > 64);
         if (y < 40) setMini(false);
-        else if (y > last + 6) setMini(true);
+        else if (y > last + 6) { setMini(true); setMenu(null); }
         else if (y < last - 10) setMini(false);
         last = y;
       });
@@ -153,38 +146,81 @@ function Chrome({ tab, go, onAdd }) {
     window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, [tab]);
-  const label = TABS.find((t) => t[0] === tab)?.[1];
+  useEffect(() => setMenu(null), [tab]);
+  useEffect(() => {
+    if (!menu) return;
+    const esc = (e) => e.key === 'Escape' && setMenu(null);
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [menu]);
+
+  const toggle = (m) => { navigator.vibrate?.(8); setMini(false); setMenu((x) => (x === m ? null : m)); };
+  const pick = (fn) => () => { setMenu(null); navigator.vibrate?.(6); setTimeout(fn, 140); };
+  const sheet = (el) => nav.sheet(() => el, { tall: true });
+
+  const current = SECTIONS.find((x) => x[0] === tab);
+  const LeftIcon = current ? current[2] : CreditCard;
+  const label = tab === 'home' ? 'Beranda' : current?.[1];
+
+  const addItems = [
+    ['Catat transaksi', ArrowUpDown, onAdd],
+    ['Scan struk', ScanLine, () => scan.open(false)],
+    ['Struk dari galeri', ImageIcon, () => scan.open(true)],
+    ['Tambah kartu', CreditCard, () => sheet(<AccountEditor />)],
+    ['Tambah tagihan', CalendarClock, () => sheet(<BillEditor />)],
+    ['Tambah aset', Briefcase, () => sheet(<AssetEditor />)],
+  ];
+  const moreItems = [
+    ['Pengaturan', Gear, () => nav.page(() => <Settings />)],
+    ['Beranda', House, () => (tab === 'home' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go('home'))],
+  ];
+
   return (
     <>
-      <div className={'minibar' + (bar ? ' show' : '')}>{label === 'Statistik' ? 'Pengeluaran' : label}</div>
-      <nav className={'dock' + (mini ? ' mini' : '')}>
-        <div className="dock-pill" ref={pill} onClick={() => mini && setMini(false)}>
-          <span className="dock-ind" style={ind} />
-          {TABS.map(([id, l, Icon], i) => [
-            i === 2 && (
-              <button key="scan" className="dock-scan" aria-label="Scan struk" onClick={(e) => { if (mini) { e.stopPropagation(); setMini(false); return; } navigator.vibrate?.(10); scan.open(false); }} onContextMenu={(e) => { e.preventDefault(); scan.open(true); }}>
-                <span className="dock-scan-ring"><Camera size={22} strokeWidth={2.3} /></span>
+      <div className={'minibar' + (bar ? ' show' : '')}>{label}</div>
+      <div className={'gdock-veil' + (menu ? ' show' : '')} onClick={() => setMenu(null)} />
+      <nav className={'gdock' + (mini ? ' mini' : '') + (menu ? ' open' : '')}>
+        <div className="gdock-slot left">
+          <div className={'gfan' + (menu === 'sections' ? ' show' : '')}>
+            {SECTIONS.map(([id, l, Icon], i) => (
+              <button key={id} className={'gfan-row' + (tab === id ? ' on' : '')} style={{ '--i': SECTIONS.length - 1 - i }} onClick={pick(() => (id === tab ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go(id)))}>
+                <span className="glass gfan-ic"><Icon size={21} strokeWidth={2.1} /></span>
+                <span className="glass gfan-label">{l}</span>
               </button>
-            ),
-            <button
-              key={id}
-              className={'dock-btn' + (tab === id ? ' on' : '')}
-              onClick={(e) => {
-                if (mini) { e.stopPropagation(); setMini(false); return; }
-                if (id === tab) window.scrollTo({ top: 0, behavior: 'smooth' });
-                else go(id);
-              }}
-              aria-label={l}
-            >
-              <Icon size={21} strokeWidth={tab === id ? 2.4 : 1.9} />
-              <span>{SHORT[id] || l}</span>
-            </button>,
-          ])}
+            ))}
+          </div>
+          <button className={'glass gdock-btn' + (current ? ' on' : '')} onClick={() => toggle('sections')} aria-label="Bagian">
+            {menu === 'sections' ? <X size={24} strokeWidth={2.2} /> : <LeftIcon size={23} strokeWidth={2.1} />}
+          </button>
+        </div>
+
+        <div className="gdock-slot mid">
+          <div className={'glass gmenu' + (menu === 'add' ? ' show' : '')} role="menu">
+            {addItems.map(([l, Icon, fn], i) => (
+              <button key={l} className="gmenu-row" style={{ '--i': i }} onClick={pick(fn)} role="menuitem">
+                <Icon size={20} strokeWidth={2} /><span>{l}</span>
+              </button>
+            ))}
+          </div>
+          <button className={'glass gdock-btn big' + (menu === 'add' ? ' turned' : '')} onClick={() => toggle('add')} onContextMenu={(e) => { e.preventDefault(); setMenu(null); onAdd(); }} aria-label="Tambah">
+            <Plus size={28} strokeWidth={2.4} />
+          </button>
+        </div>
+
+        <div className="gdock-slot right">
+          <div className={'gfan right' + (menu === 'more' ? ' show' : '')}>
+            {moreItems.map(([l, Icon, fn], i) => (
+              <button key={l} className={'gfan-row' + (l === 'Beranda' && tab === 'home' ? ' on' : '')} style={{ '--i': moreItems.length - 1 - i }} onClick={pick(fn)}>
+                <span className="glass gfan-label">{l}</span>
+                <span className="glass gfan-ic"><Icon size={21} strokeWidth={2.1} /></span>
+              </button>
+            ))}
+          </div>
+          <button className={'glass gdock-btn' + (tab === 'home' ? ' on' : '')} onClick={() => toggle('more')} aria-label="Menu">
+            {menu === 'more' ? <X size={24} strokeWidth={2.2} /> : <LayoutGrid size={23} strokeWidth={2.1} />}
+          </button>
         </div>
         {scan.input}
-        <button className="fab" onClick={onAdd} aria-label="Catat transaksi">
-          <Plus size={26} strokeWidth={2.6} />
-        </button>
       </nav>
     </>
   );
