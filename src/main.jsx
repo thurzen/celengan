@@ -1,5 +1,4 @@
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/plus-jakarta-sans';
 import './styles.css';
 import { StoreProvider } from './store.jsx';
 import { NavProvider } from './ui.jsx';

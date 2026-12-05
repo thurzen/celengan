@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Plus, ChevronLeft, ChevronRight, CalendarDays, List, Pencil, Trash2, Check, Undo2 } from 'lucide-react';
+import { Plus, ChevronLeft, ChevronRight, CalendarDays, List, Pencil, Trash2, Check, Undo2, Info } from 'lucide-react';
 import { useStore, billDueDate, billActive, installmentIndex, toMain } from '../store.jsx';
 import { useNav, Money, Segmented, Chips, SheetHeader, Field, MoneyInput, ColorPicker, Confirm, toast, Empty, HideToggle, Progress } from '../ui.jsx';
 import { fmt, diffDays, MONTHS_LONG, MONTHS, ymd, uid, fmtDate, monthKey, pct, DAYS } from '../lib.js';
 import { PALETTE, designById } from '../designs.js';
 import { BillInsights } from '../insights.jsx';
+import { useInfo, BillsDetail } from '../details.jsx';
 
 export const BILL_KINDS = [['subscription', 'Langganan', '🔁'], ['bill', 'Tagihan', '🧾'], ['installment', 'Cicilan', '📆'], ['mortgage', 'KPR', '🏠'], ['borrowed', 'Utang', '🤲'], ['receivable', 'Piutang', '🤝']];
 
@@ -52,6 +53,7 @@ export function BillsTab() {
   const prevTotal = prevItems.reduce((a, x) => a + val(x), 0);
   const change = prevTotal ? ((total - prevTotal) / prevTotal) * 100 : null;
   const shown = day ? items.filter((x) => x.due.getDate() === day) : items;
+  const info = useInfo();
 
   return (
     <div className="screen">
@@ -74,8 +76,8 @@ export function BillsTab() {
       </div>
 
       {items.length > 0 && (
-        <div className="card hero">
-          <div className="label">Sisa yang harus dibayar</div>
+        <button type="button" className="card hero tap" onClick={() => info('Tagihan ' + MONTHS_LONG[ref.getMonth()], <BillsDetail items={items} total={total} paid={paid} incoming={incoming} prevTotal={prevTotal} monthLabel={MONTHS_LONG[ref.getMonth()]} val={val} />)}>
+          <div className="label">Sisa yang harus dibayar <Info size={13} aria-hidden="true" /></div>
           <div className="row between baseline">
             <Money v={total - paid} className="big" animate />
             <span className="pill good">{pct((paid / (total || 1)) * 100)} lunas</span>
@@ -92,7 +94,7 @@ export function BillsTab() {
               </div>
             )}
           </div>
-        </div>
+        </button>
       )}
 
       {view === 'cal' && <BillCalendar ref_={ref} items={items} day={day} setDay={setDay} />}

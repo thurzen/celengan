@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Plus, Pencil, Trash2, ChevronRight, TrendingUp, TrendingDown } from 'lucide-react';
+import { Plus, Pencil, Trash2, ChevronRight, TrendingUp, TrendingDown, Info } from 'lucide-react';
 import { useStore, ASSET_KINDS, kindsOf, assetValue, toMain } from '../store.jsx';
 import { useNav, Money, Segmented, Chips, AreaChart, PageHeader, SheetHeader, Field, MoneyInput, Confirm, toast, Empty, Ring, ColorPicker, HideToggle, Progress } from '../ui.jsx';
 import { fmt, pct, MONTHS, monthKey, addMonths, uid, todayStr, fmtDate, diffDays, parseD } from '../lib.js';
 import { PALETTE } from '../designs.js';
 import { refreshMarket } from '../market.js';
+import { useInfo, WorthDetail, GoalsDetail } from '../details.jsx';
 
 const COINS = [['btc', 'Bitcoin'], ['eth', 'Ethereum'], ['bnb', 'BNB'], ['sol', 'Solana'], ['xrp', 'XRP'], ['usdt', 'Tether'], ['usdc', 'USD Coin'], ['doge', 'Dogecoin'], ['ada', 'Cardano'], ['trx', 'TRON'], ['ton', 'Toncoin'], ['avax', 'Avalanche'], ['dot', 'Polkadot'], ['link', 'Chainlink'], ['matic', 'Polygon'], ['ltc', 'Litecoin'], ['shib', 'Shiba Inu'], ['pepe', 'Pepe']];
 
@@ -74,31 +75,33 @@ function NetWorth() {
 
   const shown = groups.filter((x) => filter === 'all' || (filter === 'debts' ? x.liability : !x.liability));
   const nAssets = groups.filter((x) => !x.liability).length;
+  const info = useInfo();
+  const openWorth = () => info('Kekayaan bersih', <WorthDetail worth={worth} prev={prev} />);
 
   return (
     <>
       <div className="card hero">
         <div className="row between">
-          <div className="label">Kekayaan bersih</div>
+          <div className="label">Kekayaan bersih <Info size={13} aria-hidden="true" /></div>
           <HideToggle />
         </div>
-        <div className="row between baseline">
+        <button type="button" className="row between baseline tap wide" onClick={openWorth} aria-label="Lihat rincian kekayaan bersih">
           <Money v={worth.net} className="big" animate />
           {change != null && (
             <span className={'delta ' + (change >= 0 ? 'good' : 'bad')}>
               {change >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />} {pct(Math.abs(change), 1)}
             </span>
           )}
-        </div>
+        </button>
         <div className="mt12">
           <AreaChart points={pts} labels={labels} height={130} color={worth.net >= (prev ?? worth.net) ? 'var(--accent)' : 'var(--neg)'} />
         </div>
-        <div className="kv mt8">
+        <button type="button" className="kv mt8 tap wide" onClick={openWorth}>
           <div><span>Aset likuid</span><Money v={worth.cash + worth.liquid} /></div>
           <div><span>Aset non-likuid</span><Money v={worth.nonLiquid} /></div>
           <div><span>Utang</span><Money v={-worth.liabilities} className="neg" /></div>
           {prev != null && <div><span>Sejak {MONTHS[(new Date().getMonth() + 11) % 12]}</span><Money v={worth.net - prev} sign color /></div>}
-        </div>
+        </button>
       </div>
 
       <Chips value={filter} onChange={setFilter} options={[['all', `Semua · ${groups.length}`], ['assets', `Aset · ${nAssets}`], ['debts', `Utang · ${groups.length - nAssets}`]]} />
@@ -249,19 +252,20 @@ function Goals() {
   const nav = useNav();
   const total = state.goals.reduce((a, g) => a + goalSaved(g), 0);
   const target = state.goals.reduce((a, g) => a + g.target, 0);
+  const info = useInfo();
   if (!state.goals.length)
     return <Empty icon="🎯" title="Belum ada target" body="Menabung untuk liburan, dana darurat, atau gadget baru? Buat target dan catat setiap setoran." action={<button className="btn primary" onClick={() => nav.sheet(() => <GoalEditor />, { tall: true })}>Buat target</button>} />;
   return (
     <>
-      <div className="card hero">
-        <div className="label">Terkumpul</div>
+      <button type="button" className="card hero tap" onClick={() => info('Semua target', <GoalsDetail goals={state.goals} saved={goalSaved} />)}>
+        <div className="label">Terkumpul <Info size={13} aria-hidden="true" /></div>
         <div className="row between baseline">
           <Money v={total} className="big" animate />
           <span className="badge">{pct((total / (target || 1)) * 100)}</span>
         </div>
         <Progress value={total} max={target} />
         <small className="muted mt6 block">dari total target <Money v={target} /></small>
-      </div>
+      </button>
       <div className="goal-grid">
         {state.goals.map((g) => {
           const saved = goalSaved(g);
