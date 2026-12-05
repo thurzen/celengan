@@ -6,7 +6,7 @@ export const APPS_SCRIPT = `/**
  * - Reads receipts with Google OCR (needs Services → Drive API)
  * - Finds pictures of your cards (image search)
  */
-var VERSION = 3;
+var VERSION = 4;
 
 function doGet() {
   return json({ ok: true, app: 'celengan', version: VERSION });
@@ -150,14 +150,23 @@ function images(req) {
   return { ok: true, items: out };
 }
 
-// download one picture for the phone (the browser cannot copy pictures from other sites)
+// download one picture for the phone (the browser cannot copy pictures from other sites);
+// if the original link is dead or blocked, use the search engine's own copy at card size
 function image(req) {
-  var r = UrlFetchApp.fetch(String(req.url), { muteHttpExceptions: true, followRedirects: true });
-  if (r.getResponseCode() >= 400) return { ok: false, error: 'Gambar tidak bisa diunduh' };
-  var b = r.getBlob(), type = b.getContentType() || 'image/jpeg';
-  if (type.indexOf('image/') !== 0) return { ok: false, error: 'Itu bukan gambar' };
-  var bytes = b.getBytes();
-  if (bytes.length > 6000000) return { ok: false, error: 'Gambar terlalu besar' };
-  return { ok: true, type: type, data: Utilities.base64Encode(bytes) };
+  var tries = [String(req.url || '')];
+  if (req.thumb) tries.push(String(req.thumb).replace(/&(w|h|c)=[^&]*/g, '') + '&w=1000&h=630&c=7');
+  for (var i = 0; i < tries.length; i++) {
+    if (!tries[i]) continue;
+    try {
+      var r = UrlFetchApp.fetch(tries[i], { muteHttpExceptions: true, followRedirects: true });
+      if (r.getResponseCode() >= 400) continue;
+      var b = r.getBlob(), type = b.getContentType() || '';
+      if (type.indexOf('image/') !== 0) continue;
+      var bytes = b.getBytes();
+      if (bytes.length < 2000 || bytes.length > 6000000) continue;
+      return { ok: true, type: type, data: Utilities.base64Encode(bytes) };
+    } catch (e) {}
+  }
+  return { ok: false, error: 'Gambar ini tidak bisa diambil, coba yang lain' };
 }
 `;

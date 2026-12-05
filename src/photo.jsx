@@ -100,7 +100,7 @@ function ImageSearch({ cfg, query, onPick, onFallback }) {
   const pick = async (it) => {
     setBusy(it.url);
     try {
-      const r = await call('img', { url: it.url });
+      const r = await call('img', { url: it.url, thumb: it.thumb });
       nav.close();
       onPick('data:' + r.type + ';base64,' + r.data);
     } catch (e) {
