@@ -219,3 +219,9 @@ export function fileToDataURL(file, maxW = 900) {
 }
 
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+// category id guessed from merchant / receipt text (same hints as the bank SMS reader)
+export function guessCategory(text) {
+  for (const [re, c] of CAT_HINTS) if (re.test(text || '')) return c;
+  return null;
+}

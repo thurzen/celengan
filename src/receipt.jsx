@@ -33,12 +33,15 @@ function shrink(file, max) {
 
 // ---------- capture ----------
 // A hidden file input opened by the dock's camera button (camera on phones, file picker elsewhere)
+export const scanModeOf = (s) => (s.scanMode === 'ai' && getAiKey() ? 'ai' : 'ocr');
+
 export function useReceiptCapture() {
   const nav = useNav();
+  const { s } = useStore();
   const input = useRef(null);
   const pending = useRef(false);
   const open = (gallery = false) => {
-    if (!getAiKey()) {
+    if (s.scanMode === 'ai' && !getAiKey()) {
       nav.sheet(() => <AiSetup onDone={() => setTimeout(() => open(gallery), 450)} />, { tall: true });
       return;
     }
@@ -71,21 +74,34 @@ function ReceiptSheet({ image, retake }) {
   const nav = useNav();
   const [r, setR] = useState(null);
   const [err, setErr] = useState('');
+  const [mode, setMode] = useState(scanModeOf(state.settings));
+  const [progress, setProgress] = useState('');
   const [accountId, setAccountId] = useState(null);
   const [categoryId, setCategoryId] = useState(null);
-  const run = async () => {
-    setErr(''); setR(null);
+  const run = async (useMode = mode) => {
+    setErr(''); setR(null); setMode(useMode); setProgress('');
     try {
-      const { readReceipt } = await ai();
-      const out = await readReceipt(state, image, getAiKey());
+      let out;
+      if (useMode === 'ai') {
+        const { readReceipt } = await ai();
+        out = await readReceipt(state, image, getAiKey());
+      } else {
+        const { ocrReceipt } = await import('./ocr.js');
+        out = await ocrReceipt(state, image, (m) => {
+          if (m.status === 'loading language traineddata' || m.status === 'loading tesseract core') setProgress('Mengunduh pembaca teks (sekali saja)… ' + Math.round((m.progress || 0) * 100) + '%');
+          else if (m.status === 'recognizing text') setProgress('Membaca teks… ' + Math.round((m.progress || 0) * 100) + '%');
+        });
+      }
       setR(out);
       setCategoryId(out.category_id);
       const guess = state.accounts.find((a) => a.id === out.account_id);
       setAccountId(guess?.id || localStorage.getItem('celengan.lastAcc') || state.accounts[0]?.id);
       navigator.vibrate?.([10, 40, 10]);
     } catch (e) {
-      const { friendlyError } = await ai();
-      setErr(friendlyError(e));
+      if (useMode === 'ai') {
+        const { friendlyError } = await ai();
+        setErr(friendlyError(e));
+      } else setErr(navigator.onLine ? 'Pembaca teks gagal: ' + (e?.message || e) : 'Pertama kali perlu internet untuk mengunduh pembaca teks.');
     }
   };
   useEffect(() => { run(); }, []);
@@ -116,7 +132,7 @@ function ReceiptSheet({ image, retake }) {
         <img src={image} alt="Struk" />
         {!r && !err && <div className="rc-beam" />}
       </div>
-      {!r && !err && <p className="center muted small row gap8" style={{ justifyContent: 'center' }}><Sparkles size={15} className="accent-text" /> Claude sedang membaca struk…</p>}
+      {!r && !err && <p className="center muted small row gap8" style={{ justifyContent: 'center' }}><Sparkles size={15} className="accent-text" /> {mode === 'ai' ? 'Claude sedang membaca struk…' : progress || 'Membaca struk di HP…'}</p>}
       {err && (
         <>
           <p className="bad-text small center">{err}</p>
@@ -131,6 +147,12 @@ function ReceiptSheet({ image, retake }) {
           <p className="warn-text small center">Ini sepertinya bukan struk. Foto ulang dengan struk terlihat jelas.</p>
           <button className="btn primary wide" onClick={() => { nav.close(); setTimeout(retake, 400); }}><Camera size={16} /> Foto ulang</button>
         </>
+      )}
+      {r && mode === 'ocr' && (
+        <div className="row between ocr-note">
+          <small className="muted">Dibaca gratis di HP (Standar). Periksa lagi sebelum simpan.</small>
+          {getAiKey() && <button className="link" onClick={() => run('ai')}>Baca dengan AI</button>}
+        </div>
       )}
       {r && r.is_receipt && (
         <>
@@ -234,10 +256,32 @@ export function AiSetup({ onDone }) {
 
 export function AiSettingsPage() {
   const nav = useNav();
+  const { s, setSettings } = useStore();
   const on = !!getAiKey();
+  const mode = s.scanMode === 'ai' ? 'ai' : 'ocr';
+  const pick = (m) => {
+    if (m === 'ai' && !on) {
+      nav.sheet(() => <AiSetup onDone={() => setSettings({ scanMode: 'ai' })} />, { tall: true });
+      return;
+    }
+    setSettings({ scanMode: m });
+    toast(m === 'ai' ? 'Scan pakai AI (Haiku)' : 'Scan pakai Standar (gratis)');
+  };
   return (
     <div className="screen">
-      <PageHeader title="AI" sub="Scan struk dengan Claude" />
+      <PageHeader title="Scan struk" sub="Pilih cara membaca struk" />
+      <div className="card list">
+        <button className={'set-row set-link scan-opt' + (mode === 'ocr' ? ' on' : '')} onClick={() => pick('ocr')}>
+          <span className="set-ico" style={{ '--c': '#2f9e6b' }}><Images size={17} /></span>
+          <div className="grow"><div className="strong">Standar · gratis</div><small className="muted">Dibaca langsung di HP seperti GoPay. Tanpa daftar, data tidak keluar dari HP. Cocok untuk struk yang jelas.</small></div>
+          {mode === 'ocr' && <Check size={19} className="accent-text" />}
+        </button>
+        <button className={'set-row set-link scan-opt' + (mode === 'ai' ? ' on' : '')} onClick={() => pick('ai')}>
+          <span className="set-ico" style={{ '--c': '#7a5af8' }}><Sparkles size={17} /></span>
+          <div className="grow"><div className="strong">AI · lebih pintar</div><small className="muted">Claude Haiku 5.5 memahami struk lecek, miring, atau tulisan tangan, plus daftar item yang rapi. Sekitar Rp10 per scan dari kredit Claude-mu.</small></div>
+          {mode === 'ai' && <Check size={19} className="accent-text" />}
+        </button>
+      </div>
       <div className="card pad">
         <div className="row between"><b>Scan struk</b><span className={'pill ' + (on ? 'good' : 'soft')}>{on ? 'Aktif' : 'Belum aktif'}</span></div>
         <small className="muted">Model: Claude Haiku 5.5 (hemat, sekitar Rp10 per scan). Tombol kamera ada di tengah dock bawah.</small>
