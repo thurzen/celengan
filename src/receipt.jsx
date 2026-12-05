@@ -218,7 +218,7 @@ export function AiSetup({ onDone }) {
       </div>
       <ol className="ai-steps small">
         <li>Buka <b>platform.claude.com</b> dan masuk (akun Claude Console, terpisah dari claude.ai).</li>
-        <li>Isi saldo kredit (Billing). Satu scan biasanya sekitar Rp300–600.</li>
+        <li>Buka <b>Billing → Buy credits</b>, masukkan nominal, bayar dengan kartu. Satu scan cuma sekitar <b>Rp10</b>, jadi isi terkecil sudah cukup untuk ribuan struk. Kredit berlaku 1 tahun dan tidak bisa di-refund.</li>
         <li>Buka <b>API keys → Create key</b>, salin key-nya (diawali <code>sk-ant-</code>), lalu tempel di bawah.</li>
       </ol>
       <a className="btn ghost wide" href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer"><ExternalLink size={16} /> Buka Claude Console</a>
@@ -240,7 +240,7 @@ export function AiSettingsPage() {
       <PageHeader title="AI" sub="Scan struk dengan Claude" />
       <div className="card pad">
         <div className="row between"><b>Scan struk</b><span className={'pill ' + (on ? 'good' : 'soft')}>{on ? 'Aktif' : 'Belum aktif'}</span></div>
-        <small className="muted">Model: Claude Opus 5.5. Tombol kamera ada di tengah dock bawah.</small>
+        <small className="muted">Model: Claude Haiku 5.5 (hemat, sekitar Rp10 per scan). Tombol kamera ada di tengah dock bawah.</small>
         <button className="btn primary wide" onClick={() => nav.sheet(() => <AiSetup />, { tall: true })}><KeyRound size={16} /> {on ? 'Ganti / hapus API key' : 'Masukkan API key'}</button>
       </div>
     </div>

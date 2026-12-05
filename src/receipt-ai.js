@@ -1,9 +1,10 @@
 // Loaded only when a receipt is scanned, so the SDK does not slow down app start.
 import Anthropic from '@anthropic-ai/sdk';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 
-export const MODEL = 'claude-opus-5-5';
+// the user chose Haiku: reading a receipt costs about Rp10 instead of ~Rp400 on Opus
+export const MODEL = 'claude-haiku-5-5';
 
 function schemaFor(state) {
   const cats = state.categories.filter((c) => c.type === 'expense').map((c) => c.id);
@@ -56,12 +57,11 @@ export async function readReceipt(state, dataUrl, apiKey) {
   // the key lives on this phone only, so calling the API straight from the app is intended here
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   const data = dataUrl.split(',')[1];
-  const response = await client.beta.messages.parse({
+  const response = await client.messages.parse({
     model: MODEL,
     max_tokens: 16000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: { format: betaZodOutputFormat(schemaFor(state)) },
+    // reading a receipt is simple extraction: low effort keeps thinking (and cost) small
+    output_config: { effort: 'low', format: zodOutputFormat(schemaFor(state)) },
     messages: [
       {
         role: 'user',
