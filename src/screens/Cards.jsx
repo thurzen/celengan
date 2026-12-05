@@ -3,7 +3,7 @@ import { Lock, Eye, EyeOff, Copy, Plus, Pencil, ChevronLeft, ChevronRight, Image
 import { useStore, ACCOUNT_TYPES, toMain } from '../store.jsx';
 import { useNav, setFlyFrom, useFlyIn, CardVisual, Money, Progress, PageHeader, SheetHeader, Field, MoneyInput, Segmented, Chips, Confirm, toast, Empty, HideToggle } from '../ui.jsx';
 import { fmt, nextDayOfMonth, diffDays, MONTHS_LONG, ymd, fileToDataURL, uid, CURRENCIES, fmtDate, pct, cycleRange } from '../lib.js';
-import { DESIGNS, BANK_DESIGNS, ART_DESIGNS, designById } from '../designs.js';
+import { DESIGNS, BANK_DESIGNS, ART_DESIGNS, GALLERY, designById } from '../designs.js';
 import { PhotoButtons } from '../photo.jsx';
 import { askPin } from '../pin.jsx';
 import { encryptText, decryptText, formatCardNumber } from '../secure.js';
@@ -447,7 +447,7 @@ export function AccountEditor({ account, preset = 'bank' }) {
     account || { name: '', institution: '', type: preset, last4: '', design: DESIGNS[(state.accounts.length * 3) % DESIGNS.length].id, currency: s.currency, limit: 0, statementDay: 20, dueDay: 5, opening: 0 },
   );
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
-  const [dtab, setDtab] = useState(account && ![...ART_DESIGNS, ...BANK_DESIGNS].some((d) => d.id === account.design) ? 'own' : 'bank');
+  const [dtab, setDtab] = useState(account && ![...GALLERY, ...BANK_DESIGNS].some((d) => d.id === account.design) ? 'own' : 'bank');
   const [q, setQ] = useState('');
   const curBal = editing ? bal[account.id] || 0 : 0;
   // what the user types: current balance (or current credit used)
@@ -579,7 +579,7 @@ export function AccountEditor({ account, preset = 'bank' }) {
             <input placeholder="Cari bank: BCA, Mandiri, Amex…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           {Object.entries(
-            [...ART_DESIGNS, ...BANK_DESIGNS].filter((d) => !q || (d.bank + ' ' + d.name).toLowerCase().includes(q.toLowerCase())).reduce((g, d) => ((g[d.bank] ||= []).push(d), g), {}),
+            GALLERY.filter((d) => !q || (d.bank + ' ' + d.name).toLowerCase().includes(q.toLowerCase())).reduce((g, d) => ((g[d.bank] ||= []).push(d), g), {}),
           ).map(([bank, list]) => (
             <div key={bank}>
               <div className="bank-h">{bank}</div>
@@ -590,7 +590,7 @@ export function AccountEditor({ account, preset = 'bank' }) {
                     className={'design-opt bank' + (d.full ? ' art' : '') + (!f.photo && f.design === d.id ? ' on' : '')}
                     style={{ background: d.bg, color: d.fg }}
                     aria-label={d.bank + ' ' + d.name}
-                    onClick={() => setF((x) => ({ ...x, design: d.id, photo: null, institution: d.bank, name: x.name && ![...ART_DESIGNS, ...BANK_DESIGNS].some((b) => b.name === x.name) ? x.name : d.name, type: editing ? x.type : d.type }))}
+                    onClick={() => setF((x) => ({ ...x, design: d.id, photo: null, institution: d.bank, name: x.name && ![...GALLERY, ...BANK_DESIGNS].some((b) => b.name === x.name) ? x.name : d.name, type: editing ? x.type : d.type }))}
                   >
                     {d.full ? <span className="art-name">{d.name}</span> : <><b>{d.bank}</b><span>{d.name}</span></>}
                   </button>

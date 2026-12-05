@@ -1,4 +1,4 @@
-import { ART_DESIGNS } from './cardart.js';
+import { ART_DESIGNS, BANK_ART } from './cardart.js';
 // Original card designs. Patterns are drawn with CSS + inline SVG, no brand artwork.
 const svg = (s) => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
 
@@ -36,7 +36,7 @@ export const DESIGNS = [
   { id: 'anggur', name: 'Anggur', fg: '#fbefff', bg: `${guilloche('#f3d6ff', 0.1)}, linear-gradient(140deg, #3b0a45, #6d1a7e 60%, #9b2fae)` },
 ];
 
-export const designById = (id) => [...ART_DESIGNS, ...DESIGNS, ...BANK_DESIGNS].find((d) => d.id === id) || DESIGNS[0];
+export const designById = (id) => [...ART_DESIGNS, ...BANK_ART, ...DESIGNS].find((d) => d.id === id) || DESIGNS[0];
 export { ART_DESIGNS };
 
 // tile colour for list rows / bills
@@ -91,4 +91,6 @@ export const BANK_DESIGNS = [
   { id: 'hsbc-premier', name: 'Premier', bank: 'HSBC', type: 'credit', fg: '#f2f2f2', bg: metal('#3a3d42', '#1c1e21', '#55595f') },
 ];
 
-export const ALL_DESIGNS = [...ART_DESIGNS, ...DESIGNS, ...BANK_DESIGNS];
+export const ALL_DESIGNS = [...ART_DESIGNS, ...BANK_ART.filter((d) => !d.aliasOf), ...DESIGNS];
+// bank gallery: every card drawn as close-to-real art, grouped by bank in the editor
+export const GALLERY = [...ART_DESIGNS, ...BANK_ART.filter((d) => !d.aliasOf)];

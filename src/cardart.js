@@ -41,7 +41,7 @@ const mastercard = (cx, cy, r = 50, label = '') =>
 const bcaLogo = (x, y, s = 1, ring = '#fff', petals = '#1b1b1b', word = '#fff') =>
   `<g transform='translate(${x} ${y}) scale(${s})'>
     <circle cx='44' cy='44' r='42' fill='${ring}'/><circle cx='44' cy='44' r='35' fill='none' stroke='${petals}' stroke-width='3'/>
-    <g fill='${petals}'><ellipse cx='44' cy='34' rx='9' ry='16'/><ellipse cx='30' cy='44' rx='8' ry='13' transform='rotate(-35 30 44)'/><ellipse cx='58' cy='44' rx='8' ry='13' transform='rotate(35 58 44)'/><rect x='41' y='48' width='6' height='18' rx='2'/></g>
+    <g fill='${petals}'><path d='M44 14C54 26 54 42 44 52C34 42 34 26 44 14Z'/><path d='M18 34C32 32 42 42 42 56C28 56 18 46 18 34Z'/><path d='M70 34C56 32 46 42 46 56C60 56 70 46 70 34Z'/><path d='M30 62h28l-4 10H34z'/></g>
     ${txt(100, 70, 74, word, 'BCA', `font-weight='900' font-style='italic' letter-spacing='-3'`)}
   </g>`;
 
@@ -119,7 +119,7 @@ const dots = (() => {
 })();
 const mandiriWord = (x, y, s, color, sub, subColor = color) =>
   `<g transform='translate(${x} ${y}) scale(${s})'>
-    <path d='M110 6c40-16 70 22 110 10s50-18 64-14c-14 26-40 40-74 32s-60-20-100-28z' fill='${color}'/>
+    <path transform='translate(0 -24)' d='M104 40C134 4 180 6 210 28C236 46 264 42 294 8C280 52 240 70 204 52C174 36 138 30 104 40Z' fill='${color}'/>
     ${txt(0, 92, 76, color, 'mandiri', `font-weight='800' letter-spacing='-2'`)}
     ${sub ? txt(4, 126, 30, subColor, sub, `font-weight='500'`) : ''}
   </g>`;
@@ -228,6 +228,104 @@ const spaylater = svg(
   flowDefs('#f05a28', '#f68a46'),
 );
 
+
+// ---------- more brands: one builder, per-card parameters ----------
+const gpn = (x, y, color = '#fff') =>
+  `<g transform='translate(${x} ${y})' fill='${color}'><path d='M30 0c-8 14-6 26 6 34c-14-2-24 6-26 18c-4-14-12-20-10-30c4 6 10 8 14 6c-6-10 2-22 16-28z' opacity='.95'/>${txt(4, 82, 30, color, 'GPN', `font-weight='800'`)}</g>`;
+const network = (n, color = '#fff') =>
+  n === 'visa' ? visa(812, 470, 96, color) :
+  n === 'visa-sig' ? visa(812, 440, 96, color, 'Signature') :
+  n === 'visa-plat' ? visa(812, 440, 96, color, 'Platinum') :
+  n === 'visa-inf' ? visa(812, 440, 96, color, 'Infinite') :
+  n === 'mc' ? mastercard(728, 430, 52) :
+  n === 'mc-world' ? mastercard(728, 412, 52) + txt(728, 492, 22, color, 'World', `font-weight='600' text-anchor='middle'`) :
+  n === 'gpn' ? gpn(720, 380, color) :
+  n === 'amex' ? '' : '';
+const metalBg = (a, b, c) =>
+  `<defs><linearGradient id='mt' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='.5' stop-color='${b}'/><stop offset='1' stop-color='${c}'/></linearGradient>
+  <linearGradient id='mts' x1='0' y1='0' x2='1' y2='0'><stop offset='.3' stop-color='#fff' stop-opacity='0'/><stop offset='.5' stop-color='#fff' stop-opacity='.22'/><stop offset='.7' stop-color='#fff' stop-opacity='0'/></linearGradient></defs>
+  <rect width='${W}' height='${H}' fill='url(#mt)'/><rect width='${W}' height='${H}' fill='url(#mts)'/>`;
+const gradBg = (a, b, angle = 1) =>
+  `<defs><linearGradient id='gb' x1='0' y1='0' x2='${angle}' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='${W}' height='${H}' fill='url(#gb)'/>`;
+const arcs = (color, o = 0.12) =>
+  `<g fill='none' stroke='${color}' stroke-opacity='${o}' stroke-width='2'>${[120, 170, 220, 270, 320, 370].map((r) => `<circle cx='760' cy='560' r='${r}'/>`).join('')}</g>`;
+const swirl = (color, o = 0.14) =>
+  `<g fill='none' stroke='${color}' stroke-opacity='${o}' stroke-width='2.5'>${[0, 1, 2, 3, 4, 5, 6].map((k) => `<path d='M-20 ${330 + k * 26}C200 ${240 + k * 18} 420 ${470 + k * 10} 880 ${260 + k * 24}'/>`).join('')}</g>`;
+const bigMark = (mark, o = 0.12) => `<g opacity='${o}'>${mark}</g>`;
+
+// logos (flat marks that read as the brand at card size)
+const L = {
+  bca: (c = '#fff', ink = '#0b3d91') => bcaLogo(48, 40, 0.92, c, ink, c),
+  mandiri: (c = '#fff', sub = '') => mandiriWord(520, 38, 0.98, c, sub, c),
+  bni: (c = '#fff') => `<g transform='translate(52 46)'><path d='M0 70L30 0h26L26 70z' fill='#f37021'/><path d='M38 70L68 0h12L50 70z' fill='#f37021' opacity='.8'/>${txt(96, 64, 72, c, 'BNI', `font-weight='900' letter-spacing='-2'`)}</g>`,
+  bri: (c = '#fff') => `${briMark(52, 44, 0.66, c, 'none', 12)}${txt(148, 104, 70, c, 'BRI', `font-weight='800' letter-spacing='-3'`)}`,
+  cimb: (c = '#fff') => `<g transform='translate(52 48)'><path d='M0 34L34 0l34 34-34 34z' fill='#ec1c24'/><path d='M16 34L34 16l18 18-18 18z' fill='#fff'/>${txt(84, 56, 60, c, 'CIMB', `font-weight='900' letter-spacing='-1'`)}${txt(258, 56, 40, c, 'NIAGA', `font-weight='400' letter-spacing='2'`)}</g>`,
+  permata: (c = '#fff') => `<g transform='translate(52 46)'><circle cx='34' cy='34' r='32' fill='none' stroke='#e2231a' stroke-width='10' stroke-dasharray='120 90'/><circle cx='34' cy='34' r='32' fill='none' stroke='#00a651' stroke-width='10' stroke-dasharray='80 130' stroke-dashoffset='-120'/>${txt(84, 52, 50, c, 'Permata', `font-weight='800' letter-spacing='-1'`)}${txt(286, 52, 50, c, 'Bank', `font-weight='400'`)}</g>`,
+  danamon: (c = '#fff') => `<g transform='translate(52 46)'><circle cx='34' cy='34' r='32' fill='#f9a01b'/><path d='M14 34a20 20 0 0 1 40 0' fill='none' stroke='#ee3124' stroke-width='9'/><circle cx='34' cy='38' r='8' fill='#ee3124'/>${txt(84, 56, 58, c, 'Danamon', `font-weight='800' letter-spacing='-1'`)}</g>`,
+  ocbc: (c = '#f2c230') => `${ocbcSun(52, 52, 0.9, c)}${txt(150, 120, 74, c, 'OCBC', `font-weight='900' letter-spacing='-1'`)}`,
+  uob: (c = '#fff') => `<g transform='translate(52 44)'><rect width='70' height='70' rx='4' fill='#fff'/><rect x='8' y='8' width='54' height='12' fill='#ed1c24'/><rect x='8' y='28' width='54' height='12' fill='#005eb8'/><rect x='8' y='48' width='54' height='12' fill='#005eb8'/>${txt(92, 60, 64, c, 'UOB', `font-weight='900' letter-spacing='1'`)}</g>`,
+  jago: (c = '#2a1600') => `${txt(52, 112, 92, c, 'jago', `font-weight='900' letter-spacing='-4'`)}<circle cx='262' cy='60' r='14' fill='#7a3cff'/>`,
+  seabank: (c = '#fff') => `<g transform='translate(52 48)'><path d='M0 44c16-26 40-26 56 0s40 26 56 0' fill='none' stroke='${c}' stroke-width='12' stroke-linecap='round'/>${txt(128, 60, 60, c, 'SeaBank', `font-weight='800' letter-spacing='-1'`)}</g>`,
+  blu: (c = '#fff') => `${txt(52, 120, 110, c, 'blu', `font-weight='900' letter-spacing='-6'`)}${txt(56, 158, 24, c, 'by BCA Digital', `font-weight='500' opacity='.85'`)}`,
+  jenius: (c = '#04222e') => `<g transform='translate(52 52)'><circle cx='30' cy='30' r='28' fill='${c}'/><circle cx='30' cy='30' r='12' fill='#00c8f0'/>${txt(74, 52, 64, c, 'Jenius', `font-weight='800' letter-spacing='-1'`)}</g>`,
+  ovo: (c = '#fff') => `${txt(56, 116, 96, c, 'OVO', `font-weight='900' letter-spacing='2'`)}`,
+  dana: (c = '#fff') => `<g transform='translate(52 46)'><circle cx='36' cy='36' r='34' fill='${c}'/><path d='M18 36h36M36 18v36' stroke='#108ee9' stroke-width='10' stroke-linecap='round'/>${txt(88, 62, 66, c, 'DANA', `font-weight='900' letter-spacing='1'`)}</g>`,
+  shopeepay: (c = '#fff') => `<g transform='translate(52 40)'><path d='M8 26h64l-6 54H14z' fill='${c}'/><path d='M24 26c0-22 32-22 32 0' fill='none' stroke='${c}' stroke-width='7'/>${txt(40, 68, 34, '#ee4d2d', 'S', `font-weight='900' text-anchor='middle'`)}${txt(92, 72, 60, c, 'ShopeePay', `font-weight='800' letter-spacing='-1'`)}</g>`,
+  amex: (bg = '#2e77bc') => `<g transform='translate(52 40)'><rect width='150' height='96' rx='6' fill='${bg}'/>${txt(75, 42, 24, '#fff', 'AMERICAN', `font-weight='900' text-anchor='middle' letter-spacing='1'`)}${txt(75, 74, 24, '#fff', 'EXPRESS', `font-weight='900' text-anchor='middle' letter-spacing='1'`)}</g>`,
+  centurion: (x, y, s, c) => `<g transform='translate(${x} ${y}) scale(${s})' fill='none' stroke='${c}' stroke-width='3'><circle cx='100' cy='100' r='96'/><circle cx='100' cy='100' r='84'/><path d='M60 150c0-40 10-70 40-86c20-10 44-4 52 14c-20-4-30 4-34 18c10 0 22 6 22 18c-10-6-22-6-28 2c8 6 10 18 4 34'/><path d='M100 64c-4-20 6-36 26-42c-6 10-6 22 0 30'/></g>`,
+  citi: (c = '#fff') => `<g transform='translate(52 40)'><path d='M44 24C70 -2 118 -2 144 24' fill='none' stroke='#ee1c25' stroke-width='9' stroke-linecap='round'/>${txt(40, 92, 80, c, 'citi', `font-weight='700' letter-spacing='-2'`)}</g>`,
+  hsbc: (c = '#fff') => `<g transform='translate(52 48)'><path d='M0 34L34 0h56l34 34-34 34H34z' fill='#fff'/><path d='M0 34L34 0v68zM124 34L90 0v68z' fill='#db0011'/><path d='M34 0l28 34L34 68zM90 0L62 34l28 34z' fill='#db0011'/>${txt(140, 56, 54, c, 'HSBC', `font-weight='800' letter-spacing='1'`)}</g>`,
+  dbs: (c = '#fff') => `<g transform='translate(52 44)'><rect width='60' height='60' rx='6' fill='#e2352d'/><path d='M30 6l7 17 17 7-17 7-7 17-7-17-17-7 17-7z' fill='#fff'/>${txt(78, 52, 62, c, 'DBS', `font-weight='800' letter-spacing='1'`)}</g>`,
+};
+
+const brand = ({ bg, deco = '', logo, tier = '', tierColor = '#fff', tier2 = '', chipTone = 'silver', net = '', netColor = '#fff', cl = '#fff', defs = '' }) =>
+  svg(
+    `${bg}${deco}${logo}
+    ${tier ? txt(812, 92, 34, tierColor, tier, `font-weight='700' text-anchor='end' letter-spacing='3'`) : ''}
+    ${tier2 ? txt(812, 130, 24, tierColor, tier2, `font-weight='500' text-anchor='end' letter-spacing='2' opacity='.85'`) : ''}
+    ${chip(80, 226, chipTone)}
+    ${contactless(756, 220, cl, 0.8)}
+    ${network(net, netColor)}`,
+    defs,
+  );
+
+const MORE = {
+  'bca-platinum': { bank: 'BCA', name: 'Platinum', type: 'credit', svg: brand({ bg: metalBg('#b9c0c9', '#eef1f4', '#9aa3ae'), deco: arcs('#1d2430', 0.1), logo: L.bca('#1d2a44', '#e9edf2'), tier: 'PLATINUM', tierColor: '#1d2a44', net: 'visa-plat', netColor: '#1a1f71', cl: '#1d2a44' }) },
+  'bca-blue': { bank: 'BCA', name: 'Paspor Biru', type: 'bank', svg: brand({ bg: gradBg('#0a4fa8', '#1e79d8'), deco: swirl('#ffffff', 0.12), logo: L.bca('#fff', '#0a4fa8'), tier: 'Paspor', tier2: 'BCA', net: 'gpn' }) },
+  'mandiri-platinum': { bank: 'Mandiri', name: 'Debit Platinum', type: 'bank', svg: brand({ bg: metalBg('#cfd5dd', '#f4f6f8', '#aeb7c2'), deco: arcs('#22303f', 0.1), logo: L.mandiri('#0b3c7d', 'debit platinum'), chipTone: 'silver', net: 'mc', cl: '#22303f' }) },
+  'mandiri-signature': { bank: 'Mandiri', name: 'Visa Signature', type: 'credit', svg: brand({ bg: gradBg('#0f1830', '#1d2c52'), deco: arcs('#f0c64a', 0.16), logo: L.mandiri('#f0c64a', 'signature'), chipTone: 'gold', net: 'visa-sig', netColor: '#f0c64a', cl: '#f0c64a' }) },
+  'mandiri-gold': { bank: 'Mandiri', name: 'Gold', type: 'credit', svg: brand({ bg: metalBg('#b88a2e', '#f2d17f', '#a87b22'), deco: swirl('#5a4108', 0.16), logo: L.mandiri('#2c2006', 'gold'), chipTone: 'gold', net: 'mc', cl: '#2c2006' }) },
+  'bni-emerald': { bank: 'BNI', name: 'Emerald', type: 'bank', svg: brand({ bg: gradBg('#022a1f', '#0b5a41'), deco: arcs('#e9c77b', 0.2), logo: L.bni('#f4e3b5'), tier: 'EMERALD', tierColor: '#e9c77b', chipTone: 'gold', net: 'mc', cl: '#e9c77b' }) },
+  'bni-orange': { bank: 'BNI', name: 'Taplus', type: 'bank', svg: brand({ bg: gradBg('#f15a22', '#f7863d'), deco: `<path d='M520 540C600 380 720 300 856 280V540z' fill='#0d6e75'/>` + swirl('#ffffff', 0.12), logo: L.bni('#fff'), tier: 'TAPLUS', net: 'gpn' }) },
+  'bni-titanium': { bank: 'BNI', name: 'Titanium', type: 'credit', svg: brand({ bg: metalBg('#3d444f', '#59616d', '#2a3038'), deco: arcs('#ffffff', 0.08), logo: L.bni('#eef1f4'), tier: 'TITANIUM', tierColor: '#eef1f4', net: 'mc' }) },
+  'bri-britama': { bank: 'BRI', name: 'BritAma', type: 'bank', svg: brand({ bg: gradBg('#00529c', '#1a8ae0'), deco: bigMark(briMark(520, 150, 3, '#fff', 'none', 10), 0.12), logo: L.bri('#fff'), tier: 'BritAma', net: 'gpn' }) },
+  'bri-touch': { bank: 'BRI', name: 'Touch', type: 'credit', svg: brand({ bg: gradBg('#121a2c', '#2a3a62'), deco: swirl('#7fb2ff', 0.18), logo: L.bri('#fff'), tier: 'touch', net: 'visa' }) },
+  'cimb-preferred': { bank: 'CIMB Niaga', name: 'Preferred', type: 'bank', svg: brand({ bg: gradBg('#1a0306', '#4a0a14'), deco: arcs('#f6dcdc', 0.12), logo: L.cimb('#f6e7e7'), tier: 'PREFERRED', tierColor: '#e9c77b', chipTone: 'gold', net: 'mc-world', cl: '#e9c77b' }) },
+  'cimb-red': { bank: 'CIMB Niaga', name: 'Debit', type: 'bank', svg: brand({ bg: gradBg('#a3001b', '#e0202f'), deco: bigMark(`<path d='M560 270L760 70l200 200-200 200z' fill='#fff'/>`, 0.1), logo: L.cimb('#fff'), tier: 'DEBIT', net: 'mc' }) },
+  'permata': { bank: 'Permata', name: 'Prioritas', type: 'bank', svg: brand({ bg: gradBg('#0d1f16', '#1d4a2e'), deco: arcs('#e9c77b', 0.16), logo: L.permata('#f2f2f2'), tier: 'PRIORITAS', tierColor: '#e9c77b', chipTone: 'gold', net: 'mc', cl: '#e9c77b' }) },
+  'danamon': { bank: 'Danamon', name: 'Platinum', type: 'credit', svg: brand({ bg: gradBg('#e86a10', '#f5a020'), deco: swirl('#ffffff', 0.16), logo: L.danamon('#fff'), tier: 'PLATINUM', net: 'visa-plat' }) },
+  'ocbc': { bank: 'OCBC', name: 'Premier Global Debit', type: 'bank', alias: 'art-ocbc-premier' },
+  'uob': { bank: 'UOB', name: 'Privilege', type: 'credit', svg: brand({ bg: gradBg('#0b1b4a', '#173a86'), deco: arcs('#cfe0ff', 0.14), logo: L.uob('#fff'), tier: 'PRIVILEGE', net: 'visa-inf' }) },
+  'jago': { bank: 'Jago', name: 'Debit', type: 'bank', svg: brand({ bg: gradBg('#ffc23d', '#ff9a1a'), deco: `<circle cx='720' cy='110' r='220' fill='#ffd86b' opacity='.5'/><circle cx='120' cy='520' r='180' fill='#ff8a00' opacity='.35'/>`, logo: L.jago('#1e1200'), net: 'visa', netColor: '#1e1200', cl: '#1e1200' }) },
+  'seabank': { bank: 'SeaBank', name: 'Debit', type: 'bank', svg: brand({ bg: gradBg('#ff5a1f', '#ff9d4a'), deco: swirl('#ffffff', 0.2), logo: L.seabank('#fff'), net: 'mc' }) },
+  'blu': { bank: 'blu', name: 'Debit', type: 'bank', svg: brand({ bg: gradBg('#1a37e8', '#2f6bff'), deco: `<circle cx='80' cy='520' r='260' fill='#3fd0ff' opacity='.35'/>`, logo: L.blu('#fff'), net: 'visa' }) },
+  'jenius': { bank: 'Jenius', name: 'Debit', type: 'bank', svg: brand({ bg: gradBg('#00c8f0', '#4fe0ff'), deco: swirl('#04222e', 0.12), logo: L.jenius('#04222e'), net: 'visa', netColor: '#04222e', cl: '#04222e' }) },
+  'gopay': { bank: 'GoPay', name: 'GoPay', type: 'ewallet', alias: 'art-gopay' },
+  'ovo': { bank: 'OVO', name: 'OVO', type: 'ewallet', svg: brand({ bg: gradBg('#4c2a86', '#7346c2'), deco: bigMark(`<circle cx='700' cy='330' r='170' fill='none' stroke='#fff' stroke-width='56'/>`, 0.1), logo: L.ovo('#fff'), tier: 'OVO Cash', chipTone: '', net: '' }).replace(/<rect x='80' y='226'[\s\S]*?<\/g>/, '') },
+  'dana': { bank: 'DANA', name: 'DANA', type: 'ewallet', svg: brand({ bg: gradBg('#108ee9', '#3aa8ff'), deco: swirl('#ffffff', 0.18), logo: L.dana('#fff'), tier: 'Dompet Digital', net: '' }).replace(/<rect x='80' y='226'[\s\S]*?<\/g>/, '') },
+  'shopeepay': { bank: 'ShopeePay', name: 'ShopeePay', type: 'ewallet', svg: brand({ bg: gradBg('#ee4d2d', '#ff7a45'), deco: swirl('#ffffff', 0.18), logo: L.shopeepay('#fff'), net: '' }).replace(/<rect x='80' y='226'[\s\S]*?<\/g>/, '') },
+  'amex-platinum': { bank: 'American Express', name: 'Platinum', type: 'credit', svg: brand({ bg: metalBg('#c9ccd1', '#eef0f2', '#a4a9b0'), deco: L.centurion(300, 110, 1.6, '#7c838c') + `<g opacity='.25' fill='none' stroke='#7c838c'>${[0, 1, 2, 3, 4, 5].map((k) => `<path d='M0 ${60 + k * 80}H856' stroke-dasharray='2 8'/>`).join('')}</g>`, logo: L.amex('#2e77bc'), tier: 'PLATINUM', tierColor: '#3d434b', cl: '#3d434b' }) },
+  'amex-gold': { bank: 'American Express', name: 'Gold', type: 'credit', svg: brand({ bg: metalBg('#b98a3a', '#ecc97a', '#a8792c'), deco: L.centurion(300, 110, 1.6, '#7a5518'), logo: L.amex('#2e77bc'), tier: 'GOLD', tierColor: '#3b2a08', chipTone: 'gold', cl: '#3b2a08' }) },
+  'amex-black': { bank: 'American Express', name: 'Centurion', type: 'credit', svg: brand({ bg: metalBg('#1a1a1c', '#2a2a2d', '#050505'), deco: L.centurion(300, 110, 1.6, '#5a5a5e'), logo: L.amex('#1a1a1c').replace("fill='#1a1a1c'", "fill='none' stroke='#cfcfd2' stroke-width='3'"), tier: 'CENTURION', tierColor: '#cfcfd2', cl: '#cfcfd2' }) },
+  'dbs-treasures': { bank: 'DBS', name: 'Treasures', type: 'bank', svg: brand({ bg: gradBg('#1c0507', '#3c0b10'), deco: arcs('#e9c77b', 0.16), logo: L.dbs('#f5dede'), tier: 'TREASURES', tierColor: '#e9c77b', chipTone: 'gold', net: 'visa-plat', netColor: '#e9c77b', cl: '#e9c77b' }) },
+  'citi-prestige': { bank: 'Citi', name: 'Prestige', type: 'credit', svg: brand({ bg: metalBg('#2c3138', '#3c434c', '#121418'), deco: arcs('#ffffff', 0.08), logo: L.citi('#fff'), tier: 'PRESTIGE', net: 'mc-world' }) },
+  'hsbc-premier': { bank: 'HSBC', name: 'Premier', type: 'credit', svg: brand({ bg: metalBg('#2b2d31', '#45484e', '#16171a'), deco: bigMark(`<path d='M430 270L600 100h220l170 170-170 170H600z' fill='#fff'/>`, 0.06), logo: L.hsbc('#fff'), tier: 'PREMIER', net: 'mc-world' }) },
+  'bca-prioritas': { alias: 'art-bca-prioritas' },
+  'bca-black': { alias: 'art-bca-black' },
+  'mandiri-prioritas': { alias: 'art-mandiri-prioritas' },
+  'bri-prioritas': { alias: 'art-bri-prioritas' },
+};
+
 export const ART_DESIGNS = [
   { id: 'art-bca-black', name: 'Visa Black Signature', bank: 'BCA', type: 'credit', network: 'Visa', svg: bcaBlack },
   { id: 'art-bca-prioritas', name: 'Prioritas Platinum Debit', bank: 'BCA', type: 'bank', network: 'Mastercard', svg: bcaPrioritas },
@@ -239,3 +337,9 @@ export const ART_DESIGNS = [
   { id: 'art-gopay', name: 'GoPay', bank: 'GoPay', type: 'ewallet', svg: gopay },
   { id: 'art-spaylater', name: 'SPayLater', bank: 'SPayLater', type: 'credit', svg: spaylater },
 ].map((d) => ({ ...d, full: true, fg: '#fff', bg: url(d.svg) }));
+
+const ART_BY = Object.fromEntries(ART_DESIGNS.map((d) => [d.id, d]));
+// the older generic bank presets now draw as close-to-real art; ids stay the same so saved accounts update by themselves
+export const BANK_ART = Object.entries(MORE).map(([id, m]) =>
+  m.alias ? { ...ART_BY[m.alias], id, aliasOf: m.alias } : { id, ...m, full: true, fg: '#fff', bg: url(m.svg) },
+);

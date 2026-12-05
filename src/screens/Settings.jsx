@@ -22,7 +22,7 @@ import { isNative, NativeAutomation } from '../native.jsx';
 import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 
-export const VERSION = '2.9';
+export const VERSION = '2.10';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -320,6 +320,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['2.10', ['Semua kartu bank kini mirip aslinya: BNI, CIMB Niaga, Permata, Danamon, UOB, Jago, SeaBank, blu, Jenius, OVO, DANA, ShopeePay, Amex, Citi, HSBC, DBS Treasures, dan kartu BCA/Mandiri/BRI lainnya', 'Logo BCA dan Mandiri lebih rapi', 'Kartu yang sudah pakai desain bank lama otomatis ikut berubah']],
   ['2.9', ['Font bawaan HP, huruf lebih ringan dan tidak kaku', 'Semua angka besar bisa diketuk: Ringkasan, Tagihan, Kekayaan bersih, Target membuka rinciannya', 'Ketuk angka tidak lagi memunculkan pencarian Google']],
   ['2.8', ['9 desain kartu vektor mirip aslinya: BCA Black, BCA Prioritas, OCBC Premier, Mandiri Prioritas, Mandiri Bonvoy, BRI Prioritas, DBS live fresh, GoPay, SPayLater', 'Di halaman kartu: geser kiri/kanan untuk pindah kartu', 'Ketuk saldo, limit, tagihan, uang masuk/keluar untuk lihat detailnya']],
   ['2.7', ['Cari gambar kartu langsung di aplikasi: ketik nama kartu, ketuk gambarnya', 'Tempel gambar atau tautan gambar kartu yang kamu salin']],
