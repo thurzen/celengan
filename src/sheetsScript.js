@@ -4,8 +4,9 @@ export const APPS_SCRIPT = `/**
  * - Saves Celengan data to a Google Sheet ("Celengan") + a sync file in Drive ("Celengan Sync")
  * - Lets your other phone pull the same data
  * - Reads receipts with Google OCR (needs Services → Drive API)
+ * - Finds pictures of your cards (image search)
  */
-var VERSION = 2;
+var VERSION = 3;
 
 function doGet() {
   return json({ ok: true, app: 'celengan', version: VERSION });
@@ -32,6 +33,8 @@ function doPost(e) {
       case 'pull': return json(pull(req));
       case 'meta': return json(meta(req));
       case 'ocr': return json(ocr(req));
+      case 'images': return json(images(req));
+      case 'img': return json(image(req));
     }
     return json({ ok: false, error: 'unknown action' });
   } catch (err) {
@@ -127,5 +130,34 @@ function ocr(req) {
   var text = DocumentApp.openById(file.id).getBody().getText();
   Drive.Files.remove(file.id);
   return { ok: true, text: text };
+}
+// card pictures: image search results (Bing) as { thumb, url, title, site }
+function images(req) {
+  var q = String(req.q || '').slice(0, 120);
+  if (!q) return { ok: true, items: [] };
+  var html = UrlFetchApp.fetch('https://www.bing.com/images/search?form=HDRSC2&first=1&q=' + encodeURIComponent(q), {
+    muteHttpExceptions: true, headers: { 'Accept-Language': 'id,en;q=0.8' },
+  }).getContentText();
+  var re = / m="(\\{[^"]*\\})"/g, m, out = [], seen = {};
+  while ((m = re.exec(html)) && out.length < 30) {
+    try {
+      var d = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+      if (!d.murl || seen[d.murl]) continue;
+      seen[d.murl] = 1;
+      out.push({ thumb: d.turl || d.murl, url: d.murl, title: d.t || '', site: (d.purl || '').split('/')[2] || '' });
+    } catch (e) {}
+  }
+  return { ok: true, items: out };
+}
+
+// download one picture for the phone (the browser cannot copy pictures from other sites)
+function image(req) {
+  var r = UrlFetchApp.fetch(String(req.url), { muteHttpExceptions: true, followRedirects: true });
+  if (r.getResponseCode() >= 400) return { ok: false, error: 'Gambar tidak bisa diunduh' };
+  var b = r.getBlob(), type = b.getContentType() || 'image/jpeg';
+  if (type.indexOf('image/') !== 0) return { ok: false, error: 'Itu bukan gambar' };
+  var bytes = b.getBytes();
+  if (bytes.length > 6000000) return { ok: false, error: 'Gambar terlalu besar' };
+  return { ok: true, type: type, data: Utilities.base64Encode(bytes) };
 }
 `;

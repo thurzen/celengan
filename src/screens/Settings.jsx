@@ -320,7 +320,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
-  ['2.7', ['Gambar kartu asli lebih cepat: Cari online lalu Tempel gambar (atau tempel tautan gambar)']],
+  ['2.7', ['Cari gambar kartu langsung di aplikasi: ketik nama kartu, ketuk gambarnya', 'Tempel gambar atau tautan gambar kartu yang kamu salin']],
   ['2.6', ['Dock kaca baru: 3 tombol (Bagian, Tambah, Menu) dengan menu melayang', 'Kaca gelap di tema gelap, kaca bening di tema terang', 'Server Google Sheets lebih aman dari folder ganda']],
   ['2.5', ['Google Sheets sebagai server gratis di akun Google-mu', 'Data otomatis tersalin ke Google Sheet (bisa dibuka di laptop)', 'Sinkron ke HP lain dengan kode sinkron', 'Scan struk pakai Google OCR (gratis)']],
   ['2.4', ['Scan struk Standar: gratis, dibaca langsung di HP', 'Pilih Standar atau AI (Haiku) di Pengaturan → Scan struk', 'Hasil Standar bisa dibaca ulang dengan AI sekali ketuk']],

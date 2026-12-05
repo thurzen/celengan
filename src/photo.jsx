@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ImagePlus, Search, ClipboardPaste } from 'lucide-react';
+import { Camera, ImagePlus, Search, ClipboardPaste, Loader2 } from 'lucide-react';
 import { useNav, SheetHeader, toast } from './ui.jsx';
+import { useStore } from './store.jsx';
 
 const RATIO = 1.586;
 
@@ -14,10 +15,15 @@ export function PhotoButtons({ onPhoto, query }) {
     if (!file) return;
     crop(URL.createObjectURL(file));
   };
-  const search = () => {
-    const q = (query || '').trim() || 'kartu debit kredit';
-    window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q + ' card'), '_blank', 'noopener');
+  const { state } = useStore();
+  const cfg = state.settings?.sheets || {};
+  const google = () => {
+    window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(((query || '').trim() || 'kartu') + ' card'), '_blank', 'noopener');
     toast('Tekan lama gambarnya → Salin gambar, lalu kembali dan ketuk Tempel');
+  };
+  const search = () => {
+    if (!(cfg.url && cfg.token)) return google();
+    nav.sheet(() => <ImageSearch cfg={cfg} query={query} onPick={(url) => crop(url, false)} onFallback={google} />, { tall: true });
   };
   const fromLink = async (link) => {
     try {
@@ -63,6 +69,68 @@ export function PhotoButtons({ onPhoto, query }) {
       <button type="button" className="btn ghost" onClick={paste}>
         <ClipboardPaste size={17} /> Tempel gambar
       </button>
+    </div>
+  );
+}
+
+// Search card pictures through the user's own Google server, tap one to crop it.
+function ImageSearch({ cfg, query, onPick, onFallback }) {
+  const nav = useNav();
+  const [q, setQ] = useState(((query || '').trim() + ' card').trim());
+  const [items, setItems] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const call = async (action, payload) => (await import('./sheets.jsx')).sheetsCall(cfg, action, payload);
+  const run = async (text) => {
+    setItems(null);
+    try {
+      const r = await call('images', { q: text });
+      setItems(r.items || []);
+    } catch (e) {
+      if (/unknown action/.test(e.message)) {
+        toast('Server Google Sheets perlu diperbarui. Sementara pakai Google.');
+        nav.close();
+        onFallback();
+      } else {
+        toast(e.message || 'Gagal mencari');
+        setItems([]);
+      }
+    }
+  };
+  useEffect(() => { run(q); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = async (it) => {
+    setBusy(it.url);
+    try {
+      const r = await call('img', { url: it.url });
+      nav.close();
+      onPick('data:' + r.type + ';base64,' + r.data);
+    } catch (e) {
+      toast(e.message || 'Gambar tidak bisa diambil, coba yang lain');
+    }
+    setBusy(null);
+  };
+  return (
+    <div className="pad">
+      <SheetHeader title="Cari gambar kartu" />
+      <form className="search" onSubmit={(e) => { e.preventDefault(); run(q); }}>
+        <Search size={17} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="BCA Black, Mandiri Signature…" enterKeyHint="search" />
+      </form>
+      {items === null ? (
+        <div className="img-grid">{Array.from({ length: 8 }, (_, i) => <div key={i} className="img-opt skel" />)}</div>
+      ) : items.length === 0 ? (
+        <p className="muted small mt12">Tidak ada hasil. Coba nama lain, misalnya "BCA Visa Black".</p>
+      ) : (
+        <div className="img-grid">
+          {items.map((it) => (
+            <button key={it.url} className="img-opt" onClick={() => pick(it)} disabled={!!busy}>
+              <img src={it.thumb} alt={it.title} loading="lazy" referrerPolicy="no-referrer" />
+              <span>{it.site}</span>
+              {busy === it.url && <i className="img-busy"><Loader2 size={22} className="spin" /></i>}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="muted small mt12">Pilih gambar, lalu sesuaikan di bingkai kartu. Gambar disimpan di datamu, bukan di aplikasi.</p>
     </div>
   );
 }
