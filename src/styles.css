@@ -1001,3 +1001,23 @@ html[data-fly='1'] .app { transform: none; }
 .ldock > .ldock-fan:not(.show), .ldock > .ldock-menu:not(.show) { pointer-events: none; visibility: hidden; transition: visibility 0s 0.4s, opacity 0.22s, transform 0.5s var(--spring); }
 .ldock > .ldock-fan.show, .ldock > .ldock-menu.show { visibility: visible; transition-delay: 0s; }
 .ldock-fan:not(.show) .gfan-row, .ldock-menu:not(.show) .gmenu-row { pointer-events: none; }
+
+/* ---------- scan mutasi (statement screenshots) ---------- */
+.st-thumbs { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
+.st-thumbs .rc-photo { max-height: 220px; }
+.st-list { display: flex; flex-direction: column; margin-top: 8px; border-radius: 16px; background: var(--surface2); padding: 2px 10px; }
+.st-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); opacity: 0.55; transition: opacity 0.2s; }
+.st-row:last-child { border-bottom: 0; }
+.st-row.on { opacity: 1; }
+.st-check { width: 26px; height: 26px; margin-top: 4px; flex: none; border-radius: 8px; border: 2px solid var(--muted); display: grid; place-items: center; color: var(--accent-ink); }
+.st-row.on .st-check { background: var(--accent); border-color: var(--accent); }
+.st-main { min-width: 0; }
+.st-desc { width: 100%; border: 0; background: none; color: var(--text); font-weight: 600; font-size: 14.5px; padding: 2px 0; border-bottom: 1px dashed transparent; }
+.st-desc:focus { outline: none; border-bottom-color: var(--accent); }
+.st-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.st-cat { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 99px; min-height: 26px; }
+.st-dup { display: inline-flex; align-items: center; gap: 3px; color: var(--warn); font-size: 12px; }
+.st-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.st-amt { font-weight: 700; font-size: 14.5px; white-space: nowrap; padding: 4px 0 4px 6px; font-variant-numeric: tabular-nums; min-height: 32px; }
+.st-amt.pos { color: var(--pos); }
+.st-sum { display: flex; gap: 14px; justify-content: flex-end; margin-top: 8px; font-size: 13.5px; font-weight: 600; }

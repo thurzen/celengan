@@ -163,3 +163,11 @@ export async function ocrReceipt(state, dataUrl, onProgress) {
   const { data } = await w.recognize(img);
   return parseReceiptText(data.text, state);
 }
+
+// plain text of any image (used for account statement screenshots)
+export async function ocrText(dataUrl, onProgress) {
+  const w = await worker(onProgress);
+  const img = await prepare(dataUrl);
+  const { data } = await w.recognize(img);
+  return data.text;
+}

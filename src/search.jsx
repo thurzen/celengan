@@ -45,6 +45,7 @@ export function SearchFab({ go, actions }) {
     // actions
     add('Aksi', 'Catat transaksi', 'Pemasukan, pengeluaran, transfer', ArrowUpDown, () => actions.addTxn(), 'tambah catat');
     add('Aksi', 'Scan struk', 'Foto struk belanja', ScanLine, () => actions.scan(), 'receipt kamera');
+    add('Aksi', 'Scan mutasi rekening', 'Screenshot riwayat bank / e-wallet jadi banyak transaksi', ScanLine, () => actions.statement(), 'mutasi rekening screenshot riwayat bank import otomatis');
     add('Aksi', 'Tambah kartu', 'Rekening atau kartu baru', CreditCard, () => actions.addCard(), 'akun');
     add('Aksi', 'Tambah tagihan', 'Langganan atau cicilan', CalendarClock, () => actions.add('bill'));
     add('Aksi', 'Tambah aset', 'Investasi, emas, properti', Briefcase, () => actions.add('asset'));

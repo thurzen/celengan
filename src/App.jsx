@@ -1,6 +1,7 @@
 import { PassesTab, PassEditor } from './screens/Passes.jsx';
 import { LiquidDock } from './dock.jsx';
 import { SearchFab } from './search.jsx';
+import { useStatementCapture } from './statementUI.jsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ticket } from 'lucide-react';
 import { useReceiptCapture } from './receipt.jsx';
@@ -122,6 +123,7 @@ const TITLES = { home: 'Beranda', cards: 'Kartu', stats: 'Pengeluaran', bills: '
 function Chrome({ tab, go, onAdd }) {
   const nav = useNav();
   const scan = useReceiptCapture();
+  const stmt = useStatementCapture();
   const [bar, setBar] = useState(false);
   useEffect(() => {
     let raf = 0;
@@ -146,6 +148,7 @@ function Chrome({ tab, go, onAdd }) {
     sheets: () => import('./sheets.jsx').then(({ SheetsPage }) => nav.page(() => <SheetsPage />)),
     addTxn: onAdd,
     scan: () => scan.open(false),
+    statement: () => stmt.open(),
     addCard,
     add: sheetAdd,
     card: (id) => { go('cards'); setTimeout(() => nav.page(() => <CardDetail id={id} />), 260); },
@@ -155,7 +158,8 @@ function Chrome({ tab, go, onAdd }) {
   return (
     <>
       <div className={'minibar' + (bar ? ' show' : '')}>{TITLES[tab]}</div>
-      <LiquidDock tab={tab} go={go} onAdd={onAdd} onAddCard={addCard} scan={scan} sheetAdd={sheetAdd} />
+      <LiquidDock tab={tab} go={go} onAdd={onAdd} onAddCard={addCard} scan={scan} onStatement={stmt.open} sheetAdd={sheetAdd} />
+      {stmt.input}
       <SearchFab go={go} actions={actions} />
     </>
   );

@@ -13,7 +13,7 @@ const setAiKey = (k) => (k ? localStorage.setItem(KEY, k) : localStorage.removeI
 const ai = () => import('./receipt-ai.js');
 
 // scale so the longer side is at most `max` px, re-encode as JPEG
-function shrink(file, max) {
+export function shrink(file, max) {
   return new Promise((res, rej) => {
     const img = new Image();
     const url = URL.createObjectURL(file);

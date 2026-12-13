@@ -82,3 +82,46 @@ export async function checkKey(apiKey) {
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   await client.models.retrieve(MODEL);
 }
+
+// ---------- account statement (mutasi) screenshots ----------
+export async function readStatement(state, dataUrl, apiKey) {
+  if (!apiKey) throw new Error('no-key');
+  const all = state.categories.map((c) => c.id);
+  const accs = state.accounts.filter((a) => !a.archived).map((a) => a.id);
+  const schema = z.object({
+    bank_hint: z.string().describe('bank or e-wallet app shown, e.g. BCA, Mandiri, GoPay, or empty'),
+    account_id: z.enum([...(accs.length ? accs : ['none']), 'unknown']),
+    items: z.array(z.object({
+      date: z.string().describe('YYYY-MM-DD; use the year shown, else the current year'),
+      description: z.string().describe('counterparty or merchant and purpose, short, as shown'),
+      amount: z.number().describe('positive amount in Rupiah'),
+      type: z.enum(['expense', 'income']).describe('expense for debit / money out (DB, minus), income for credit / money in (CR, plus)'),
+      category_id: z.enum(all.length ? all : ['lainnya']),
+    })).describe('every transaction row visible, top to bottom; skip balance and total rows'),
+  });
+  const cats = state.categories.map((c) => `${c.id}: ${c.name} (${c.type})`).join('\n');
+  const accList = state.accounts.filter((a) => !a.archived).map((a) => `${a.id}: ${a.name} (${a.institution || ''}${a.last4 ? ', ****' + a.last4 : ''})`).join('\n');
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const response = await client.messages.parse({
+    model: MODEL,
+    max_tokens: 16000,
+    output_config: { effort: 'low', format: zodOutputFormat(schema) },
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: dataUrl.split(',')[1] } },
+        { type: 'text', text: `This is a screenshot of a bank account statement or e-wallet history (Indonesia). Today is ${new Date().toISOString().slice(0, 10)}.
+List every transaction row. Indonesian amounts use dots for thousands ("Rp 25.500" = 25500, "150.000,00" = 150000). BCA marks money out with DB and money in with CR, and shows the running balance after the amount: never use the balance as the amount. Other apps show "-Rp" for money out and "+Rp" for money in. Date headers such as "Hari ini", "Kemarin" or "05 Des" apply to the rows under them.
+
+Category for each row (id: name (type)), matching its type:
+${cats}
+
+Which of the user's accounts this statement belongs to (or "unknown"):
+${accList}` },
+      ],
+    }],
+  });
+  if (response.stop_reason === 'refusal') throw new Error('Claude menolak membaca gambar ini.');
+  if (!response.parsed_output) throw new Error('Hasil tidak terbaca, coba screenshot yang lebih jelas.');
+  return response.parsed_output;
+}
