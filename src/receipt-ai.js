@@ -125,3 +125,30 @@ ${accList}` },
   if (!response.parsed_output) throw new Error('Hasil tidak terbaca, coba screenshot yang lebih jelas.');
   return response.parsed_output;
 }
+
+// ---------- e-tickets (flight, train, hotel, event, cinema) ----------
+export async function readTicket(dataUrl, pdfText, apiKey) {
+  if (!apiKey) throw new Error('no-key');
+  const S = (d) => z.string().describe(d + '; empty if not shown');
+  const schema = z.object({
+    kind: z.enum(['flight', 'train', 'hotel', 'event', 'movie']),
+    title: S('short label: destination city for trips, hotel name, event or film name'),
+    carrier: S('airline, train operator, or ticket platform for events'),
+    number: S('flight number like "GA 404" or train name'),
+    from: S('origin airport IATA code or station code'), to: S('destination IATA or station code'),
+    fromCity: S('origin city or station name'), toCity: S('destination city or station name'),
+    date: S('departure / check-in / event date YYYY-MM-DD'), boarding: S('boarding, departure, check-in or show time HH:MM'),
+    until: S('hotel check-out date YYYY-MM-DD'), nights: S('number of nights'),
+    venue: S('hotel, venue or cinema name'), address: S('hotel or venue address'), room: S('room type'), guests: S('number of guests'),
+    seat: S('seat'), gate: S('gate or door'), coach: S('train coach'), section: S('event category / section'), studio: S('cinema studio'),
+    klass: S('cabin or travel class'), ref: S('booking code / PNR / order id'), holder: S('passenger or guest name'),
+  });
+  const content = [];
+  if (dataUrl) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: dataUrl.split(',')[1] } });
+  content.push({ type: 'text', text: `This is an e-ticket or booking voucher (Indonesia: Traveloka, Tiket.com, Agoda, KAI Access, airline apps). Today is ${new Date().toISOString().slice(0, 10)}. Extract the details for a travel wallet.${pdfText ? '\n\nText from the PDF:\n' + pdfText.slice(0, 6000) : ''}` });
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const response = await client.messages.parse({ model: MODEL, max_tokens: 16000, output_config: { effort: 'low', format: zodOutputFormat(schema) }, messages: [{ role: 'user', content }] });
+  if (response.stop_reason === 'refusal') throw new Error('Claude menolak membaca tiket ini.');
+  if (!response.parsed_output) throw new Error('Tiket tidak terbaca.');
+  return response.parsed_output;
+}

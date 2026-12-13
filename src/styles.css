@@ -1021,3 +1021,20 @@ html[data-fly='1'] .app { transform: none; }
 .st-amt { font-weight: 700; font-size: 14.5px; white-space: nowrap; padding: 4px 0 4px 6px; font-variant-numeric: tabular-nums; min-height: 32px; }
 .st-amt.pos { color: var(--pos); }
 .st-sum { display: flex; gap: 14px; justify-content: flex-end; margin-top: 8px; font-size: 13.5px; font-weight: 600; }
+
+/* ---------- ticket import, hotel passes ---------- */
+.pass-title.sm { font-size: 20px; margin: 12px 0 2px; }
+.pass-route.stay b { font-size: 26px; }
+.pass-route.stay small { margin: 0 0 4px; opacity: 0.8; }
+.pass-nights { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; opacity: 0.9; }
+.pass-code.img { padding: 10px; }
+.pass-code.img img { display: block; max-width: min(260px, 100%); max-height: 260px; image-rendering: pixelated; }
+.pass-code.img.big img { max-width: 100%; max-height: 60vh; }
+.pass-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.pass-actions .btn { flex: 1 1 30%; min-width: 0; }
+.src-ticket { width: 100%; border-radius: 14px; background: #fff; }
+.code-img-edit { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.share-opts { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.share-opts b { display: flex; align-items: center; gap: 8px; }
+.ticket-reading { display: grid; place-items: center; height: 140px; color: var(--accent-text); animation: fade 0.6s ease infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .ticket-reading { animation: none; } }

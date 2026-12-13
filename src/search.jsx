@@ -49,6 +49,7 @@ export function SearchFab({ go, actions }) {
     add('Aksi', 'Tambah kartu', 'Rekening atau kartu baru', CreditCard, () => actions.addCard(), 'akun');
     add('Aksi', 'Tambah tagihan', 'Langganan atau cicilan', CalendarClock, () => actions.add('bill'));
     add('Aksi', 'Tambah aset', 'Investasi, emas, properti', Briefcase, () => actions.add('asset'));
+    add('Aksi', 'Impor e-tiket', 'Dari Traveloka, Tiket.com, Agoda, PDF atau screenshot', Ticket, () => actions.importTicket(), 'traveloka tiket.com agoda booking hotel pesawat kereta pdf voucher boarding');
     add('Aksi', 'Tambah tiket', 'Tiket atau paspor', Ticket, () => actions.add('pass'));
     // data
     for (const a of state.accounts.filter((x) => !x.archived)) add('Kartu', a.name, [a.institution, a.last4 && '•••• ' + a.last4].filter(Boolean).join(' · '), CreditCard, () => actions.card(a.id));

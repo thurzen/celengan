@@ -181,3 +181,13 @@ function StatementSheet({ images, again }) {
     </div>
   );
 }
+
+// screenshots shared from another app
+export async function statementFromFiles(nav, files) {
+  try {
+    const images = await Promise.all(files.slice(0, 8).map((f) => shrink(f, 2000)));
+    nav.sheet(() => <StatementSheet images={images} again={() => {}} />, { tall: true });
+  } catch {
+    toast('Gambar tidak bisa dibuka');
+  }
+}

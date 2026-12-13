@@ -22,7 +22,7 @@ import { isNative, NativeAutomation } from '../native.jsx';
 import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 
-export const VERSION = '3.2';
+export const VERSION = '3.3';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -320,6 +320,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['3.3', ['Impor e-tiket dari Traveloka, Tiket.com, Agoda, KAI Access, maskapai: Bagikan ke Celengan, atau pilih screenshot / PDF', 'Kode QR / barcode asli dipotong dari e-tiket, siap dipindai saat check-in', 'Jenis tiket Hotel: check-in, check-out, malam, kamar, alamat', 'Tombol Kalender (dengan pengingat), Maps, dan lihat e-tiket asli', 'Apa pun yang dibagikan ke Celengan bisa disimpan sebagai tiket, struk, atau mutasi']],
   ['3.2', ['Scan mutasi rekening: screenshot riwayat bank atau e-wallet (BCA, Livin, BRImo, GoPay, dll.), semua baris jadi transaksi sekaligus', 'Bisa pilih beberapa screenshot sekaligus, baris yang sama tidak dobel', 'Kategori ditebak otomatis, transaksi yang sudah tercatat ditandai dan tidak ikut disimpan', 'Ketuk nominal untuk membalik masuk/keluar, ketuk kategori untuk mengganti']],
   ['3.1.1', ['Perbaikan: menu Aset/Tagihan/Pengeluaran tidak lagi membuka menu Tambah yang tersembunyi', 'Tombol kartu selalu membuka halaman Kartu (menambah ada di tombol +)']],
   ['3.1', ['Dock kaca cair baru: 5 tombol (Uang, Kartu, Tambah, Tiket, Beranda), tetesan kaca yang meluncur dengan efek pegas dan bisa digeser', 'Kaca membiaskan isi di belakangnya, kilaunya mengikuti kemiringan HP', 'Kaca pembesar melayang di setiap halaman: cari fitur, kartu, tagihan, transaksi', 'Kembali dari halaman kartu: kartu mengecil kembali ke tumpukan']],

@@ -1,7 +1,9 @@
 import { PassesTab, PassEditor } from './screens/Passes.jsx';
 import { LiquidDock } from './dock.jsx';
 import { SearchFab } from './search.jsx';
-import { useStatementCapture } from './statementUI.jsx';
+import { useStatementCapture, statementFromFiles } from './statementUI.jsx';
+import { ShareChooser, takeSharedFiles, useTicketImport } from './ticketImport.jsx';
+import { receiptFromFile } from './receipt.jsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ticket } from 'lucide-react';
 import { useReceiptCapture } from './receipt.jsx';
@@ -78,7 +80,13 @@ export default function App() {
     if (s.hideOnOpen) setSettings({ hide: true });
     const p = new URLSearchParams(location.search);
     const shared = [p.get('title'), p.get('text'), p.get('url')].filter(Boolean).join(' ');
-    if (shared && state.onboarded) {
+    if (p.get('sharefiles') && state.onboarded) {
+      history.replaceState(null, '', location.pathname);
+      takeSharedFiles().then((files) => {
+        if (!files.length) return toast('File yang dibagikan tidak terbaca');
+        nav.sheet(() => <ShareChooser files={files} onReceipt={(f) => receiptFromFile(nav, f)} onStatement={(fs) => statementFromFiles(nav, fs)} />);
+      });
+    } else if (shared && state.onboarded) {
       history.replaceState(null, '', location.pathname);
       setTimeout(() => nav.sheet(() => <AddTxn shared={shared} />, { tall: true }), 200);
     } else if (p.get('add') != null && state.onboarded) {
@@ -124,6 +132,7 @@ function Chrome({ tab, go, onAdd }) {
   const nav = useNav();
   const scan = useReceiptCapture();
   const stmt = useStatementCapture();
+  const tix = useTicketImport();
   const [bar, setBar] = useState(false);
   useEffect(() => {
     let raf = 0;
@@ -149,6 +158,7 @@ function Chrome({ tab, go, onAdd }) {
     addTxn: onAdd,
     scan: () => scan.open(false),
     statement: () => stmt.open(),
+    importTicket: () => tix.open(),
     addCard,
     add: sheetAdd,
     card: (id) => { go('cards'); setTimeout(() => nav.page(() => <CardDetail id={id} />), 260); },
@@ -158,8 +168,9 @@ function Chrome({ tab, go, onAdd }) {
   return (
     <>
       <div className={'minibar' + (bar ? ' show' : '')}>{TITLES[tab]}</div>
-      <LiquidDock tab={tab} go={go} onAdd={onAdd} onAddCard={addCard} scan={scan} onStatement={stmt.open} sheetAdd={sheetAdd} />
+      <LiquidDock tab={tab} go={go} onAdd={onAdd} onAddCard={addCard} scan={scan} onStatement={stmt.open} onImportTicket={tix.open} sheetAdd={sheetAdd} />
       {stmt.input}
+      {tix.input}
       <SearchFab go={go} actions={actions} />
     </>
   );

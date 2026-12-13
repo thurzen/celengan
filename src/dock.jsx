@@ -2,7 +2,7 @@
 // The glass bends what is behind its rim (SVG displacement as a backdrop filter), its highlight follows the
 // phone's tilt, and a glass drop slides between buttons on a spring: it stretches with speed and can be dragged.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Wallet, CreditCard, Plus, Ticket, House, Briefcase, CalendarClock, ShoppingCart, ArrowUpDown, ScanLine, Image as ImageIcon, X, ListChecks } from 'lucide-react';
+import { Wallet, CreditCard, Plus, Ticket, House, Briefcase, CalendarClock, ShoppingCart, ArrowUpDown, ScanLine, Image as ImageIcon, X, ListChecks, FileUp } from 'lucide-react';
 
 const MONEY = [
   ['worth', 'Aset', Briefcase],
@@ -97,7 +97,7 @@ function useSpringLens(lensRef) {
   return { set, st };
 }
 
-export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, sheetAdd, hidden }) {
+export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImportTicket, sheetAdd, hidden }) {
   const pill = useRef(null), lens = useRef(null), slots = useRef([]);
   const [mini, setMini] = useState(false);
   const [menu, setMenu] = useState(null); // 'money' | 'add'
@@ -209,6 +209,7 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, sheet
     ['Tambah kartu', CreditCard, onAddCard],
     ['Tambah tagihan', CalendarClock, () => sheetAdd('bill')],
     ['Tambah aset', Briefcase, () => sheetAdd('asset')],
+    ['Impor e-tiket (gambar/PDF)', FileUp, onImportTicket],
     ['Tambah tiket', Ticket, () => sheetAdd('pass')],
   ];
   const BTN = [

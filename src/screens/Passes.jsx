@@ -1,17 +1,20 @@
 // Tickets & passes wallet: boarding passes, train tickets, events, cinema, passport, member cards.
 // Stacked like a phone wallet; each pass opens full size with its code ready to scan.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Plane, TrainFront, Ticket, Clapperboard, BookUser, IdCard, Pencil, Trash2, Maximize2, Eye, EyeOff, Info } from 'lucide-react';
+import { Plus, Plane, TrainFront, Ticket, Clapperboard, BookUser, IdCard, Pencil, Trash2, Maximize2, Eye, EyeOff, Info, BedDouble, CalendarPlus, MapPin, FileImage, FileUp, Sparkles } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { useNav, PageHeader, SheetHeader, Field, Segmented, Confirm, toast, Empty, ColorPicker } from '../ui.jsx';
 import { fmtDate, diffDays, parseD, todayStr } from '../lib.js';
 import { useInfo, Row, Tip } from '../details.jsx';
+import { useTicketImport } from '../ticketImport.jsx';
+import { icsFor } from '../ticket.js';
 
 export const PASS_KINDS = {
   flight: { label: 'Pesawat', Icon: Plane, color: '#1f4fa8' },
   train: { label: 'Kereta', Icon: TrainFront, color: '#bf4f16' },
   event: { label: 'Acara', Icon: Ticket, color: '#7a2fbf' },
   movie: { label: 'Bioskop', Icon: Clapperboard, color: '#b3122e' },
+  hotel: { label: 'Hotel', Icon: BedDouble, color: '#0b6e99' },
   passport: { label: 'Paspor', Icon: BookUser, color: '#123d2c' },
   member: { label: 'Member', Icon: IdCard, color: '#262a33' },
 };
@@ -23,6 +26,7 @@ const FIELDS = {
   train: [['carrier', 'Operator', 'KAI'], ['from', 'Dari (kode)', 'GMR', 'half'], ['to', 'Ke (kode)', 'BD', 'half'], ['fromCity', 'Stasiun asal', 'Gambir', 'half'], ['toCity', 'Stasiun tujuan', 'Bandung', 'half'], ['number', 'Kereta', 'Argo Parahyangan', 'half'], ['coach', 'Gerbong', 'EKS 2', 'half'], ['seat', 'Kursi', '8C', 'half'], ['boarding', 'Berangkat (jam)', '07:10', 'half'], ['ref', 'Kode booking', 'ABC1234', 'half'], ['holder', 'Nama penumpang', 'Sesuai tiket', 'half']],
   event: [['venue', 'Tempat', 'GBK, Jakarta'], ['boarding', 'Jam', '19:00', 'half'], ['gate', 'Pintu', 'Gate 5', 'half'], ['section', 'Seksi / tribun', 'CAT 1', 'half'], ['seat', 'Kursi', 'Row F, 12', 'half'], ['ref', 'Kode pesanan', '', 'half'], ['holder', 'Nama', '', 'half']],
   movie: [['venue', 'Bioskop', 'XXI Grand Indonesia'], ['boarding', 'Jam tayang', '19:30', 'half'], ['studio', 'Studio', '5', 'half'], ['seat', 'Kursi', 'F12, F13', 'half'], ['ref', 'Kode booking', '', 'half']],
+  hotel: [['venue', 'Nama hotel', 'Nama hotel / villa'], ['address', 'Alamat', 'Jl. …'], ['until', 'Check-out', '', 'half', 'date'], ['boarding', 'Check-in mulai (jam)', '14:00', 'half'], ['nights', 'Malam', '2', 'half'], ['guests', 'Tamu', '2', 'half'], ['room', 'Tipe kamar', 'Deluxe King'], ['ref', 'No. booking', '', 'half'], ['holder', 'Nama tamu', '', 'half']],
   passport: [['holder', 'Nama', 'Sesuai paspor'], ['country', 'Negara', 'Indonesia', 'half'], ['number', 'Nomor paspor', 'X1234567', 'half'], ['issued', 'Tanggal terbit', '', 'half', 'date'], ['expiry', 'Berlaku sampai', '', 'half', 'date'], ['office', 'Kantor penerbit', 'Kanim Jakarta Selatan']],
   member: [['carrier', 'Program / toko', 'GarudaMiles, Starbucks, MAP…'], ['tier', 'Tingkat', 'Gold', 'half'], ['number', 'Nomor member', '', 'half'], ['points', 'Poin', '', 'half'], ['holder', 'Nama', '', 'half']],
 };
@@ -31,12 +35,14 @@ const dateTime = (p) => (p.date ? parseD(p.date) : null);
 function whenText(p) {
   if (!p.date) return '';
   const d = diffDays(new Date(), parseD(p.date));
+  if (p.kind === 'hotel' && d <= 0 && p.until && diffDays(new Date(), parseD(p.until)) >= 0) return d === 0 && p.boarding ? 'Check-in ' + p.boarding : 'Check-out ' + fmtDate(p.until);
   if (d < 0) return 'Sudah lewat';
   if (d === 0) return p.boarding ? 'Hari ini, ' + p.boarding : 'Hari ini';
   if (d === 1) return 'Besok' + (p.boarding ? ', ' + p.boarding : '');
   return d + ' hari lagi';
 }
-const isPast = (p) => p.kind !== 'passport' && p.kind !== 'member' && p.date && diffDays(new Date(), parseD(p.date)) < 0;
+const endOf = (p) => (p.kind === 'hotel' && p.until ? p.until : p.date);
+const isPast = (p) => p.kind !== 'passport' && p.kind !== 'member' && endOf(p) && diffDays(new Date(), parseD(endOf(p))) < 0;
 
 // ---------- codes ----------
 function QR({ value, size = 220 }) {
@@ -62,7 +68,9 @@ function Barcode({ value }) {
   }, [value]);
   return <svg ref={ref} className="pass-bar" role="img" aria-label={'Barcode ' + value} />;
 }
+export const hasCode = (p) => !!(p.codeImage || (p.code && p.codeType !== 'none'));
 function Code({ p, big }) {
+  if (p.codeImage) return <div className={'pass-code img' + (big ? ' big' : '')}><img src={p.codeImage} alt={'Kode tiket' + (p.code ? ' ' + p.code : '')} /></div>;
   if (!p.code || p.codeType === 'none') return null;
   return (
     <div className={'pass-code' + (big ? ' big' : '')}>
@@ -99,12 +107,22 @@ function Face({ p, compact }) {
     );
   }
   const route = (p.kind === 'flight' || p.kind === 'train') && (p.from || p.to);
+  const stay = p.kind === 'hotel' && p.date;
   return (
     <div className={'pass ' + p.kind + (compact ? ' compact' : '')} style={{ '--pc': color }}>
       {head}
       {!compact && (
         <>
-          {route ? (
+          {stay ? (
+            <>
+              <div className="pass-title sm">{p.venue || p.title}</div>
+              <div className="pass-route stay">
+                <div><small>Check-in</small><b>{fmtDate(p.date)}</b></div>
+                <span className="pass-nights"><BedDouble size={20} aria-hidden="true" />{p.nights ? p.nights + ' malam' : ''}</span>
+                <div className="r"><small>Check-out</small><b>{p.until ? fmtDate(p.until) : '—'}</b></div>
+              </div>
+            </>
+          ) : route ? (
             <div className="pass-route">
               <div><b>{p.from || '—'}</b><small>{p.fromCity}</small></div>
               <Icon size={26} aria-hidden="true" className="pass-route-ic" />
@@ -130,6 +148,7 @@ function gridFor(p) {
     case 'train': return [['Tanggal', d], ['Berangkat', p.boarding], ['Kereta', p.number], ['Gerbong', p.coach], ['Kursi', p.seat], ['Booking', p.ref], ['Penumpang', p.holder]];
     case 'event': return [['Tanggal', d], ['Jam', p.boarding], ['Pintu', p.gate], ['Seksi', p.section], ['Kursi', p.seat], ['Nama', p.holder]];
     case 'movie': return [['Tanggal', d], ['Jam', p.boarding], ['Studio', p.studio], ['Kursi', p.seat], ['Booking', p.ref]];
+    case 'hotel': return [['Check-in mulai', p.boarding], ['Tamu', p.guests], ['Kamar', p.room], ['Booking', p.ref], ['Atas nama', p.holder]];
     case 'member': return [['Nomor', p.number], ['Poin', p.points], ['Nama', p.holder]];
     default: return [];
   }
@@ -154,14 +173,22 @@ export function PassesTab() {
   const upcoming = sorted.filter((p) => !isPast(p));
   const past = sorted.filter(isPast);
   const add = () => nav.sheet(() => <PassEditor />, { tall: true });
+  const imp = useTicketImport();
   return (
     <div className="screen">
       <div className="top">
         <h1>Tiket</h1>
-        <button className="icon-btn" onClick={add} aria-label="Tambah tiket"><Plus size={20} /></button>
+        <div className="row gap8">
+          <button className="icon-btn" onClick={imp.open} aria-label="Impor tiket dari gambar atau PDF"><FileUp size={19} /></button>
+          <button className="icon-btn" onClick={add} aria-label="Tambah tiket"><Plus size={20} /></button>
+        </div>
+        {imp.input}
       </div>
       {passes.length === 0 ? (
-        <Empty icon="🎫" title="Dompet tiketmu masih kosong" body="Simpan boarding pass, tiket kereta, konser, bioskop, paspor, atau kartu member. Kodenya siap dipindai tanpa buka aplikasi lain." action={<button className="btn primary" onClick={add}>Tambah tiket pertama</button>} />
+        <Empty icon="🎫" title="Dompet tiketmu masih kosong" body="Simpan boarding pass, tiket kereta, konser, bioskop, paspor, atau kartu member. Kodenya siap dipindai tanpa buka aplikasi lain." action={<div className="row gap8"><button className="btn primary" onClick={imp.open}><FileUp size={16} /> Impor e-tiket</button><button className="btn ghost" onClick={add}>Isi manual</button></div>} />
+      ) : null}
+      {passes.length === 0 ? (
+        <Tip>Dari Traveloka, Tiket.com, Agoda, KAI Access, atau aplikasi maskapai: buka e-tiket, ketuk Bagikan, lalu pilih Celengan. Bisa juga screenshot atau PDF lewat tombol Impor. Kode QR / barcode asli ikut disimpan.</Tip>
       ) : (
         <>
           <div className="pass-stack">
@@ -203,7 +230,7 @@ function PassDetail({ id }) {
     <div className="screen">
       <PageHeader title={p.title || k.label} sub={k.label} right={<button className="icon-btn" onClick={() => nav.sheet(() => <PassEditor pass={p} />, { tall: true })} aria-label="Ubah"><Pencil size={18} /></button>} />
       <div className="pass-full"><Face p={p} /></div>
-      {p.code && p.codeType !== 'none' && (
+      {hasCode(p) && (
         <button className="btn ghost wide" onClick={() => nav.sheet(() => <div className="pad code-sheet"><SheetHeader title="Tunjukkan ke petugas" /><Code p={p} big /><small className="muted center block mt12">Naikkan kecerahan layar supaya mudah dipindai.</small></div>)}>
           <Maximize2 size={17} /> Perbesar kode
         </button>
@@ -229,8 +256,51 @@ function PassDetail({ id }) {
           <small className="muted">{p.kind === 'flight' ? 'Tiba di bandara 2 jam sebelum berangkat (domestik), 3 jam (internasional)' : 'Tiba di stasiun 30 menit sebelum berangkat'}</small>
         </button>
       )}
+      {p.kind !== 'passport' && p.kind !== 'member' && (
+        <div className="pass-actions">
+          {p.date && <button className="btn ghost" onClick={() => addToCalendar(p)}><CalendarPlus size={17} /> Kalender</button>}
+          {placeOf(p) && <a className="btn ghost" href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(placeOf(p))} target="_blank" rel="noopener noreferrer"><MapPin size={17} /> Maps</a>}
+          {p.sourceImage && <button className="btn ghost" onClick={() => nav.sheet(() => <div className="pad"><SheetHeader title="E-tiket asli" /><img className="src-ticket" src={p.sourceImage} alt="E-tiket asli" /></div>, { tall: true })}><FileImage size={17} /> E-tiket asli</button>}
+        </div>
+      )}
+      {p.kind === 'hotel' && p.date && (
+        <button className="card tap" onClick={() => info('Menginap', <StayInfo p={p} />)}>
+          <div className="label">Menginap <Info size={13} aria-hidden="true" /></div>
+          <b className="mid">{whenText(p) || fmtDate(p.date, true)}</b>
+          <small className="muted">{p.nights ? p.nights + ' malam · ' : ''}check-in mulai {p.boarding || '14:00'}, check-out biasanya 12:00</small>
+        </button>
+      )}
       {p.note && <div className="card"><div className="label">Catatan</div><p className="selectable">{p.note}</p></div>}
     </div>
+  );
+}
+
+const placeOf = (p) => (p.kind === 'flight' ? (p.from ? `Bandara ${p.from} ${p.fromCity || ''}` : '') : p.kind === 'train' ? (p.fromCity || p.from ? `Stasiun ${p.fromCity || p.from}` : '') : [p.venue, p.address].filter(Boolean).join(', '));
+function addToCalendar(p) {
+  const blob = new Blob([icsFor(p)], { type: 'text/calendar' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = (p.title || 'tiket').replace(/[^\w -]/g, '') + '.ics';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('Buka file .ics untuk menambah ke kalender');
+}
+
+function StayInfo({ p }) {
+  const d = p.date ? diffDays(new Date(), parseD(p.date)) : null;
+  return (
+    <>
+      <div className="info-big"><b className="big">{p.venue || p.title}</b><small className="muted">{p.address || ''}</small></div>
+      <div className="info-list">
+        <Row k="Check-in" v={fmtDate(p.date, true)} sub={(p.boarding ? 'mulai ' + p.boarding : '') + (d == null ? '' : d < 0 ? '' : d === 0 ? ' · hari ini' : ` · ${d} hari lagi`)} />
+        {p.until && <Row k="Check-out" v={fmtDate(p.until, true)} sub="biasanya paling lambat 12:00" />}
+        {p.nights && <Row k="Lama menginap" v={p.nights + ' malam'} />}
+        {p.room && <Row k="Kamar" v={p.room} />}
+        {p.guests && <Row k="Tamu" v={p.guests} />}
+        {p.ref && <Row k="No. booking" v={p.ref} />}
+      </div>
+      <Tip>Saat check-in siapkan KTP atau paspor sesuai nama pemesan, dan tunjukkan nomor booking atau voucher. Banyak hotel meminta deposit yang dikembalikan saat check-out.</Tip>
+    </>
   );
 }
 
@@ -271,22 +341,23 @@ function TripInfo({ p }) {
 }
 
 // ---------- add / edit ----------
-export function PassEditor({ pass }) {
+export function PassEditor({ pass, draft }) {
   const { upsert, remove } = useStore();
   const nav = useNav();
-  const editing = !!pass;
+  const editing = !!pass && !draft;
   const [f, setF] = useState(pass || { kind: 'flight', title: '', date: todayStr(), codeType: 'qr', code: '', color: '' });
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
   const k = PASS_KINDS[f.kind];
   const save = () => {
-    const title = f.title.trim() || (f.kind === 'flight' || f.kind === 'train' ? `${f.from || ''} → ${f.to || ''}`.trim() : f.carrier || k.label);
+    const title = (f.title || '').trim() || (f.kind === 'flight' || f.kind === 'train' ? `${f.from || ''} → ${f.to || ''}`.trim() : f.kind === 'hotel' ? f.venue || 'Hotel' : f.carrier || k.label);
     upsert('passes', { ...f, title, code: (f.code || '').trim() });
     nav.close();
     toast(editing ? 'Tersimpan' : 'Tiket ditambahkan');
   };
   return (
     <div className="pad">
-      <SheetHeader title={editing ? 'Ubah tiket' : 'Tiket baru'} />
+      <SheetHeader title={editing ? 'Ubah tiket' : draft ? 'Periksa tiket' : 'Tiket baru'} />
+      {draft && <Tip><Sparkles size={14} aria-hidden="true" /> Dibaca otomatis{f.codeImage ? ', kode asli ikut tersimpan' : ''}. Periksa lagi sebelum simpan.</Tip>}
       <div className="kind-grid pass-kinds">
         {Object.entries(PASS_KINDS).map(([id, v]) => (
           <button key={id} type="button" className={'kind' + (f.kind === id ? ' on' : '')} onClick={() => setF((x) => ({ ...x, kind: id }))} aria-pressed={f.kind === id}>
@@ -304,7 +375,14 @@ export function PassEditor({ pass }) {
           </div>
         ))}
       </div>
-      {f.kind !== 'passport' && (
+      {f.codeImage && (
+        <div className="code-img-edit mt12">
+          <div className="field-label">Kode asli dari e-tiket</div>
+          <div className="pass-code img"><img src={f.codeImage} alt="Kode tiket" /></div>
+          <button className="link" onClick={() => setF((x) => ({ ...x, codeImage: undefined }))}>Hapus gambar kode</button>
+        </div>
+      )}
+      {f.kind !== 'passport' && !f.codeImage && (
         <>
           <div className="row between mt12"><div className="field-label">Kode untuk dipindai</div><Segmented value={f.codeType || 'qr'} onChange={set('codeType')} options={[['qr', 'QR'], ['bar', 'Barcode'], ['none', 'Tidak ada']]} small /></div>
           {f.codeType !== 'none' && <Field label="Isi kode"><input value={f.code || ''} onChange={set('code')} placeholder="Salin dari email / aplikasi tiket" /></Field>}

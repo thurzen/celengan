@@ -9,7 +9,7 @@ const MON = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, ag
 const pad = (n) => String(n).padStart(2, '0');
 
 // a date on its own or at the start of a line; returns [isoDate, matchedText]
-function findDate(line, now = new Date()) {
+export function findDate(line, now = new Date()) {
   const y0 = now.getFullYear();
   const fix = (y, m, d) => {
     if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return null;

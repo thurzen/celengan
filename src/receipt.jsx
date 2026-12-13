@@ -307,3 +307,13 @@ export function AiSettingsPage() {
 }
 
 export { Images as GalleryIcon };
+
+// a receipt image shared from another app
+export async function receiptFromFile(nav, file, retake) {
+  try {
+    const url = await shrink(file, 1568);
+    nav.sheet(() => <ReceiptSheet image={url} retake={retake || (() => {})} />, { tall: true });
+  } catch {
+    toast('Foto tidak bisa dibuka');
+  }
+}
