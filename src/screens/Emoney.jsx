@@ -1,13 +1,14 @@
 // E-money wallet: prepaid chip cards (Flazz, e-money Mandiri, BRIZZI, TapCash, JakCard, KMT).
 // Kept apart from Celengan's own records: not counted in spending, budgets or net worth.
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Pencil, Trash2, Car, TrainFront, Bus, ParkingSquare, ArrowDownToLine, CircleDot, ImageUp, Scale, AlertTriangle, Check, Info } from 'lucide-react';
+import { Plus, Pencil, Trash2, Car, TrainFront, Bus, ParkingSquare, ArrowDownToLine, CircleDot, ImageUp, Scale, AlertTriangle, Check, Info, Nfc } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { useNav, PageHeader, SheetHeader, Field, MoneyInput, Confirm, toast, Empty, Money } from '../ui.jsx';
 import { fmt, fmtDate, todayStr, uid, MONTHS_LONG } from '../lib.js';
 import { EMONEY } from '../cardart.js';
 import { useInfo, Row, Tip, Big } from '../details.jsx';
 import { shrink, scanModeOf, getAiKey } from '../receipt.jsx';
+import { isNative, Native } from '../native.jsx';
 
 const design = (id) => EMONEY.find((d) => d.id === id) || EMONEY[EMONEY.length - 1];
 export const emoneyBalance = (c) => (Number(c.opening) || 0) + (c.entries || []).reduce((s, e) => s + (e.type === 'pay' ? -e.amount : e.amount), 0);
@@ -43,15 +44,20 @@ export function EmoneySection() {
     return (
       <>
         <Empty icon="💳" title="Belum ada kartu e-money" body="Simpan Flazz, e-money Mandiri, BRIZZI, TapCash, JakCard atau KMT. Saldonya terpisah dari catatan keuangan Celengan, jadi tidak ikut dihitung di pengeluaran atau kekayaan." action={<button className="btn primary" onClick={add}>Tambah kartu e-money</button>} />
-        <Tip>Membaca kartu langsung dengan NFC (tempel kartu ke HP) belum bisa di aplikasi web. Fitur itu masuk di versi APK. Untuk sekarang, perbarui saldo dari screenshot cek saldo di aplikasi bank.</Tip>
+        {isNative ? <button className="btn primary wide" onClick={() => nav.sheet(() => <TapSheet />)}><Nfc size={18} /> Tempel kartu ke HP</button>
+          : <Tip>Membaca kartu langsung dengan NFC (tempel kartu ke HP) hanya ada di aplikasi Android (APK). Di versi web, perbarui saldo dari screenshot cek saldo di aplikasi bank.</Tip>}
       </>
     );
   return (
     <>
       <div className="row between">
         <div><div className="label">Total saldo e-money</div><Money v={total} className="mid" /></div>
-        <button className="icon-btn" onClick={add} aria-label="Tambah kartu e-money"><Plus size={20} /></button>
+        <div className="row gap8">
+          {isNative && <button className="icon-btn" onClick={() => nav.sheet(() => <TapSheet />)} aria-label="Tempel kartu ke HP"><Nfc size={20} /></button>}
+          <button className="icon-btn" onClick={add} aria-label="Tambah kartu e-money"><Plus size={20} /></button>
+        </div>
       </div>
+      {isNative && <button className="btn primary wide" onClick={() => nav.sheet(() => <TapSheet />)}><Nfc size={18} /> Tempel kartu untuk cek saldo</button>}
       <div className="em-list">
         {cards.map((c) => {
           const b = emoneyBalance(c);
@@ -107,6 +113,7 @@ function EmoneyDetail({ id }) {
         <button className="em-q" onClick={() => log({ type: 'pay', place: '', amount: 0 })}><CircleDot size={20} aria-hidden="true" /><b>Lainnya</b><small>bayar</small></button>
         <button className="em-q topup" onClick={() => log({ type: 'topup', place: 'Isi ulang', amount: quickAmt('topup', 100000) })}><ArrowDownToLine size={20} aria-hidden="true" /><b>Isi ulang</b><small>{fmt(quickAmt('topup', 100000))}</small></button>
       </div>
+      {isNative && <button className="btn primary wide" onClick={() => nav.sheet(() => <TapSheet card={c} />)}><Nfc size={18} /> Tempel kartu: perbarui saldo & riwayat</button>}
       <div className="row gap8">
         <button className="btn ghost grow" onClick={() => shot.current?.click()}><ImageUp size={17} /> Dari screenshot</button>
         <button className="btn ghost grow" onClick={() => nav.sheet(() => <AdjustSheet card={c} balance={b} />)}><Scale size={17} /> Cocokkan saldo</button>
@@ -327,5 +334,71 @@ export function EmoneyLow({ go }) {
       <AlertTriangle size={18} aria-hidden="true" />
       <div className="grow"><b>Saldo e-money menipis</b><small className="muted block">{low.map(({ c, b }) => `${c.name || design(c.provider).name} ${fmt(b)}`).join(' · ')}</small></div>
     </button>
+  );
+}
+
+// ---------- NFC tap (Android app) ----------
+const nfcErr = (e) => (e?.code === 'nfc-off' ? 'NFC belum aktif. Nyalakan NFC di pengaturan HP.' : e?.code === 'no-nfc' ? 'HP ini tidak punya NFC.' : e?.message || 'Kartu tidak terbaca');
+function TapSheet({ card }) {
+  const { state, upsert } = useStore();
+  const nav = useNav();
+  const [st, setSt] = useState('wait'); // wait | done | err
+  const [res, setRes] = useState(null);
+  const [err, setErr] = useState('');
+  const [code, setCode] = useState('');
+  useEffect(() => {
+    let alive = true;
+    Native.readEmoney().then((r) => { if (!alive) return; navigator.vibrate?.([20, 60, 20]); setRes(r); setSt('done'); }).catch((e) => { if (!alive || e?.code === 'cancel') return; setErr(nfcErr(e)); setCode(e?.code || ''); setSt('err'); });
+    return () => { alive = false; Native.stopEmoney().catch(() => {}); };
+  }, []);
+  // which saved card this is: the one opened, else same number, else a new one
+  const cards = state.emoney || [];
+  const target = res && (card || cards.find((c) => res.number && c.number === res.number) || cards.find((c) => res.number && c.last4 && res.number.endsWith(c.last4) && c.provider === res.provider));
+  const save = () => {
+    const now = new Date();
+    const hist = (res.history || []).map((h) => { const d = new Date(h.time); return { id: uid(), date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, time: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), amount: h.amount, type: h.type, place: h.terminal ? 'Terminal ' + h.terminal : h.type === 'topup' ? 'Isi ulang' : 'Pembayaran', chip: true }; });
+    let c = target || { id: uid(), provider: res.provider, name: '', last4: (res.number || '').slice(-4), number: res.number || '', opening: 0, low: 50000, entries: [] };
+    const have = new Set((c.entries || []).map((e) => e.date + '|' + (e.time || '') + '|' + e.amount + '|' + e.type));
+    let entries = [...(c.entries || []), ...hist.filter((h) => !have.has(h.date + '|' + h.time + '|' + h.amount + '|' + h.type))];
+    if (res.balance != null) {
+      const cur = (Number(c.opening) || 0) + entries.reduce((s, e) => s + (e.type === 'pay' ? -e.amount : e.amount), 0);
+      const diff = res.balance - cur;
+      if (diff) entries = [...entries, { id: uid(), type: 'adjust', amount: diff, place: target ? 'Penyesuaian saldo (tap kartu)' : 'Saldo awal dari kartu', date: todayStr(), time: nowHM() }];
+    }
+    upsert('emoney', { ...c, number: c.number || res.number || '', last4: c.last4 || (res.number || '').slice(-4), entries, checkedAt: todayStr() });
+    nav.close();
+    toast(target ? 'Saldo & riwayat diperbarui' : 'Kartu e-money ditambahkan');
+  };
+  return (
+    <div className="pad tap-sheet">
+      <SheetHeader title={st === 'done' ? 'Kartu terbaca' : 'Tempel kartu'} />
+      {st === 'wait' && (
+        <div className="tap-wait">
+          <div className="tap-ring" aria-hidden="true"><Nfc size={44} /></div>
+          <b>Tempelkan kartu e-money ke bagian belakang HP</b>
+          <small className="muted">Tahan sampai HP bergetar. Bisa Flazz, e-money Mandiri, TapCash, JakCard, KMT, dan BRIZZI (saldo BRIZZI belum tentu terbaca).</small>
+        </div>
+      )}
+      {st === 'err' && (
+        <>
+          <p className="bad-text center">{err}</p>
+          {code === 'nfc-off' ? <button className="btn primary wide" onClick={() => Native.openNfcSettings()}>Buka pengaturan NFC</button> : <button className="btn primary wide" onClick={() => { nav.close(); setTimeout(() => nav.sheet(() => <TapSheet card={card} />), 380); }}>Coba lagi</button>}
+        </>
+      )}
+      {st === 'done' && res && (
+        <>
+          <div className="detail-card"><CardFace c={{ provider: res.provider, low: target?.low || 0 }} balance={res.balance ?? 0} /></div>
+          <div className="info-list">
+            <Row k="Jenis" v={design(res.provider).name} />
+            {res.number && <Row k="Nomor kartu" v={'•••• ' + res.number.slice(-4)} />}
+            <Row k="Saldo di chip" v={res.balance != null ? fmt(res.balance) : 'tidak terbaca'} tone={res.balance == null ? 'neg' : ''} />
+            <Row k="Riwayat di chip" v={(res.history || []).length + ' transaksi'} />
+          </div>
+          {res.note && <Tip warn>{res.note}</Tip>}
+          {(res.history || []).length > 0 && <div className="info-list mt8">{res.history.slice(0, 6).map((h, i) => <Row key={i} k={h.type === 'topup' ? 'Isi ulang' : h.terminal ? 'Terminal ' + h.terminal : 'Pembayaran'} sub={new Date(h.time).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} v={(h.type === 'topup' ? '+' : '−') + fmt(h.amount)} tone={h.type === 'topup' ? 'pos' : ''} />)}</div>}
+          <button className="btn primary wide big mt12" onClick={save}><Check size={18} /> {target ? 'Perbarui ' + (target.name || design(target.provider).name) : 'Simpan sebagai kartu baru'}</button>
+        </>
+      )}
+    </div>
   );
 }

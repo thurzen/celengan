@@ -24,9 +24,25 @@ public class MainActivity extends BridgeActivity {
     private void handle(Intent intent, boolean live) {
         if (intent == null) return;
         String action = intent.getStringExtra("celengan_action");
-        if (action == null && Intent.ACTION_SEND.equals(intent.getAction()) && "text/plain".equals(intent.getType())) {
+        String type = intent.getType() == null ? "" : intent.getType();
+        if (action == null && Intent.ACTION_SEND.equals(intent.getAction()) && "text/plain".equals(type)) {
             String text = intent.getStringExtra(Intent.EXTRA_TEXT);
             if (text != null) action = "share:" + text;
+        }
+        // images and PDFs (e-tickets, receipts, statements) shared from other apps
+        if (action == null && (type.startsWith("image/") || type.equals("application/pdf"))) {
+            java.util.List<android.net.Uri> uris = new java.util.ArrayList<>();
+            if (Intent.ACTION_SEND.equals(intent.getAction())) {
+                android.net.Uri u = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (u != null) uris.add(u);
+            } else if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
+                java.util.ArrayList<android.net.Uri> list = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (list != null) uris.addAll(list);
+            }
+            if (!uris.isEmpty()) {
+                synchronized (CelenganPlugin.sharedUris) { CelenganPlugin.sharedUris.clear(); CelenganPlugin.sharedUris.addAll(uris); }
+                action = "sharefiles";
+            }
         }
         if (action == null) return;
         intent.removeExtra("celengan_action");

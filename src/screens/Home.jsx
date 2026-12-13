@@ -12,6 +12,7 @@ import { BackupReminder } from '../backup.jsx';
 import { DemoBanner } from '../demo.jsx';
 import { TripCountdown } from './Passes.jsx';
 import { EmoneyLow } from './Emoney.jsx';
+import { UpdateBanner } from '../native.jsx';
 import { ProfileSheet, ProfileBadge } from '../profileUI.jsx';
 import { activeProfile } from '../profiles.js';
 import { StreakChip } from '../streak.jsx';
@@ -77,6 +78,7 @@ export function HomeTab({ go }) {
         </div>
       </div>
 
+      <UpdateBanner />
       <DemoBanner />
       <InboxBanner />
       <SyncBanner />

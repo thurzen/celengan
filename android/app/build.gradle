@@ -7,8 +7,9 @@ android {
         applicationId "id.celengan.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 3
-        versionName "2.1"
+        // CI passes the release tag (v4.0 → 4.0) and a growing build number; local builds use these defaults
+        versionCode((System.getenv("APP_VERSION_CODE") ?: "40") as int)
+        versionName(System.getenv("APP_VERSION_NAME") ?: "4.0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +17,21 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // the release key never lives in the repo: GitHub Actions decodes it from secrets into this path
+    signingConfigs {
+        release {
+            def ks = System.getenv("CELENGAN_KEYSTORE")
+            if (ks && file(ks).exists()) {
+                storeFile file(ks)
+                storePassword System.getenv("CELENGAN_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("CELENGAN_KEY_ALIAS")
+                keyPassword System.getenv("CELENGAN_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv("CELENGAN_KEYSTORE")) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

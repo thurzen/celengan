@@ -3,6 +3,7 @@
 // (periodic sync, when the phone allows it); calendar reminders (.ics) are the always-on-time fallback.
 import { useEffect } from 'react';
 import { useStore } from './store.jsx';
+import { isNative, Native } from './native.jsx';
 
 const H = 36e5, M = 6e4;
 export const startOf = (p) => {
@@ -73,11 +74,13 @@ async function notify(m) {
 export function useTicketAlerts() {
   const { state } = useStore();
   const s = state.settings;
-  const on = !!s.notify && s.notifyTix !== false && 'Notification' in window && Notification.permission === 'granted' && state.onboarded;
+  const on = !!s.notify && s.notifyTix !== false && state.onboarded && (isNative || ('Notification' in window && Notification.permission === 'granted'));
   useEffect(() => {
     const all = (state.passes || []).flatMap(milestonesFor);
     // hand the upcoming list to the service worker for background checks
     const upcoming = all.filter((m) => m.at > Date.now() - 6 * H).slice(0, 80);
+    // in the Android app the system alarm clock fires them on the minute, even when Celengan is closed
+    if (isNative) { Native.scheduleAlerts({ list: on ? all.filter((m) => m.at > Date.now()) : [] }).catch(() => {}); return; }
     caches.open('celengan-alerts').then((c) => c.put('./__alerts.json', new Response(JSON.stringify({ on, list: upcoming }), { headers: { 'content-type': 'application/json' } }))).catch(() => {});
     if (on) navigator.serviceWorker?.ready.then((reg) => reg.periodicSync?.register('celengan-tix', { minInterval: 60 * M })).catch(() => {});
     if (!on) return;

@@ -1084,3 +1084,7 @@ html[data-fly='1'] .app { transform: none; }
 .em-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .em-low { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border-color: color-mix(in srgb, var(--warn) 45%, transparent); color: var(--text); }
 .em-low svg { color: var(--warn); flex: none; }
+.tap-wait { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 18px 8px 8px; }
+.tap-ring { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, transparent); animation: tapPulse 1.6s ease-out infinite; margin-bottom: 6px; }
+@keyframes tapPulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent); } 100% { box-shadow: 0 0 0 28px transparent; } }
+@media (prefers-reduced-motion: reduce) { .tap-ring { animation: none; } }

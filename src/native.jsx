@@ -244,3 +244,59 @@ export function useNativeActions(handle) {
 
 // share a text file through the Android share sheet
 export const nativeShare = (name, content, mime = 'application/json') => Native.shareFile({ name, content, mime });
+
+// images / PDFs shared to the Android app → File objects
+export async function takeNativeShared() {
+  if (!isNative) return [];
+  try {
+    const { files } = await Native.takeSharedFiles();
+    return (files || []).map((f, i) => {
+      const bin = atob(f.data);
+      const bytes = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+      const type = f.type || 'application/octet-stream';
+      return new File([bytes], f.name || `shared-${i}${type === 'application/pdf' ? '.pdf' : '.jpg'}`, { type });
+    });
+  } catch {
+    return [];
+  }
+}
+
+// ---------- update check: is there a newer APK on GitHub? ----------
+const RELEASES = 'https://github.com/thurzen/celengan/releases/latest';
+export function useApkUpdate() {
+  const [upd, setUpd] = useState(null);
+  useEffect(() => {
+    if (!isNative) return;
+    const last = Number(localStorage.getItem('celengan.updCheck') || 0);
+    if (Date.now() - last < 6 * 3600e3) { try { setUpd(JSON.parse(localStorage.getItem('celengan.upd'))); } catch {} return; }
+    (async () => {
+      try {
+        const [{ name }, rel] = await Promise.all([Native.appVersion(), fetch('https://api.github.com/repos/thurzen/celengan/releases/latest').then((r) => r.json())]);
+        localStorage.setItem('celengan.updCheck', String(Date.now()));
+        const latest = String(rel.tag_name || '').replace(/^v/, '');
+        const newer = latest && latest.split('.').map(Number).join('.') !== String(name) && cmp(latest, name) > 0;
+        const u = newer ? { version: latest, url: rel.html_url || RELEASES } : null;
+        localStorage.setItem('celengan.upd', JSON.stringify(u));
+        setUpd(u);
+      } catch {}
+    })();
+  }, []);
+  return upd;
+}
+function cmp(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
+  return 0;
+}
+export function UpdateBanner() {
+  const upd = useApkUpdate();
+  if (!upd) return null;
+  return (
+    <a className="card inbox-banner" href={upd.url} target="_blank" rel="noopener noreferrer">
+      <RefreshCw size={20} aria-hidden="true" />
+      <div className="grow"><div className="strong">Celengan {upd.version} sudah tersedia</div><small className="muted">Ketuk untuk unduh APK terbaru dari GitHub. Datamu tetap aman.</small></div>
+      <ChevronRight size={18} aria-hidden="true" />
+    </a>
+  );
+}

@@ -5,10 +5,12 @@ import { PageHeader, toast } from './ui.jsx';
 import { billsForMonth } from './screens/Bills.jsx';
 import { creditInfo } from './screens/Cards.jsx';
 import { fmt, todayStr } from './lib.js';
+import { isNative, Native } from './native.jsx';
 
-const supported = () => 'Notification' in window;
+const supported = () => isNative || 'Notification' in window;
 
 async function show(title, body) {
+  if (isNative) { try { await Native.notifyNow({ title, body }); } catch {} return; }
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) return reg.showNotification(title, { body, icon: './icon-192.png', badge: './icon-192.png', tag: 'celengan-' + title });
@@ -32,7 +34,7 @@ export function useBillReminders(bal) {
   const { state, setSettings } = useStore();
   const s = state.settings;
   useEffect(() => {
-    if (!s.notify || !supported() || Notification.permission !== 'granted' || s.notifiedAt === todayStr() || !state.onboarded) return;
+    if (!s.notify || !supported() || (!isNative && Notification.permission !== 'granted') || s.notifiedAt === todayStr() || !state.onboarded) return;
     const items = dueSoon(state);
     const cards = state.accounts
       .filter((a) => a.type === 'credit' && !a.archived)
@@ -49,12 +51,19 @@ export function useBillReminders(bal) {
 
 export function NotificationsPage() {
   const { s, setSettings } = useStore();
-  const perm = supported() ? Notification.permission : 'unsupported';
+  const perm = isNative ? 'granted' : supported() ? Notification.permission : 'unsupported';
   const enable = async (on) => {
     if (!on) return setSettings({ notify: false });
     if (!supported()) return toast('HP/browser ini belum mendukung notifikasi web');
-    const p = await Notification.requestPermission();
-    if (p !== 'granted') return toast('Izin notifikasi ditolak. Aktifkan di pengaturan HP.');
+    if (isNative) {
+      const { granted } = await Native.requestNotify();
+      if (!granted) return toast('Izin notifikasi ditolak. Aktifkan di pengaturan HP.');
+      const { exact } = await Native.notifyPermission();
+      if (!exact) { toast('Izinkan "Alarm & pengingat" supaya pengingat tiket tepat waktu'); Native.openExactAlarmSettings(); }
+    } else {
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') return toast('Izin notifikasi ditolak. Aktifkan di pengaturan HP.');
+    }
     setSettings({ notify: true, notifiedAt: null });
     toast('Pengingat aktif 🔔');
   };

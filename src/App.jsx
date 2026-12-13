@@ -32,7 +32,7 @@ import { installTranslator } from './i18n.jsx';
 import { Tour } from './tour.jsx';
 import { enterDemo, exitDemo } from './demo.jsx';
 import { RecoverCard } from './safety.jsx';
-import { useWidgetSync, useNativeActions, InboxPage } from './native.jsx';
+import { useWidgetSync, useNativeActions, InboxPage, takeNativeShared } from './native.jsx';
 import { storageKey, activeProfileId } from './profiles.js';
 
 const TABS = ['home', 'cards', 'stats', 'bills', 'worth', 'passes'];
@@ -57,6 +57,8 @@ export default function App() {
     if (a === 'add') nav.sheet(() => <AddTxn />, { tall: true });
     else if (a === 'inbox') nav.page(() => <InboxPage />);
     else if (a.startsWith('share:')) nav.sheet(() => <AddTxn shared={a.slice(6)} />, { tall: true });
+    else if (a.startsWith('pass:')) { const id = a.slice(5); setTab('passes'); setTimeout(() => nav.page(() => <PassDetail id={id} />), 300); }
+    else if (a === 'sharefiles') takeNativeShared().then((files) => files.length && nav.sheet(() => <ShareChooser files={files} onReceipt={(f) => receiptFromFile(nav, f)} onStatement={(fs) => statementFromFiles(nav, fs)} />));
   });
   useEffect(() => { installTranslator(s.lang); }, [s.lang]);
   useEffect(() => {

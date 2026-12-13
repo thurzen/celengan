@@ -8,6 +8,9 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
+import android.nfc.NfcAdapter;
+import android.os.Build;
+import android.os.Bundle;
 import android.provider.Settings;
 import android.provider.Telephony;
 import android.security.keystore.KeyGenParameterSpec;
@@ -47,10 +50,15 @@ import javax.crypto.spec.GCMParameterSpec;
 
 @CapacitorPlugin(
     name = "CelenganNative",
-    permissions = { @Permission(alias = "sms", strings = { Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS }) }
+    permissions = {
+        @Permission(alias = "sms", strings = { Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS }),
+        @Permission(alias = "notify", strings = { "android.permission.POST_NOTIFICATIONS" })
+    }
 )
 public class CelenganPlugin extends Plugin {
     static String pendingAction = null;
+    static final java.util.List<Uri> sharedUris = new java.util.ArrayList<>();
+    private PluginCall nfcCall = null;
     private static final String BIO_KEY = "celengan_bio";
     private static final String BIO_PREFS = "celengan_bio";
 
@@ -279,6 +287,154 @@ public class CelenganPlugin extends Plugin {
                 call.reject(e.getMessage());
             }
         });
+    }
+
+    // ---------- app version (for the update check) ----------
+    @PluginMethod
+    public void appVersion(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            android.content.pm.PackageInfo pi = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            r.put("name", pi.versionName);
+            r.put("code", Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode);
+        } catch (Exception e) { r.put("name", ""); }
+        call.resolve(r);
+    }
+
+    // ---------- NFC: read an e-money card ----------
+    @PluginMethod
+    public void nfcStatus(PluginCall call) {
+        NfcAdapter a = NfcAdapter.getDefaultAdapter(getContext());
+        JSObject r = new JSObject();
+        r.put("available", a != null);
+        r.put("enabled", a != null && a.isEnabled());
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void openNfcSettings(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_NFC_SETTINGS);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    /** waits for one card tap, reads it, resolves with balance / number / history */
+    @PluginMethod(returnType = PluginMethod.RETURN_PROMISE)
+    public void readEmoney(PluginCall call) {
+        NfcAdapter a = NfcAdapter.getDefaultAdapter(getContext());
+        if (a == null) { call.reject("HP ini tidak punya NFC", "no-nfc"); return; }
+        if (!a.isEnabled()) { call.reject("NFC belum aktif", "nfc-off"); return; }
+        if (nfcCall != null) nfcCall.reject("Dibatalkan", "cancel");
+        call.setKeepAlive(true);
+        nfcCall = call;
+        android.app.Activity act = getActivity();
+        Bundle opts = new Bundle();
+        opts.putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 250);
+        act.runOnUiThread(() -> a.enableReaderMode(act, tag -> {
+            PluginCall c = nfcCall;
+            nfcCall = null;
+            if (c == null) return;
+            try {
+                JSONObject res = EmoneyReader.read(tag);
+                c.resolve(new JSObject(res.toString()));
+            } catch (Exception e) {
+                c.reject(e.getMessage() == null ? "Kartu tidak terbaca, tempel lebih lama" : e.getMessage(), "read");
+            } finally {
+                c.setKeepAlive(false);
+                act.runOnUiThread(() -> { try { a.disableReaderMode(act); } catch (Exception ignored) {} });
+            }
+        }, NfcAdapter.FLAG_READER_NFC_A | NfcAdapter.FLAG_READER_NFC_B | NfcAdapter.FLAG_READER_NFC_F | NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK | NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS, opts));
+    }
+
+    @PluginMethod
+    public void stopEmoney(PluginCall call) {
+        NfcAdapter a = NfcAdapter.getDefaultAdapter(getContext());
+        if (nfcCall != null) { nfcCall.reject("Dibatalkan", "cancel"); nfcCall.setKeepAlive(false); nfcCall = null; }
+        android.app.Activity act = getActivity();
+        if (a != null) act.runOnUiThread(() -> { try { a.disableReaderMode(act); } catch (Exception ignored) {} });
+        call.resolve();
+    }
+
+    // ---------- ticket alarms ----------
+    @PluginMethod
+    public void scheduleAlerts(PluginCall call) {
+        try {
+            JSArray list = call.getArray("list", new JSArray());
+            TripAlarms.schedule(getContext(), new JSONArray(list.toString()));
+            call.resolve();
+        } catch (Exception e) { call.reject(e.getMessage()); }
+    }
+
+    @PluginMethod
+    public void notifyPermission(PluginCall call) {
+        JSObject r = new JSObject();
+        boolean granted = Build.VERSION.SDK_INT < 33 || getPermissionState("notify") == PermissionState.GRANTED;
+        r.put("granted", granted);
+        android.app.AlarmManager am = (android.app.AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
+        r.put("exact", Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms());
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void requestNotify(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getPermissionState("notify") == PermissionState.GRANTED) { notifyDone(call); return; }
+        requestPermissionForAlias("notify", call, "notifyDone");
+    }
+
+    @PermissionCallback
+    private void notifyDone(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("granted", Build.VERSION.SDK_INT < 33 || getPermissionState("notify") == PermissionState.GRANTED);
+        call.resolve(r);
+    }
+
+    /** a notification right now (bill reminders) */
+    @PluginMethod
+    public void notifyNow(PluginCall call) {
+        TripAlarms.channel(getContext());
+        Intent open = new Intent(getContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        android.app.PendingIntent tap = android.app.PendingIntent.getActivity(getContext(), 1, open, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+        String body = call.getString("body", "");
+        androidx.core.app.NotificationCompat.Builder b = new androidx.core.app.NotificationCompat.Builder(getContext(), TripAlarms.CHANNEL)
+            .setSmallIcon(R.mipmap.ic_launcher).setContentTitle(call.getString("title", "Celengan")).setContentText(body)
+            .setStyle(new androidx.core.app.NotificationCompat.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(tap);
+        try { androidx.core.app.NotificationManagerCompat.from(getContext()).notify(call.getString("title", "").hashCode(), b.build()); } catch (SecurityException ignored) {}
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void openExactAlarmSettings(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        }
+        call.resolve();
+    }
+
+    // ---------- images / PDFs shared from other apps ----------
+    @PluginMethod
+    public void takeSharedFiles(PluginCall call) {
+        JSArray out = new JSArray();
+        synchronized (sharedUris) {
+            for (Uri u : sharedUris) {
+                try (java.io.InputStream in = getContext().getContentResolver().openInputStream(u)) {
+                    java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                    byte[] chunk = new byte[16384]; int n; long total = 0;
+                    while ((n = in.read(chunk)) > 0) { buf.write(chunk, 0, n); total += n; if (total > 15_000_000) break; }
+                    JSObject f = new JSObject();
+                    f.put("type", getContext().getContentResolver().getType(u));
+                    f.put("name", u.getLastPathSegment());
+                    f.put("data", Base64.encodeToString(buf.toByteArray(), Base64.NO_WRAP));
+                    out.put(f);
+                } catch (Exception ignored) {}
+            }
+            sharedUris.clear();
+        }
+        JSObject r = new JSObject();
+        r.put("files", out);
+        call.resolve(r);
     }
 
     @PluginMethod
