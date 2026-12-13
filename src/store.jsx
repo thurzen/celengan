@@ -64,6 +64,7 @@ const empty = () => ({
   assets: [],
   goals: [],
   passes: [],
+  emoney: [],
   snapshots: {},
 });
 

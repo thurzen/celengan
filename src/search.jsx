@@ -38,6 +38,8 @@ export function SearchFab({ go, actions }) {
     add('Halaman', 'Kekayaan bersih', 'Aset dan utang', Briefcase, () => go('worth'), 'aset net worth investasi emas');
     add('Halaman', 'Target', 'Tabungan untuk tujuan', Target, () => go('worth', 'goals'), 'goal nabung');
     add('Halaman', 'Tiket & paspor', 'Boarding pass, kereta, konser', Ticket, () => go('passes'), 'pesawat paspor bioskop member');
+    add('Halaman', 'E-money', 'Flazz, e-money Mandiri, BRIZZI, TapCash: saldo & riwayat tap', CreditCard, () => go('passes', 'emoney'), 'emoney flazz brizzi tapcash jakcard kmt tol krl parkir saldo nfc');
+    for (const c of state.emoney || []) add('E-money', c.name || c.provider, (c.last4 ? '•••• ' + c.last4 : 'kartu prabayar'), CreditCard, () => go('passes', 'emoney'));
     add('Pengaturan', 'Pengaturan', 'Tema, keamanan, backup', Gear, () => actions.settings(), 'setting');
     add('Pengaturan', 'Google Sheets', 'Sinkron dan cadangan otomatis', SheetIcon, () => actions.sheets(), 'gsheet sync sinkron backup');
     add('Pengaturan', 'Keamanan & PIN', 'Kunci aplikasi, sidik jari', ShieldCheck, () => actions.settings(), 'pin kunci lock face');

@@ -22,7 +22,7 @@ import { isNative, NativeAutomation } from '../native.jsx';
 import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 
-export const VERSION = '3.4';
+export const VERSION = '3.5';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -320,6 +320,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['3.5', ['Dompet E-money terpisah: Flazz, e-money Mandiri, BRIZZI, TapCash, JakCard, KMT', 'Catat cepat sekali ketuk: Tol, KRL, MRT, Transjakarta, Parkir, Isi ulang (nominal diingat)', 'Perbarui riwayat dan saldo dari screenshot cek saldo aplikasi bank, atau cocokkan saldo manual', 'Peringatan saldo menipis di kartu dan di Beranda', 'Tab Tiket kini bernama Dompet: Tiket & paspor + E-money']],
   ['3.4', ['Hitung mundur perjalanan langsung di Beranda dan Tiket, berdetak tiap detik', 'Notifikasi tiket: check-in online dibuka, waktunya ke bandara/stasiun, 1 jam sebelum boarding, check-in & check-out hotel', 'Ketuk notifikasi langsung membuka tiketnya', 'Tambah ke Kalender ikut memasang semua pengingat supaya tetap tepat waktu walau Celengan tertutup']],
   ['3.3', ['Impor e-tiket dari Traveloka, Tiket.com, Agoda, KAI Access, maskapai: Bagikan ke Celengan, atau pilih screenshot / PDF', 'Kode QR / barcode asli dipotong dari e-tiket, siap dipindai saat check-in', 'Jenis tiket Hotel: check-in, check-out, malam, kamar, alamat', 'Tombol Kalender (dengan pengingat), Maps, dan lihat e-tiket asli', 'Apa pun yang dibagikan ke Celengan bisa disimpan sebagai tiket, struk, atau mutasi']],
   ['3.2', ['Scan mutasi rekening: screenshot riwayat bank atau e-wallet (BCA, Livin, BRImo, GoPay, dll.), semua baris jadi transaksi sekaligus', 'Bisa pilih beberapa screenshot sekaligus, baris yang sama tidak dobel', 'Kategori ditebak otomatis, transaksi yang sudah tercatat ditandai dan tidak ikut disimpan', 'Ketuk nominal untuk membalik masuk/keluar, ketuk kategori untuk mengganti']],

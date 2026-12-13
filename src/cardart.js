@@ -343,3 +343,22 @@ const ART_BY = Object.fromEntries(ART_DESIGNS.map((d) => [d.id, d]));
 export const BANK_ART = Object.entries(MORE).map(([id, m]) =>
   m.alias ? { ...ART_BY[m.alias], id, aliasOf: m.alias } : { id, ...m, full: true, fg: '#fff', bg: url(m.svg) },
 );
+
+// ---------- e-money cards (prepaid chip cards: toll, KRL, MRT, parking) ----------
+const emoneyCard = ({ bg, deco = '', name, nameColor = '#fff', sub = '', subColor = nameColor, bank = '', bankColor = nameColor, chipTone = 'gold' }) =>
+  svg(`${bg}${deco}
+    ${txt(56, 108, 78, nameColor, name, `font-weight='900' letter-spacing='-2'`)}
+    ${sub ? txt(60, 150, 26, subColor, sub, `font-weight='600' letter-spacing='3'`) : ''}
+    ${bank ? txt(812, 92, 40, bankColor, bank, `font-weight='900' text-anchor='end' font-style='italic'`) : ''}
+    ${chip(80, 250, chipTone)}
+    ${contactless(756, 250, nameColor, 0.8)}
+    ${txt(812, 490, 22, subColor, 'PREPAID', `font-weight='700' text-anchor='end' letter-spacing='4' opacity='.8'`)}`);
+export const EMONEY = [
+  { id: 'flazz', name: 'Flazz', bank: 'BCA', color: '#0a4fa8', svg: emoneyCard({ bg: gradBg('#0b3d91', '#1e6fd9'), deco: swirl('#7fd1ff', 0.22) + `<circle cx='720' cy='420' r='200' fill='#e6007e' opacity='.18'/>`, name: 'flazz', sub: 'KARTU PRABAYAR', bank: 'BCA' }) },
+  { id: 'emoney', name: 'e-money', bank: 'Mandiri', color: '#f2b705', svg: emoneyCard({ bg: gradBg('#ffcc29', '#f2a900'), deco: `<path d='M0 380C220 300 520 460 856 330V540H0z' fill='#003d79'/>` + swirl('#ffffff', 0.2), name: 'e-money', nameColor: '#003d79', sub: 'MANDIRI', subColor: '#003d79', bank: 'mandiri', bankColor: '#003d79' }) },
+  { id: 'brizzi', name: 'BRIZZI', bank: 'BRI', color: '#00529c', svg: emoneyCard({ bg: gradBg('#00529c', '#0a86d6'), deco: arcs('#ffffff', 0.16), name: 'BRIZZI', sub: 'KARTU PRABAYAR BRI', bank: 'BRI' }) },
+  { id: 'tapcash', name: 'TapCash', bank: 'BNI', color: '#f15a22', svg: emoneyCard({ bg: gradBg('#f15a22', '#f7863d'), deco: `<path d='M540 540C620 380 740 300 856 280V540z' fill='#0d6e75'/>` + swirl('#ffffff', 0.16), name: 'TapCash', sub: 'BNI', bank: 'BNI' }) },
+  { id: 'jakcard', name: 'JakCard', bank: 'Bank DKI', color: '#d7261e', svg: emoneyCard({ bg: gradBg('#c81f1a', '#f04e23'), deco: swirl('#ffd23f', 0.22), name: 'JakCard', sub: 'BANK DKI', bank: 'DKI' }) },
+  { id: 'kmt', name: 'KMT', bank: 'KAI Commuter', color: '#d71920', svg: emoneyCard({ bg: gradBg('#ffffff', '#e9edf2'), deco: `<rect y='400' width='856' height='60' fill='#d71920'/><rect y='460' width='856' height='24' fill='#2a3990'/>`, name: 'KMT', nameColor: '#d71920', sub: 'KARTU MULTI TRIP', subColor: '#2a3990', bank: 'KCI', bankColor: '#2a3990', chipTone: 'silver' }) },
+  { id: 'other', name: 'Kartu lain', bank: '', color: '#3a3f4a', svg: emoneyCard({ bg: gradBg('#2c313a', '#454c58'), deco: arcs('#ffffff', 0.1), name: 'e-money', sub: 'PRABAYAR', chipTone: 'silver' }) },
+].map((d) => ({ ...d, bg: url(d.svg) }));

@@ -126,7 +126,7 @@ export default function App() {
         {tab === 'stats' && <StatsTab />}
         {tab === 'bills' && <BillsTab />}
         {tab === 'worth' && <WorthTab key={sub || 'w'} initial={sub} />}
-        {tab === 'passes' && <PassesTab />}
+        {tab === 'passes' && <PassesTab key={sub || 'p'} initial={sub} />}
       </main>
       <Chrome tab={tab} go={go} onAdd={() => nav.sheet(() => <AddTxn />, { tall: true })} />
       <Toaster />
@@ -135,7 +135,7 @@ export default function App() {
 }
 
 // Shell chrome: the liquid glass dock (5 buttons), the floating search, and the title bar that slides in on scroll.
-const TITLES = { home: 'Beranda', cards: 'Kartu', stats: 'Pengeluaran', bills: 'Tagihan', worth: 'Aset', passes: 'Tiket' };
+const TITLES = { home: 'Beranda', cards: 'Kartu', stats: 'Pengeluaran', bills: 'Tagihan', worth: 'Aset', passes: 'Dompet' };
 
 function Chrome({ tab, go, onAdd }) {
   const nav = useNav();

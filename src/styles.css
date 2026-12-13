@@ -1063,3 +1063,24 @@ html[data-fly='1'] .app { transform: none; }
 .timeline li small { display: block; font-size: 12.5px; color: var(--muted); }
 .timeline li.done b { color: var(--muted); }
 .timeline li > small { white-space: nowrap; }
+
+/* ---------- e-money wallet ---------- */
+.em-list { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.em-item { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; }
+.em-item:active { transform: scale(0.985); }
+.em-cap { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px; }
+.em-cap small { color: var(--muted); }
+.em-card .due-tag { display: inline-flex; align-items: center; gap: 4px; }
+.em-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.em-q { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 4px; min-height: 76px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); text-align: center; }
+.em-q:active { transform: scale(0.95); }
+.em-q b { font-size: 13px; font-weight: 600; }
+.em-q small { font-size: 11.5px; color: var(--muted); }
+.em-q.topup { color: var(--accent-text); }
+.em-day { font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 10px 4px 6px; }
+.em-row { width: 100%; text-align: left; }
+.em-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--surface2); flex: none; }
+.em-ic.topup { color: var(--pos); }
+.em-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.em-low { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border-color: color-mix(in srgb, var(--warn) 45%, transparent); color: var(--text); }
+.em-low svg { color: var(--warn); flex: none; }

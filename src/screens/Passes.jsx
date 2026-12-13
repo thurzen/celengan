@@ -9,6 +9,7 @@ import { useInfo, Row, Tip } from '../details.jsx';
 import { useTicketImport } from '../ticketImport.jsx';
 import { icsFor } from '../ticket.js';
 import { milestonesFor, nextTrip, startOf } from '../tripAlerts.js';
+import { EmoneySection } from './Emoney.jsx';
 
 export const PASS_KINDS = {
   flight: { label: 'Pesawat', Icon: Plane, color: '#1f4fa8' },
@@ -163,8 +164,9 @@ function expiryText(p) {
 }
 
 // ---------- wallet list ----------
-export function PassesTab() {
+export function PassesTab({ initial }) {
   const { state } = useStore();
+  const [view, setView] = useState(initial === 'emoney' ? 'emoney' : 'tix');
   const nav = useNav();
   const passes = state.passes || [];
   const sorted = useMemo(() => {
@@ -178,13 +180,15 @@ export function PassesTab() {
   return (
     <div className="screen">
       <div className="top">
-        <h1>Tiket</h1>
-        <div className="row gap8">
+        <h1>Dompet</h1>
+        {view === 'tix' && <div className="row gap8">
           <button className="icon-btn" onClick={imp.open} aria-label="Impor tiket dari gambar atau PDF"><FileUp size={19} /></button>
           <button className="icon-btn" onClick={add} aria-label="Tambah tiket"><Plus size={20} /></button>
-        </div>
+        </div>}
         {imp.input}
       </div>
+      <Segmented value={view} onChange={setView} options={[['tix', 'Tiket & paspor'], ['emoney', 'E-money']]} />
+      {view === 'emoney' ? <EmoneySection /> : <>
       <TripCountdown />
       {passes.length === 0 ? (
         <Empty icon="🎫" title="Dompet tiketmu masih kosong" body="Simpan boarding pass, tiket kereta, konser, bioskop, paspor, atau kartu member. Kodenya siap dipindai tanpa buka aplikasi lain." action={<div className="row gap8"><button className="btn primary" onClick={imp.open}><FileUp size={16} /> Impor e-tiket</button><button className="btn ghost" onClick={add}>Isi manual</button></div>} />
@@ -214,6 +218,7 @@ export function PassesTab() {
           )}
         </>
       )}
+      </>}
     </div>
   );
 }
