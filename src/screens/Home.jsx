@@ -10,6 +10,7 @@ import { paceStatus } from './Stats.jsx';
 import { Settings } from './Settings.jsx';
 import { BackupReminder } from '../backup.jsx';
 import { DemoBanner } from '../demo.jsx';
+import { TripCountdown } from './Passes.jsx';
 import { ProfileSheet, ProfileBadge } from '../profileUI.jsx';
 import { activeProfile } from '../profiles.js';
 import { StreakChip } from '../streak.jsx';
@@ -79,6 +80,7 @@ export function HomeTab({ go }) {
       <InboxBanner />
       <SyncBanner />
       <BackupReminder />
+      <TripCountdown home />
 
       <button className="card hero worth-hero" onClick={() => go('worth')}>
         <div className="row between">

@@ -8,6 +8,7 @@ import { fmtDate, diffDays, parseD, todayStr } from '../lib.js';
 import { useInfo, Row, Tip } from '../details.jsx';
 import { useTicketImport } from '../ticketImport.jsx';
 import { icsFor } from '../ticket.js';
+import { milestonesFor, nextTrip, startOf } from '../tripAlerts.js';
 
 export const PASS_KINDS = {
   flight: { label: 'Pesawat', Icon: Plane, color: '#1f4fa8' },
@@ -184,6 +185,7 @@ export function PassesTab() {
         </div>
         {imp.input}
       </div>
+      <TripCountdown />
       {passes.length === 0 ? (
         <Empty icon="🎫" title="Dompet tiketmu masih kosong" body="Simpan boarding pass, tiket kereta, konser, bioskop, paspor, atau kartu member. Kodenya siap dipindai tanpa buka aplikasi lain." action={<div className="row gap8"><button className="btn primary" onClick={imp.open}><FileUp size={16} /> Impor e-tiket</button><button className="btn ghost" onClick={add}>Isi manual</button></div>} />
       ) : null}
@@ -217,7 +219,7 @@ export function PassesTab() {
 }
 
 // ---------- one pass, full size ----------
-function PassDetail({ id }) {
+export function PassDetail({ id }) {
   const { state } = useStore();
   const nav = useNav();
   const info = useInfo();
@@ -230,6 +232,7 @@ function PassDetail({ id }) {
     <div className="screen">
       <PageHeader title={p.title || k.label} sub={k.label} right={<button className="icon-btn" onClick={() => nav.sheet(() => <PassEditor pass={p} />, { tall: true })} aria-label="Ubah"><Pencil size={18} /></button>} />
       <div className="pass-full"><Face p={p} /></div>
+      {startOf(p) && milestonesFor(p).length > 0 && <Timeline p={p} />}
       {hasCode(p) && (
         <button className="btn ghost wide" onClick={() => nav.sheet(() => <div className="pad code-sheet"><SheetHeader title="Tunjukkan ke petugas" /><Code p={p} big /><small className="muted center block mt12">Naikkan kecerahan layar supaya mudah dipindai.</small></div>)}>
           <Maximize2 size={17} /> Perbesar kode
@@ -277,13 +280,13 @@ function PassDetail({ id }) {
 
 const placeOf = (p) => (p.kind === 'flight' ? (p.from ? `Bandara ${p.from} ${p.fromCity || ''}` : '') : p.kind === 'train' ? (p.fromCity || p.from ? `Stasiun ${p.fromCity || p.from}` : '') : [p.venue, p.address].filter(Boolean).join(', '));
 function addToCalendar(p) {
-  const blob = new Blob([icsFor(p)], { type: 'text/calendar' });
+  const blob = new Blob([icsFor(p, milestonesFor(p))], { type: 'text/calendar' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = (p.title || 'tiket').replace(/[^\w -]/g, '') + '.ics';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
-  toast('Buka file .ics untuk menambah ke kalender');
+  toast('Buka file .ics: pengingat ikut terpasang di kalender');
 }
 
 function StayInfo({ p }) {
@@ -397,6 +400,69 @@ export function PassEditor({ pass, draft }) {
           <Trash2 size={16} /> Hapus
         </button>
       )}
+    </div>
+  );
+}
+
+// ---------- live countdown ----------
+function useNow(ms = 1000) {
+  const [n, setN] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t); }, [ms]);
+  return n;
+}
+function parts(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
+}
+const two = (n) => String(n).padStart(2, '0');
+
+// the next trip, ticking: shown on Beranda and on top of the Tiket wallet
+export function TripCountdown({ home }) {
+  const { state } = useStore();
+  const nav = useNav();
+  const now = useNow();
+  const nt = nextTrip(state.passes, now);
+  if (!nt || (home && nt.start - now > 7 * 864e5)) return null;
+  const { p } = nt;
+  const k = PASS_KINDS[p.kind] || PASS_KINDS.event;
+  const ms = milestonesFor(p);
+  const next = ms.find((m) => m.at > now);
+  const live = nt.start <= now; // hotel stay under way, or boarding time reached
+  const t = parts((next ? next.at : nt.end) - now);
+  const big = t.d > 0 ? `${t.d} hari ${two(t.h)}j ${two(t.m)}m` : `${two(t.h)}:${two(t.m)}:${two(t.s)}`;
+  return (
+    <button className="trip-cd" style={{ '--pc': p.color || k.color }} onClick={() => { if (home) nav.page(() => <PassDetail id={p.id} />); else nav.page(() => <PassDetail id={p.id} />); }} aria-label={`Hitung mundur ${p.title || k.label}, buka tiket`}>
+      <div className="trip-cd-top">
+        <span className="pass-brand"><k.Icon size={16} aria-hidden="true" />{p.kind === 'flight' || p.kind === 'train' ? `${p.from || ''} → ${p.to || ''}` : p.venue || p.title}</span>
+        <small>{live && p.kind === 'hotel' ? 'Sedang menginap' : fmtDate(p.date) + (p.boarding ? ' · ' + p.boarding : '')}</small>
+      </div>
+      <div className="trip-cd-num" aria-live="off">{big}</div>
+      <div className="trip-cd-sub">{next ? `menuju ${next.chip.toLowerCase()}` : live ? 'selesai sebentar lagi' : ''}</div>
+      <div className="trip-cd-steps" aria-hidden="true">
+        {ms.map((m) => <span key={m.key} className={m.at <= now ? 'done' : m === next ? 'next' : ''}><i />{m.chip}</span>)}
+      </div>
+    </button>
+  );
+}
+
+function Timeline({ p }) {
+  const now = useNow(30e3);
+  const ms = milestonesFor(p);
+  const next = ms.find((m) => m.at > now);
+  const fmtAt = (at) => { const d = new Date(at); return `${fmtDate(todayStrOf(d))} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+  return (
+    <div className="card timeline">
+      <div className="label">Hitung mundur & pengingat</div>
+      <ol>
+        {ms.map((m) => (
+          <li key={m.key} className={m.at <= now ? 'done' : m === next ? 'next' : ''}>
+            <i aria-hidden="true" />
+            <div className="grow"><b>{m.chip}</b><small>{m.body}</small></div>
+            <small className="muted">{m.at <= now ? 'lewat' : fmtAt(m.at)}</small>
+          </li>
+        ))}
+      </ol>
+      <small className="muted block mt6">Notifikasi muncul tepat waktu selama Celengan terbuka atau berjalan di latar. Supaya pasti tepat waktu walau aplikasi tertutup, ketuk Kalender di bawah: semua pengingat ikut terpasang di kalender HP.</small>
     </div>
   );
 }

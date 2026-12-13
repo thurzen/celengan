@@ -4,6 +4,8 @@ import { SearchFab } from './search.jsx';
 import { useStatementCapture, statementFromFiles } from './statementUI.jsx';
 import { ShareChooser, takeSharedFiles, useTicketImport } from './ticketImport.jsx';
 import { receiptFromFile } from './receipt.jsx';
+import { useTicketAlerts } from './tripAlerts.js';
+import { PassDetail } from './screens/Passes.jsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ticket } from 'lucide-react';
 import { useReceiptCapture } from './receipt.jsx';
@@ -48,6 +50,7 @@ export default function App() {
   useAutoDrive(unlockedAt);
   useDailyMarket();
   useBillReminders(bal);
+  useTicketAlerts();
   useWidgetSync();
   useSheetsAutoPush();
   useNativeActions((a) => {
@@ -80,7 +83,13 @@ export default function App() {
     if (s.hideOnOpen) setSettings({ hide: true });
     const p = new URLSearchParams(location.search);
     const shared = [p.get('title'), p.get('text'), p.get('url')].filter(Boolean).join(' ');
-    if (p.get('sharefiles') && state.onboarded) {
+    if (p.get('pass') && state.onboarded) {
+      // opened from a ticket notification
+      const id = p.get('pass');
+      history.replaceState(null, '', location.pathname);
+      setTab('passes');
+      setTimeout(() => nav.page(() => <PassDetail id={id} />), 300);
+    } else if (p.get('sharefiles') && state.onboarded) {
       history.replaceState(null, '', location.pathname);
       takeSharedFiles().then((files) => {
         if (!files.length) return toast('File yang dibagikan tidak terbaca');

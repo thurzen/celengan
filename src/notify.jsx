@@ -66,8 +66,12 @@ export function NotificationsPage() {
           <span className="row gap8"><BellRing size={18} /> Pengingat tagihan</span>
           <input type="checkbox" checked={!!s.notify && perm === 'granted'} onChange={(e) => enable(e.target.checked)} />
         </label>
+        <label className="toggle-row">
+          <span className="row gap8"><BellRing size={18} /> Hitung mundur tiket<br /><small className="muted">Check-in online, waktunya ke bandara/stasiun, boarding, check-in hotel</small></span>
+          <input type="checkbox" checked={!!s.notify && perm === 'granted' && s.notifyTix !== false} onChange={async (e) => { if (e.target.checked && !(s.notify && perm === 'granted')) await enable(true); setSettings({ notifyTix: e.target.checked }); }} />
+        </label>
         <label className="field">
-          <span className="field-label">Ingatkan sebelum jatuh tempo</span>
+          <span className="field-label">Ingatkan tagihan sebelum jatuh tempo</span>
           <select value={s.remindDays || 3} onChange={(e) => setSettings({ remindDays: Number(e.target.value), notifiedAt: null })}>
             {[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{d} hari sebelumnya</option>)}
           </select>
@@ -79,7 +83,7 @@ export function NotificationsPage() {
       <p className="muted small center">
         {perm === 'unsupported'
           ? 'Browser ini belum mendukung notifikasi. Pasang Celengan ke layar utama dulu.'
-          : 'Pengingat dikirim sekali sehari saat kamu membuka Celengan. Aplikasi web tidak bisa mengirim notifikasi saat benar-benar tertutup tanpa server.'}
+          : 'Pengingat tagihan dikirim sekali sehari saat Celengan dibuka. Hitung mundur tiket muncul tepat waktu selama Celengan terbuka, dan dicek ulang di latar saat HP mengizinkan. Supaya pasti tepat waktu walau tertutup, tambahkan tiket ke Kalender dari halaman tiketnya.'}
       </p>
     </div>
   );

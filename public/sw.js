@@ -1,5 +1,5 @@
 // Offline cache: network-first for the page, cache-first for hashed assets.
-const CACHE = 'celengan-v26';
+const CACHE = 'celengan-v27';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png'])));
@@ -51,4 +51,34 @@ self.addEventListener('fetch', (e) => {
         }),
     ),
   );
+});
+
+// ---------- ticket countdown: background check + tap to open ----------
+async function ticketAlerts() {
+  const c = await caches.open('celengan-alerts');
+  const res = await c.match('./__alerts.json');
+  if (!res) return;
+  const { on, list } = await res.json();
+  if (!on) return;
+  const seenRes = await c.match('./__shown.json');
+  const seen = new Set(seenRes ? await seenRes.json() : []);
+  const now = Date.now();
+  for (const m of list || []) {
+    if (m.at > now || m.at < now - 3 * 36e5 || seen.has(m.key)) continue;
+    await self.registration.showNotification(m.title, { body: m.body, icon: './icon-192.png', badge: './icon-192.png', tag: 'tix-' + m.key, data: { pass: m.pass }, vibrate: [80, 60, 80] });
+    seen.add(m.key);
+  }
+  await c.put('./__shown.json', new Response(JSON.stringify([...seen].slice(-300))));
+}
+self.addEventListener('periodicsync', (e) => { if (e.tag === 'celengan-tix') e.waitUntil(ticketAlerts()); });
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const pass = e.notification.data && e.notification.data.pass;
+  const url = new URL(pass ? './?pass=' + encodeURIComponent(pass) : './', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const w = wins.find((x) => x.url.startsWith(self.registration.scope));
+    if (w) { await w.focus(); return w.navigate(url); }
+    return self.clients.openWindow(url);
+  })());
 });

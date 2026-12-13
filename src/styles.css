@@ -1038,3 +1038,28 @@ html[data-fly='1'] .app { transform: none; }
 .share-opts b { display: flex; align-items: center; gap: 8px; }
 .ticket-reading { display: grid; place-items: center; height: 140px; color: var(--accent-text); animation: fade 0.6s ease infinite alternate; }
 @media (prefers-reduced-motion: reduce) { .ticket-reading { animation: none; } }
+
+/* ---------- trip countdown ---------- */
+.trip-cd { --pc: #1f4fa8; display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; color: #fff; border-radius: 22px; padding: 16px 18px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--pc) 92%, #fff 8%), color-mix(in srgb, var(--pc) 80%, #000 20%)); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28); }
+.trip-cd:active { transform: scale(0.985); }
+.trip-cd-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; }
+.trip-cd-top small { opacity: 0.85; white-space: nowrap; }
+.trip-cd-num { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; line-height: 1.1; margin-top: 6px; }
+.trip-cd-sub { font-size: 13px; opacity: 0.88; }
+.trip-cd-steps { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.trip-cd-steps span { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 99px; background: rgba(0, 0, 0, 0.22); opacity: 0.75; }
+.trip-cd-steps span i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #fff; }
+.trip-cd-steps span.done { opacity: 0.55; text-decoration: line-through; }
+.trip-cd-steps span.done i { background: #fff; }
+.trip-cd-steps span.next { opacity: 1; background: rgba(255, 255, 255, 0.24); }
+.timeline ol { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; }
+.timeline li { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; position: relative; }
+.timeline li i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--muted); margin-top: 4px; flex: none; position: relative; z-index: 1; background: var(--surface); }
+.timeline li:not(:last-child)::before { content: ''; position: absolute; left: 5px; top: 22px; bottom: -6px; width: 2px; background: var(--line); }
+.timeline li.done i { background: var(--muted); }
+.timeline li.next i { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+.timeline li b { display: block; font-size: 14.5px; font-weight: 600; }
+.timeline li small { display: block; font-size: 12.5px; color: var(--muted); }
+.timeline li.done b { color: var(--muted); }
+.timeline li > small { white-space: nowrap; }

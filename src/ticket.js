@@ -182,7 +182,7 @@ export function parseTicketText(text) {
 }
 
 // ---------- calendar (.ics) ----------
-export function icsFor(p) {
+export function icsFor(p, milestones = []) {
   const pad = (n) => String(n).padStart(2, '0');
   const stamp = (date, time) => {
     const [y, m, d] = date.split('-').map(Number);
@@ -194,7 +194,10 @@ export function icsFor(p) {
   const endDate = p.kind === 'hotel' && p.until ? stamp(p.until, '12:00') : stamp(p.date, addHours(p.boarding, p.kind === 'flight' ? 2 : 3));
   const what = p.kind === 'flight' ? `Penerbangan ${p.number || ''} ${p.from || ''} → ${p.to || ''}` : p.kind === 'train' ? `Kereta ${p.number || ''} ${p.from || ''} → ${p.to || ''}` : p.kind === 'hotel' ? `Menginap: ${p.venue || p.title}` : p.title;
   const desc = [p.ref && 'Kode booking: ' + p.ref, p.seat && 'Kursi: ' + p.seat, p.gate && 'Gate: ' + p.gate, p.room && 'Kamar: ' + p.room].filter(Boolean).join('\\n');
-  const alarm = p.kind === 'flight' ? 'BEGIN:VALARM\nTRIGGER:-PT3H\nACTION:DISPLAY\nDESCRIPTION:Berangkat ke bandara\nEND:VALARM\n' : 'BEGIN:VALARM\nTRIGGER:-PT2H\nACTION:DISPLAY\nDESCRIPTION:Pengingat\nEND:VALARM\n';
+  // one calendar alarm per countdown milestone before the start: these fire on time even when Celengan is closed
+  const startMs = new Date(p.date + 'T' + (p.boarding || '09:00')).getTime();
+  const alarms = milestones.filter((m) => m.at < startMs).map((m) => `BEGIN:VALARM\nTRIGGER:-PT${Math.round((startMs - m.at) / 6e4)}M\nACTION:DISPLAY\nDESCRIPTION:${m.title.replace(/[\n,;]/g, ' ')}\nEND:VALARM\n`);
+  const alarm = alarms.join('') || 'BEGIN:VALARM\nTRIGGER:-PT2H\nACTION:DISPLAY\nDESCRIPTION:Pengingat\nEND:VALARM\n';
   const loc = p.kind === 'flight' ? `Bandara ${p.fromCity || p.from || ''}` : p.kind === 'train' ? `Stasiun ${p.fromCity || p.from || ''}` : p.address || p.venue || '';
   return `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Celengan//Tiket//ID\nBEGIN:VEVENT\nUID:${p.id}@celengan\nDTSTAMP:${stamp(todayStr(), '00:00')}\nDTSTART:${start}\nDTEND:${endDate}\nSUMMARY:${what.replace(/\n/g, ' ')}\nLOCATION:${loc}\nDESCRIPTION:${desc}\n${alarm}END:VEVENT\nEND:VCALENDAR\n`;
 }
