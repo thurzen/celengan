@@ -1,5 +1,5 @@
 // Offline cache: network-first for the page, cache-first for hashed assets.
-const CACHE = 'celengan-v29';
+const CACHE = 'celengan-v30';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png'])));
@@ -30,6 +30,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/share-target')) { e.respondWith(takeShare(req)); return; }
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  // the update check must always see the live version, never a cached one
+  if (new URL(req.url).pathname.endsWith('/version.json')) { e.respondWith(fetch(req, { cache: 'no-store' })); return; }
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)

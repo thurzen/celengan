@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ChevronRight, Wand2, Sparkles, User, Fingerprint, CreditCard, ArrowDownLeft, ArrowUpRight, Briefcase, Layers, Tag, ArrowUpDown,
   Cloud, Activity, Zap, TrendingUp, Palette, Flag, Bell, DollarSign, Globe, Info, ListPlus, Share2, Trash2, RefreshCw, ClipboardPaste,
@@ -18,11 +18,13 @@ import { ProfileSheet } from '../profileUI.jsx';
 import { activeProfile, activeProfileId, listProfiles, saveProfiles, keyFor, switchProfile, deleteProfile } from '../profiles.js';
 import { Tour } from '../tour.jsx';
 import { LanguagePage, LANGS, useT } from '../i18n.jsx';
-import { isNative, NativeAutomation } from '../native.jsx';
+import { isNative, NativeAutomation, Native } from '../native.jsx';
+const NativeUpdateListen = isNative ? (fn) => Native.addListener('update', fn) : null;
 import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
+import { checkAndUpdate, currentVersion } from '../updater.js';
 
-export const VERSION = '4.0';
+export const VERSION = '4.1';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -111,7 +113,8 @@ export function Settings() {
       </div>
 
       <div className="section-title">{t('Tentang')}</div>
-      <div className="card list">
+      <UpdateCard />
+      <div className="card list mt8">
         <Item icon={Info} color="#0090ff" title={t('Tentang Celengan')} onClick={() => nav.page(() => <AboutPage />)} />
         <Item icon={ListPlus} color="#7a5af8" title={t('Apa yang baru')} value={VERSION} onClick={() => nav.page(() => <WhatsNewPage />)} />
         <Item icon={Share2} color="#2f9e6b" title={t('Bagikan Celengan')} onClick={() => {
@@ -320,6 +323,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['4.1', ['Tombol Cek update di Pengaturan → Tentang: sekali ketuk langsung memperbarui', 'Web: versi baru dimuat otomatis', 'APK: versi terbaru diunduh dari GitHub dan layar pasang terbuka otomatis']],
   ['4.0', ['Aplikasi Android (APK) di GitHub Releases, dibangun otomatis', 'APK: tempel kartu e-money ke HP untuk baca saldo & riwayat (Flazz, e-money Mandiri, TapCash, JakCard, KMT; BRIZZI sebagian)', 'APK: notifikasi tiket tepat waktu walau aplikasi tertutup, tetap jalan setelah HP restart', 'APK: bagikan e-tiket, struk, atau screenshot mutasi (gambar/PDF) langsung ke Celengan', 'APK: pemberitahuan versi baru di Beranda']],
   ['3.5', ['Dompet E-money terpisah: Flazz, e-money Mandiri, BRIZZI, TapCash, JakCard, KMT', 'Catat cepat sekali ketuk: Tol, KRL, MRT, Transjakarta, Parkir, Isi ulang (nominal diingat)', 'Perbarui riwayat dan saldo dari screenshot cek saldo aplikasi bank, atau cocokkan saldo manual', 'Peringatan saldo menipis di kartu dan di Beranda', 'Tab Tiket kini bernama Dompet: Tiket & paspor + E-money']],
   ['3.4', ['Hitung mundur perjalanan langsung di Beranda dan Tiket, berdetak tiap detik', 'Notifikasi tiket: check-in online dibuka, waktunya ke bandara/stasiun, 1 jam sebelum boarding, check-in & check-out hotel', 'Ketuk notifikasi langsung membuka tiketnya', 'Tambah ke Kalender ikut memasang semua pengingat supaya tetap tepat waktu walau Celengan tertutup']],
@@ -354,6 +358,50 @@ function WhatsNewPage() {
           <ul className="changes">{items.map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
       ))}
+    </div>
+  );
+}
+
+// ---------- Cek update ----------
+function UpdateCard() {
+  const [ver, setVer] = useState(VERSION);
+  const [st, setSt] = useState({ status: 'idle' }); // idle | checking | latest | updating | downloading | error
+  useEffect(() => { currentVersion(VERSION).then(setVer); }, []);
+  useEffect(() => {
+    if (!isNative || !NativeUpdateListen) return;
+    const sub = NativeUpdateListen((d) => setSt(d.ok ? { status: 'install' } : { status: 'error', msg: 'Unduhan gagal, coba lagi' }));
+    return () => sub?.then?.((h) => h.remove());
+  }, []);
+  const run = async () => {
+    setSt({ status: 'checking' });
+    try {
+      const r = await checkAndUpdate(ver);
+      setSt(r);
+      localStorage.setItem('celengan.lastUpdateCheck', String(Date.now()));
+    } catch (e) {
+      setSt({ status: 'error', msg: e?.code === 'need-permission' ? 'Izinkan "Pasang aplikasi tak dikenal" untuk Celengan, lalu ketuk Cek update lagi.' : e?.message || 'Gagal memeriksa pembaruan' });
+    }
+  };
+  const msg = {
+    idle: isNative ? 'Ketuk untuk memeriksa APK terbaru di GitHub.' : 'Ketuk untuk memuat versi web terbaru.',
+    checking: 'Memeriksa…',
+    latest: 'Sudah versi terbaru ✓',
+    updating: `Memperbarui ke ${st.version}… aplikasi dimuat ulang sebentar lagi`,
+    downloading: `Mengunduh Celengan ${st.version}… layar pemasangan akan terbuka otomatis`,
+    install: 'Unduhan selesai. Ketuk Pasang di layar Android.',
+    error: st.msg,
+  }[st.status];
+  const busy = st.status === 'checking' || st.status === 'updating' || st.status === 'downloading';
+  return (
+    <div className="card update-card">
+      <div className="row between">
+        <div>
+          <div className="strong">Celengan {ver}</div>
+          <small className="muted">{isNative ? 'Aplikasi Android' : 'Versi web'}</small>
+        </div>
+        <button className="btn primary" onClick={run} disabled={busy}><RefreshCw size={16} className={busy ? 'spin' : ''} aria-hidden="true" /> {busy ? 'Memeriksa' : 'Cek update'}</button>
+      </div>
+      <small className={'block mt8 ' + (st.status === 'error' ? 'bad-text' : st.status === 'latest' ? 'good-text' : 'muted')} role="status">{msg}</small>
     </div>
   );
 }

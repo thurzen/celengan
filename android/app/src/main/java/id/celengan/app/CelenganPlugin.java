@@ -437,6 +437,57 @@ public class CelenganPlugin extends Plugin {
         call.resolve(r);
     }
 
+    // ---------- self-update: download the new APK from GitHub and open the installer ----------
+    @PluginMethod
+    public void installApk(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || !url.startsWith("https://github.com/") && !url.startsWith("https://objects.githubusercontent.com/")) { call.reject("Alamat unduhan tidak valid"); return; }
+        Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
+            Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+            call.reject("Izinkan Celengan memasang aplikasi, lalu tekan Cek update lagi", "need-permission");
+            return;
+        }
+        File dir = new File(ctx.getExternalFilesDir(null), "updates");
+        dir.mkdirs();
+        File apk = new File(dir, "Celengan-update.apk");
+        if (apk.exists()) apk.delete();
+        android.app.DownloadManager dm = (android.app.DownloadManager) ctx.getSystemService(Context.DOWNLOAD_SERVICE);
+        android.app.DownloadManager.Request req = new android.app.DownloadManager.Request(Uri.parse(url))
+            .setTitle("Celengan " + call.getString("version", ""))
+            .setDescription("Mengunduh versi baru")
+            .setMimeType("application/vnd.android.package-archive")
+            .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE)
+            .setDestinationUri(Uri.fromFile(apk));
+        long id = dm.enqueue(req);
+        android.content.BroadcastReceiver done = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent intent) {
+                if (intent.getLongExtra(android.app.DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return;
+                try { c.unregisterReceiver(this); } catch (Exception ignored) {}
+                boolean ok = false;
+                try (Cursor q = dm.query(new android.app.DownloadManager.Query().setFilterById(id))) {
+                    if (q != null && q.moveToFirst()) ok = q.getInt(q.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS)) == android.app.DownloadManager.STATUS_SUCCESSFUL;
+                }
+                JSObject d = new JSObject();
+                d.put("ok", ok);
+                notifyListeners("update", d);
+                if (!ok) return;
+                Uri u = FileProvider.getUriForFile(c, c.getPackageName() + ".fileprovider", apk);
+                Intent install = new Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/vnd.android.package-archive");
+                install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                c.startActivity(install);
+            }
+        };
+        android.content.IntentFilter f = new android.content.IntentFilter(android.app.DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(done, f, Context.RECEIVER_EXPORTED);
+        else ctx.registerReceiver(done, f);
+        JSObject r = new JSObject();
+        r.put("id", id);
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void bioClear(PluginCall call) {
         getContext().getSharedPreferences(BIO_PREFS, Context.MODE_PRIVATE).edit().clear().apply();

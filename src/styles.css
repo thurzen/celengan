@@ -1088,3 +1088,4 @@ html[data-fly='1'] .app { transform: none; }
 .tap-ring { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, transparent); animation: tapPulse 1.6s ease-out infinite; margin-bottom: 6px; }
 @keyframes tapPulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent); } 100% { box-shadow: 0 0 0 28px transparent; } }
 @media (prefers-reduced-motion: reduce) { .tap-ring { animation: none; } }
+.update-card .btn { flex: none; }

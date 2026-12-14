@@ -40,7 +40,7 @@ $alias | gh secret set CELENGAN_KEY_ALIAS -R $repo
 $pw = $null
 Write-Host 'Secrets saved to GitHub.' -ForegroundColor Green
 
-$ver = Read-Host 'Build a release now? Enter a version (e.g. 4.0) or leave empty to skip'
+$ver = Read-Host 'Build a release now? Enter a version (e.g. 4.1) or leave empty to skip'
 if ($ver) {
   gh workflow run apk.yml -R $repo -f version=$ver
   Write-Host "Building Celengan $ver... it appears in a minute or two at https://github.com/$repo/releases" -ForegroundColor Green
