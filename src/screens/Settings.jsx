@@ -24,7 +24,7 @@ import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 import { checkAndUpdate, currentVersion } from '../updater.js';
 
-export const VERSION = '4.3';
+export const VERSION = '4.3.1';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -323,6 +323,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['4.3.1', ['Perbaikan: Backup sekarang, Bagikan, dan Unduh backup gagal dengan pesan "Maximum call stack size exceeded" saat data sudah besar (foto kartu, gambar tiket)']],
   ['4.3', ['Perbaikan APK: Ekspor ke Excel, template, dan Unduh backup kini tersimpan di folder Download/Celengan', 'APK: backup Google Drive lewat server Google Sheets (folder Celengan Sync), tanpa jendela login Google', 'Web: kalau bagikan backup gagal, otomatis diunduh']],
   ['4.2', ['Utang & Piutang: pinjam ke siapa, berapa, berapa kali cicil, jatuh tempo, jaminan, catatan', 'Hitung otomatis per cicilan, total bunga, dan tanggal lunas (tanpa bunga, flat per bulan, atau anuitas per tahun)', 'Jadwal cicilan lengkap, tombol Bayar / Terima yang bisa ikut tercatat sebagai transaksi', 'Sisa utang dan piutang masuk ke Kekayaan bersih, cicilan yang dekat jatuh tempo diingatkan', 'Ada di menu Uang → Utang dan tombol + → Catat utang / piutang']],
   ['4.1', ['Tombol Cek update di Pengaturan → Tentang: sekali ketuk langsung memperbarui', 'Web: versi baru dimuat otomatis', 'APK: versi terbaru diunduh dari GitHub dan layar pasang terbuka otomatis']],
