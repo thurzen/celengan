@@ -1,3 +1,4 @@
+import { debtTotals } from './debtmath.js';
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useCallback } from 'react';
 import { snapshot, dailySnapshot } from './safety.jsx';
 import { uid, todayStr, ymd, addDays, monthKey, parseD, addMonths, fmtPrefs } from './lib.js';
@@ -65,6 +66,7 @@ const empty = () => ({
   goals: [],
   passes: [],
   emoney: [],
+  debts: [],
   snapshots: {},
 });
 
@@ -175,6 +177,10 @@ export function computeWorth(state, bal) {
     else nonLiquid += v;
   }
   const goalsSaved = 0; // goals are earmarks of existing money; not added twice
+  // Utang & Piutang: what is still owed counts as debt, money lent out and not yet back as an asset
+  const dt = debtTotals(state);
+  liquid += dt.lend;
+  liab += dt.owe;
   const assets = cash + liquid + nonLiquid + goalsSaved;
   const liabilities = creditUsed + liab;
   return { cash, liquid, nonLiquid, creditUsed, liab, assets, liabilities, net: assets - liabilities };

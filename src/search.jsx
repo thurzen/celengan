@@ -37,6 +37,9 @@ export function SearchFab({ go, actions }) {
     add('Halaman', 'Tagihan', 'Langganan, cicilan, KPR', CalendarClock, () => go('bills'), 'bills jatuh tempo');
     add('Halaman', 'Kekayaan bersih', 'Aset dan utang', Briefcase, () => go('worth'), 'aset net worth investasi emas');
     add('Halaman', 'Target', 'Tabungan untuk tujuan', Target, () => go('worth', 'goals'), 'goal nabung');
+    add('Halaman', 'Utang & piutang', 'Cicilan, bunga, jatuh tempo, jaminan', Briefcase, () => go('worth', 'debts'), 'hutang utang pinjaman piutang cicilan kredit leasing paylater bunga jaminan');
+    add('Aksi', 'Catat utang / piutang', 'Pinjaman baru dengan cicilan', Briefcase, () => actions.add('debt'));
+    for (const d of state.debts || []) add(d.dir === 'lend' ? 'Piutang' : 'Utang', d.person, (d.dir === 'lend' ? 'piutang' : 'utang') + (d.note ? ' · ' + d.note : ''), Briefcase, () => go('worth', 'debts'));
     add('Halaman', 'Tiket & paspor', 'Boarding pass, kereta, konser', Ticket, () => go('passes'), 'pesawat paspor bioskop member');
     add('Halaman', 'E-money', 'Flazz, e-money Mandiri, BRIZZI, TapCash: saldo & riwayat tap', CreditCard, () => go('passes', 'emoney'), 'emoney flazz brizzi tapcash jakcard kmt tol krl parkir saldo nfc');
     for (const c of state.emoney || []) add('E-money', c.name || c.provider, (c.last4 ? '•••• ' + c.last4 : 'kartu prabayar'), CreditCard, () => go('passes', 'emoney'));

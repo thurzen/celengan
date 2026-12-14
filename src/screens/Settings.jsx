@@ -24,7 +24,7 @@ import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 import { checkAndUpdate, currentVersion } from '../updater.js';
 
-export const VERSION = '4.1';
+export const VERSION = '4.2';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -323,6 +323,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['4.2', ['Utang & Piutang: pinjam ke siapa, berapa, berapa kali cicil, jatuh tempo, jaminan, catatan', 'Hitung otomatis per cicilan, total bunga, dan tanggal lunas (tanpa bunga, flat per bulan, atau anuitas per tahun)', 'Jadwal cicilan lengkap, tombol Bayar / Terima yang bisa ikut tercatat sebagai transaksi', 'Sisa utang dan piutang masuk ke Kekayaan bersih, cicilan yang dekat jatuh tempo diingatkan', 'Ada di menu Uang → Utang dan tombol + → Catat utang / piutang']],
   ['4.1', ['Tombol Cek update di Pengaturan → Tentang: sekali ketuk langsung memperbarui', 'Web: versi baru dimuat otomatis', 'APK: versi terbaru diunduh dari GitHub dan layar pasang terbuka otomatis']],
   ['4.0', ['Aplikasi Android (APK) di GitHub Releases, dibangun otomatis', 'APK: tempel kartu e-money ke HP untuk baca saldo & riwayat (Flazz, e-money Mandiri, TapCash, JakCard, KMT; BRIZZI sebagian)', 'APK: notifikasi tiket tepat waktu walau aplikasi tertutup, tetap jalan setelah HP restart', 'APK: bagikan e-tiket, struk, atau screenshot mutasi (gambar/PDF) langsung ke Celengan', 'APK: pemberitahuan versi baru di Beranda']],
   ['3.5', ['Dompet E-money terpisah: Flazz, e-money Mandiri, BRIZZI, TapCash, JakCard, KMT', 'Catat cepat sekali ketuk: Tol, KRL, MRT, Transjakarta, Parkir, Isi ulang (nominal diingat)', 'Perbarui riwayat dan saldo dari screenshot cek saldo aplikasi bank, atau cocokkan saldo manual', 'Peringatan saldo menipis di kartu dan di Beranda', 'Tab Tiket kini bernama Dompet: Tiket & paspor + E-money']],

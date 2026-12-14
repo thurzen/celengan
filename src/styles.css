@@ -1089,3 +1089,22 @@ html[data-fly='1'] .app { transform: none; }
 @keyframes tapPulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent); } 100% { box-shadow: 0 0 0 28px transparent; } }
 @media (prefers-reduced-motion: reduce) { .tap-ring { animation: none; } }
 .update-card .btn { flex: none; }
+
+/* ---------- utang & piutang ---------- */
+.debt-list { display: flex; flex-direction: column; gap: 10px; }
+.debt-item { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; padding: 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+.debt-item:active { transform: scale(0.985); }
+.debt-item.done { opacity: 0.6; }
+.debt-item.late { border-color: color-mix(in srgb, var(--neg) 50%, transparent); }
+.debt-item .grow { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.debt-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.debt-next { display: flex; align-items: center; gap: 12px; }
+.debt-next.late { border-color: color-mix(in srgb, var(--neg) 50%, transparent); }
+.debt-next .btn { flex: none; }
+.debt-calc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 12px; padding: 14px; border-radius: 16px; background: var(--surface2); }
+.debt-calc small { display: block; color: var(--muted); font-size: 12px; }
+.debt-calc b { font-size: 16px; font-weight: 650; }
+.sched-row.paid { opacity: 0.6; }
+.sched-k { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface2); font-size: 12.5px; font-weight: 650; flex: none; }
+.sched-row.paid .sched-k { background: var(--pos); color: #fff; }
+.debt-next small { display: block; }

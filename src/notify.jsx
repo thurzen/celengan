@@ -6,6 +6,7 @@ import { billsForMonth } from './screens/Bills.jsx';
 import { creditInfo } from './screens/Cards.jsx';
 import { fmt, todayStr } from './lib.js';
 import { isNative, Native } from './native.jsx';
+import { debtsDueSoon } from './screens/Debts.jsx';
 
 const supported = () => isNative || 'Notification' in window;
 
@@ -26,6 +27,8 @@ export function dueSoon(state) {
   const items = [...billsForMonth(state, now), ...billsForMonth(state, new Date(now.getFullYear(), now.getMonth() + 1, 1))]
     .filter((x) => !x.paid && x.days <= days && x.days >= -7)
     .map((x) => ({ name: x.b.name, amount: x.b.amount, days: x.days }));
+  // installments of Utang (and money due back from Piutang)
+  for (const { x, s } of debtsDueSoon(state, days)) items.push({ name: (x.dir === 'lend' ? 'Piutang dari ' : 'Cicilan ke ') + x.person, amount: s.next.amount, days: s.days });
   return items;
 }
 

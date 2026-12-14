@@ -2,12 +2,13 @@
 // The glass bends what is behind its rim (SVG displacement as a backdrop filter), its highlight follows the
 // phone's tilt, and a glass drop slides between buttons on a spring: it stretches with speed and can be dragged.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Wallet, CreditCard, Plus, Ticket, House, Briefcase, CalendarClock, ShoppingCart, ArrowUpDown, ScanLine, Image as ImageIcon, X, ListChecks, FileUp } from 'lucide-react';
+import { Wallet, CreditCard, Plus, Ticket, House, Briefcase, CalendarClock, ShoppingCart, ArrowUpDown, ScanLine, Image as ImageIcon, X, ListChecks, FileUp, HandCoins } from 'lucide-react';
 
 const MONEY = [
   ['worth', 'Aset', Briefcase],
   ['bills', 'Tagihan', CalendarClock],
   ['stats', 'Pengeluaran', ShoppingCart],
+  ['debts', 'Utang', HandCoins],
 ];
 const slotOf = (tab) => (tab === 'cards' ? 1 : tab === 'passes' ? 3 : tab === 'home' ? 4 : MONEY.some((m) => m[0] === tab) ? 0 : -1);
 
@@ -209,6 +210,7 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
     ['Tambah kartu', CreditCard, onAddCard],
     ['Tambah tagihan', CalendarClock, () => sheetAdd('bill')],
     ['Tambah aset', Briefcase, () => sheetAdd('asset')],
+    ['Catat utang / piutang', HandCoins, () => sheetAdd('debt')],
     ['Impor e-tiket (gambar/PDF)', FileUp, onImportTicket],
     ['Tambah tiket', Ticket, () => sheetAdd('pass')],
   ];
@@ -232,7 +234,7 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
       <nav className={'ldock' + (mini ? ' mini' : '') + (menu ? ' open' : '') + (hidden ? ' away' : '')} aria-label="Navigasi utama">
         <div className={'ldock-fan' + (menu === 'money' ? ' show' : '')}>
           {MONEY.map(([id, l, Icon], i) => (
-            <button key={id} className={'gfan-row' + (tab === id ? ' on' : '')} style={{ '--i': MONEY.length - 1 - i }} onClick={pick(() => (id === tab ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go(id)))}>
+            <button key={id} className={'gfan-row' + (tab === id ? ' on' : '')} style={{ '--i': MONEY.length - 1 - i }} onClick={pick(() => (id === 'debts' ? go('worth', 'debts') : id === tab ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go(id)))}>
               <span className="glass gfan-ic"><Icon size={21} strokeWidth={2.1} aria-hidden="true" /></span>
               <span className="glass gfan-label">{l}</span>
             </button>

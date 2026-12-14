@@ -16,6 +16,7 @@ import { Settings } from './screens/Settings.jsx';
 import { AccountEditor, CardDetail } from './screens/Cards.jsx';
 import { BillEditor } from './screens/Bills.jsx';
 import { AssetEditor } from './screens/Worth.jsx';
+import { DebtEditor } from './screens/Debts.jsx';
 import { uid } from './lib.js';
 import { HomeTab } from './screens/Home.jsx';
 import { CardsTab } from './screens/Cards.jsx';
@@ -162,7 +163,7 @@ function Chrome({ tab, go, onAdd }) {
 
   const sheet = (el) => nav.sheet(() => el, { tall: true });
   const addCard = () => sheet(<AccountEditor />);
-  const sheetAdd = (k) => sheet(k === 'bill' ? <BillEditor /> : k === 'asset' ? <AssetEditor /> : <PassEditor />);
+  const sheetAdd = (k) => sheet(k === 'bill' ? <BillEditor /> : k === 'asset' ? <AssetEditor /> : k === 'debt' ? <DebtEditor /> : <PassEditor />);
   const actions = useMemo(() => ({
     settings: () => nav.page(() => <Settings />),
     sheets: () => import('./sheets.jsx').then(({ SheetsPage }) => nav.page(() => <SheetsPage />)),

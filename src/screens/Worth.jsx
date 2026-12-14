@@ -6,6 +6,7 @@ import { fmt, pct, MONTHS, monthKey, addMonths, uid, todayStr, fmtDate, diffDays
 import { PALETTE } from '../designs.js';
 import { refreshMarket } from '../market.js';
 import { useInfo, WorthDetail, GoalsDetail } from '../details.jsx';
+import { Debts, DebtEditor } from './Debts.jsx';
 
 const COINS = [['btc', 'Bitcoin'], ['eth', 'Ethereum'], ['bnb', 'BNB'], ['sol', 'Solana'], ['xrp', 'XRP'], ['usdt', 'Tether'], ['usdc', 'USD Coin'], ['doge', 'Dogecoin'], ['ada', 'Cardano'], ['trx', 'TRON'], ['ton', 'Toncoin'], ['avax', 'Avalanche'], ['dot', 'Polkadot'], ['link', 'Chainlink'], ['matic', 'Polygon'], ['ltc', 'Litecoin'], ['shib', 'Shiba Inu'], ['pepe', 'Pepe']];
 
@@ -15,15 +16,15 @@ export function WorthTab({ initial }) {
   return (
     <div className="screen">
       <div className="top">
-        <h1>{view === 'worth' ? 'Kekayaan' : 'Target'}</h1>
+        <h1>{view === 'worth' ? 'Kekayaan' : view === 'debts' ? 'Utang' : 'Target'}</h1>
         <div className="row gap8">
-          <Segmented value={view} onChange={setView} options={[['worth', 'Aset'], ['goals', 'Target']]} small />
-          <button className="icon-btn" onClick={() => nav.sheet(() => (view === 'worth' ? <AssetEditor /> : <GoalEditor />), { tall: true })} aria-label="Tambah">
+          <Segmented value={view} onChange={setView} options={[['worth', 'Aset'], ['debts', 'Utang'], ['goals', 'Target']]} small />
+          <button className="icon-btn" onClick={() => nav.sheet(() => (view === 'worth' ? <AssetEditor /> : view === 'debts' ? <DebtEditor /> : <GoalEditor />), { tall: true })} aria-label="Tambah">
             <Plus size={20} />
           </button>
         </div>
       </div>
-      {view === 'worth' ? <NetWorth /> : <Goals />}
+      {view === 'worth' ? <NetWorth /> : view === 'debts' ? <Debts /> : <Goals />}
     </div>
   );
 }
