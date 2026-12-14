@@ -182,17 +182,69 @@ public class CelenganPlugin extends Plugin {
         call.resolve();
     }
 
-    // ---------- share a file (backup, CSV) ----------
+    // file bytes from JS: either text ("content") or binary as base64 ("base64")
+    private static byte[] bytesOf(PluginCall call) {
+        String b64 = call.getString("base64");
+        if (b64 != null) return Base64.decode(b64, Base64.DEFAULT);
+        return call.getString("content", "").getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** save into the phone's Download folder (visible in Files / Unduhan) */
+    @PluginMethod
+    public void saveDownload(PluginCall call) {
+        String name = call.getString("name", "celengan.json");
+        String mime = call.getString("mime", "application/octet-stream");
+        byte[] data = bytesOf(call);
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
+                v.put(android.provider.MediaStore.Downloads.MIME_TYPE, mime);
+                v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Celengan");
+                Uri uri = getContext().getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) throw new Exception("Tidak bisa membuat file");
+                try (java.io.OutputStream out = getContext().getContentResolver().openOutputStream(uri)) { out.write(data); }
+                JSObject r = new JSObject();
+                r.put("path", "Download/Celengan/" + name);
+                call.resolve(r);
+            } else {
+                // older Android: no shared Downloads without storage permission, hand it to the share sheet instead
+                shareBytes(name, data, mime);
+                JSObject r = new JSObject();
+                r.put("shared", true);
+                call.resolve(r);
+            }
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    private void shareBytes(String name, byte[] data, String mime) throws Exception {
+        File dir = new File(getContext().getCacheDir(), "share");
+        dir.mkdirs();
+        File f = new File(dir, name);
+        try (FileOutputStream out = new FileOutputStream(f)) { out.write(data); }
+        Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType(mime);
+        send.putExtra(Intent.EXTRA_STREAM, uri);
+        send.putExtra(Intent.EXTRA_SUBJECT, name);
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent chooser = Intent.createChooser(send, name);
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(chooser);
+    }
+
+    // ---------- share a file (backup, CSV, Excel) ----------
     @PluginMethod
     public void shareFile(PluginCall call) {
         try {
             String name = call.getString("name", "celengan.json");
-            String content = call.getString("content", "");
             String mime = call.getString("mime", "application/json");
             File dir = new File(getContext().getCacheDir(), "share");
             dir.mkdirs();
             File f = new File(dir, name);
-            try (FileOutputStream out = new FileOutputStream(f)) { out.write(content.getBytes(StandardCharsets.UTF_8)); }
+            try (FileOutputStream out = new FileOutputStream(f)) { out.write(bytesOf(call)); }
             Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType(mime);

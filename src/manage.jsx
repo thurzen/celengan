@@ -7,7 +7,7 @@ import { PALETTE } from './designs.js';
 import { BackupPage, shareBackup, restoreFrom } from './backup.jsx';
 import { ImportPage, exportXlsx } from './importer.jsx';
 import { RecoverCard } from './safety.jsx';
-import { isNative, nativeShare } from './native.jsx';
+import { isNative, nativeShare, nativeSave } from './native.jsx';
 
 const move = (arr, i, d) => {
   const j = i + d;
@@ -259,7 +259,7 @@ export function ruleFor(state, text) {
 
 // ---------- export & import ----------
 function download(name, text, type) {
-  if (isNative) return nativeShare(name, text, type);
+  if (isNative) return nativeSave(name, text, type);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type }));
   a.download = name;
@@ -300,7 +300,7 @@ export function ImportExportPage() {
           <div className="grow"><div className="strong">Buka backup dari HP lain</div><small className="muted">Pilih file, lalu gabungkan atau ganti</small></div>
           <input type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) f.text().then((t) => { try { restoreFrom(nav, dispatch, state, JSON.parse(t)); } catch { toast('File bukan backup Celengan'); } }); }} />
         </label>
-        <Row icon={Cloud} color="#0090ff" title="Google Drive otomatis" sub={state.settings.drive?.enabled ? 'Terhubung' : 'Hubungkan di Backup & Cloud'} onClick={() => nav.page(() => <BackupPage />)} />
+        <Row icon={Cloud} color="#0090ff" title="Google Drive otomatis" sub={isNative ? (state.settings.sheets?.url ? 'Lewat Google Sheets · aktif' : 'Hubungkan lewat Google Sheets') : state.settings.drive?.enabled ? 'Terhubung' : 'Hubungkan di Backup & Cloud'} onClick={() => nav.page(() => <BackupPage />)} />
       </div>
       <div className="section-title">Isi backup</div>
       <div className="card list">

@@ -6,7 +6,7 @@ import { askPin, PinPad, SecuritySettings } from './pin.jsx';
 import { getSessionKey, setSessionKey, makeBackup, isEncryptedBackup, openBackup, checkPin } from './secure.js';
 import * as drive from './drive.js';
 import { todayStr } from './lib.js';
-import { isNative, nativeShare } from './native.jsx';
+import { isNative, nativeShare, nativeSave } from './native.jsx';
 
 const DAY = 864e5;
 export const REMIND_DAYS = 3;
@@ -41,9 +41,12 @@ export async function shareBackup(nav, state, setSettings, mode = 'share') {
   const file = new File([text], name, { type: 'application/json' });
   try {
     if (isNative) {
-      await nativeShare(name, text);
+      if (mode === 'download') await nativeSave(name, text, 'application/json');
+      else await nativeShare(name, text);
     } else if (mode === 'share' && navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'Backup Celengan', text: 'Backup terenkripsi Celengan' });
+      // the PIN step can use up the tap's permission to share: fall back to a normal download
+      try { await navigator.share({ files: [file], title: 'Backup Celengan', text: 'Backup terenkripsi Celengan' }); }
+      catch (e) { if (e?.name === 'AbortError') throw e; downloadFile(file, name); }
     } else {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(file);
@@ -239,7 +242,7 @@ export function BackupPage() {
         {d.enabled && <span className="pill good">Terhubung</span>}
       </div>
       {isNative ? (
-        <div className="card pad"><p className="small muted">Backup otomatis Google Drive hanya tersedia di versi web (thurzen.github.io/celengan). Di aplikasi Android, pakai <b>Bagikan backup</b> lalu pilih Google Drive.</p></div>
+        <NativeDrive />
       ) : d.enabled ? (
         <>
           <div className="card pad">
@@ -370,5 +373,67 @@ function RestoreChoice({ st, current, dispatch }) {
         <small className="muted">{empty ? 'Isi HP ini dengan data dari backup.' : 'Data di HP ini diganti dengan backup. Salinan pengaman tetap disimpan.'}</small>
       </button>
     </div>
+  );
+}
+
+function downloadFile(file, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+// Android app: Google blocks its sign-in window inside apps, so Drive backup goes through the user's own
+// Google Sheets server instead (it keeps the data file in the "Celengan Sync" folder of their Drive).
+function NativeDrive() {
+  const { state, setSettings } = useStore();
+  const nav = useNav();
+  const [busy, setBusy] = useState(false);
+  const cfg = state.settings.sheets || {};
+  const connected = !!(cfg.url && cfg.token);
+  const openSheets = () => import('./sheets.jsx').then(({ SheetsPage }) => nav.page(() => <SheetsPage />));
+  const now = async () => {
+    setBusy(true);
+    try {
+      const { pushToSheets } = await import('./sheets.jsx');
+      await pushToSheets(state, setSettings);
+      setSettings({ lastBackup: Date.now() });
+      toast('Tersimpan di Google Drive (folder Celengan Sync) ✓');
+    } catch (e) {
+      toast('Gagal: ' + (e?.message || e));
+    }
+    setBusy(false);
+  };
+  if (!connected)
+    return (
+      <div className="card pad">
+        <p className="small muted">Di aplikasi Android, backup ke Google Drive lewat <b>server Google Sheets</b> milikmu sendiri: datanya disimpan di folder <b>Celengan Sync</b> di Drive, dan otomatis diperbarui setiap ada perubahan.</p>
+        <button className="btn primary wide mt8" onClick={openSheets}><Cloud size={17} /> Hubungkan Google Sheets</button>
+      </div>
+    );
+  return (
+    <>
+      <div className="card pad">
+        <div className="kv" style={{ borderTop: 0, paddingTop: 0 }}>
+          <div><span>Tersimpan terakhir</span><b>{ago(cfg.lastPush)}</b></div>
+          <div><span>Lokasi</span><b>Drive → Celengan Sync</b></div>
+          <div><span>Otomatis</span><b>{cfg.auto !== false ? 'Setiap ada perubahan' : 'Mati'}</b></div>
+        </div>
+      </div>
+      <div className="card list">
+        <button className="cat-row" disabled={busy} onClick={now}>
+          <CloudUpload size={18} />
+          <div className="grow"><div className="strong">{busy ? 'Menyimpan…' : 'Backup ke Drive sekarang'}</div><small className="muted">Lewat server Google Sheets</small></div>
+        </button>
+        <button className="cat-row" onClick={openSheets}>
+          <CloudDownload size={18} />
+          <div className="grow"><div className="strong">Pulihkan / atur sinkron</div><small className="muted">Ambil data dari Drive, atau ubah pengaturan</small></div>
+          <ChevronRight size={16} className="muted" />
+        </button>
+      </div>
+    </>
   );
 }

@@ -243,7 +243,22 @@ export function useNativeActions(handle) {
 }
 
 // share a text file through the Android share sheet
-export const nativeShare = (name, content, mime = 'application/json') => Native.shareFile({ name, content, mime });
+export const nativeShare = (name, content, mime = 'application/json') => Native.shareFile({ name, ...payload(content), mime });
+
+// text or binary (ArrayBuffer / Uint8Array / Blob) → what the plugin expects
+function payload(data) {
+  if (typeof data === 'string') return { content: data };
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return { base64: btoa(bin) };
+}
+// save into the phone's Download/Celengan folder; returns where it went
+export async function nativeSave(name, data, mime = 'application/octet-stream') {
+  const r = await Native.saveDownload({ name, mime, ...payload(data) });
+  toast(r.shared ? 'Pilih tempat menyimpan file' : 'Tersimpan di ' + r.path);
+  return r;
+}
 
 // images / PDFs shared to the Android app → File objects
 export async function takeNativeShared() {

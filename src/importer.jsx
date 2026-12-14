@@ -1,3 +1,4 @@
+import { isNative, nativeSave } from './native.jsx';
 // Import / export with Excel (.xlsx) and CSV, so data can be prepared on a computer.
 import { useState } from 'react';
 import { FileSpreadsheet, Download, Upload, Check, AlertTriangle } from 'lucide-react';
@@ -66,6 +67,11 @@ async function workbook(sheets, guide) {
 }
 
 async function saveFile(name, data, type) {
+  // Android app: straight into Download/Celengan (the in-app browser ignores download links)
+  if (isNative) {
+    try { await nativeSave(name, data, type); } catch (e) { toast('Gagal menyimpan: ' + (e?.message || e)); }
+    return;
+  }
   const file = new File([data], name, { type });
   // on phones the share sheet lets you send it to WhatsApp, Telegram, Drive…; elsewhere it downloads
   if (navigator.canShare?.({ files: [file] }) && /Android|iPhone|iPad/.test(navigator.userAgent)) {
