@@ -25,7 +25,7 @@ export function milestonesFor(p) {
   const add = (key, at, chip, title, body) => list.push({ key: `${p.id}:${key}`, pass: p.id, at: at.getTime(), chip, title, body });
   if (p.kind === 'flight') {
     add('checkin', new Date(t - 24 * H), 'Check-in online', `Check-in online dibuka · ${L}`, `Penerbangan${R} besok jam ${p.boarding || ''}. Check-in sekarang di aplikasi maskapai supaya dapat kursi.`);
-    add('leave', new Date(t - 3 * H), 'Ke bandara', `Saatnya berangkat ke bandara`, `${L}${R} boarding jam ${p.boarding || ''}. Siapkan KTP/paspor${p.ref ? ', kode booking ' + p.ref : ''}.`);
+    add('leave', new Date(t - 3 * H), 'Ke bandara', `Saatnya berangkat ke bandara`, `${L}${R} berangkat jam ${p.boarding || ''}. Siapkan KTP/paspor${p.ref ? ', kode booking ' + p.ref : ''}.`);
     add('gate', new Date(t - 1 * H), 'Masuk gate', `1 jam lagi boarding`, `${L}${p.gate ? ' · gate ' + p.gate : ''}${p.seat ? ' · kursi ' + p.seat : ''}. Buka tiket di Celengan untuk kodenya.`);
     add('board', t, 'Boarding', `Boarding sekarang · ${L}`, `Tunjukkan kode di Celengan → Tiket.`);
   } else if (p.kind === 'train') {

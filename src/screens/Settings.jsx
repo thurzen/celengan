@@ -24,7 +24,7 @@ import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 import { checkAndUpdate, currentVersion } from '../updater.js';
 
-export const VERSION = '4.3.1';
+export const VERSION = '4.4';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -323,6 +323,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['4.4', ['Impor e-tiket lebih pintar: tiket pesawat Traveloka/Tiket.com terbaca lengkap (maskapai, nomor penerbangan, bandara dan terminal, jam berangkat dan tiba, kode PNR, semua penumpang, bagasi)', 'Voucher hotel terbaca lengkap: nama hotel, alamat, check-in dan check-out, jumlah malam, tipe kamar, tamu, permintaan khusus, telepon hotel', 'Tiket pulang-pergi diberi judul "Pulang ke …"', 'Impor tiket yang sama dua kali tidak lagi membuat duplikat']],
   ['4.3.1', ['Perbaikan: Backup sekarang, Bagikan, dan Unduh backup gagal dengan pesan "Maximum call stack size exceeded" saat data sudah besar (foto kartu, gambar tiket)']],
   ['4.3', ['Perbaikan APK: Ekspor ke Excel, template, dan Unduh backup kini tersimpan di folder Download/Celengan', 'APK: backup Google Drive lewat server Google Sheets (folder Celengan Sync), tanpa jendela login Google', 'Web: kalau bagikan backup gagal, otomatis diunduh']],
   ['4.2', ['Utang & Piutang: pinjam ke siapa, berapa, berapa kali cicil, jatuh tempo, jaminan, catatan', 'Hitung otomatis per cicilan, total bunga, dan tanggal lunas (tanpa bunga, flat per bulan, atau anuitas per tahun)', 'Jadwal cicilan lengkap, tombol Bayar / Terima yang bisa ikut tercatat sebagai transaksi', 'Sisa utang dan piutang masuk ke Kekayaan bersih, cicilan yang dekat jatuh tempo diingatkan', 'Ada di menu Uang → Utang dan tombol + → Catat utang / piutang']],

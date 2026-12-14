@@ -132,6 +132,28 @@ function allDates(t) {
   return out;
 }
 
+// passenger names from numbered rows ("1 . ANDI FATHUR RAHMAN") or "Mr/Mrs NAME" lines
+function paxNames(lines) {
+  const out = [];
+  for (const l of lines) {
+    const m = l.match(/^\d{1,2}\s*\.?\s+(?:(?:MR|MRS|MS|MISS|TN|NY|NN)\.?\s+)?([A-Z][A-Z .'-]{3,40})$/);
+    if (m && !/BAGGAGE|KG|ADULT|CHILD|ROUTE|FLIGHT/.test(m[1])) out.push(m[1].trim().replace(/\s+/g, ' '));
+  }
+  return out;
+}
+// a table whose header mentions `re`: map the first data row's columns by header name
+function tableRow(lines, re) {
+  for (let i = 0; i < lines.length - 1; i++) {
+    const head = lines[i].split(/\s{2,}/);
+    if (head.length < 3 || !head.some((h) => re.test(h))) continue;
+    const cells = lines[i + 1].split(/\s{2,}/);
+    if (cells.length < 3) continue;
+    const at = (rx) => { const k = head.findIndex((h) => rx.test(h)); return k >= 0 ? (cells[k] || '').trim() : ''; };
+    return { room: at(/room|kamar/i), guest: at(/^guest\(?s?\)?$|guest\s*name|nama\s*tamu|^tamu$/i), per: at(/per\s*room|adult|dewasa/i) };
+  }
+  return {};
+}
+
 export function kindOf(t) {
   if (/check-?\s?in.*check-?\s?out|agoda|hotel|resort|villa|homestay|guest\s?house|\bmalam\b|night\(s\)|nights|tipe kamar|room type/is.test(t) && !/boarding pass|penerbangan|flight no/i.test(t)) return 'hotel';
   // trains first: KAI also calls its ticket a "boarding pass"
@@ -150,16 +172,44 @@ export function parseTicketText(text) {
   const holder = grab(flat, /(?:penumpang|passenger|nama\s*(?:penumpang|tamu|pemesan)?|guest\s*name|tamu|name)\s*[:]?\s*(?:\d\.\s*)?((?:MR|MRS|MS|MISS|TN|NY|NN|SDR|SDRI)\.?\s+)?([A-Z][A-Za-z .'-]{2,40}?)(?=\s{2,}|\s(?:\d|dewasa|adult|anak|child|kursi|seat|tipe|no\b)|$)/i, 2);
   const d = allDates(t).filter((x) => x >= todayStr()).sort()[0] || allDates(t)[0] || '';
   const hm = times(flat);
+  const lines = t.split('\n').map((l) => l.trim()).filter(Boolean);
   const base = { kind, ref, holder: holder.slice(0, 40), date: d };
   if (kind === 'flight') {
+    // airports: "City (CGK)" on any ticket, so unknown airports still work; the fixed list is a fallback
+    const named = [...t.matchAll(/([A-Za-z][A-Za-z .'-]{1,40}?)\s*\(([A-Z]{3})\)/g)].map((m) => ({ city: m[1].trim(), code: m[2] }));
+    const known = [...flat.matchAll(/\b([A-Z]{3})\b/g)].map((m) => m[1]).filter((c) => AIRPORTS[c]).map((code) => ({ city: AIRPORTS[code], code }));
+    const stops = (named.length >= 2 ? named : [...named, ...known]).filter((x, i, arr) => arr.findIndex((y) => y.code === x.code) === i);
+    const from = stops[0], to = stops[1];
     const air = AIRLINES.find(([re]) => re.test(flat));
-    const fn = flat.match(new RegExp(`\\b(${CODES})\\s?-?(\\d{1,4})\\b`));
-    const codes = [...flat.matchAll(/\b([A-Z]{3})\b/g)].map((m) => m[1]).filter((c) => AIRPORTS[c]);
-    const from = codes[0] || '', to = codes.find((c) => c !== from) || '';
-    return { ...base, carrier: air?.[1] || (fn ? fn[1] : ''), number: fn ? `${fn[1]} ${fn[2]}` : '', from, to, fromCity: AIRPORTS[from] || '', toCity: AIRPORTS[to] || '',
-      boarding: grab(flat, /boarding\s*(?:time)?\s*[:]?\s*(\d{1,2}[:.]\d{2})/i).replace('.', ':') || hm[0] || '',
+    // flight number like MF-8674, GA 404, QZ7510 (a 2-character airline code, then 2-4 digits)
+    const fnLine = lines.find((l) => /^\s*([A-Z]{2}|[A-Z]\d|\d[A-Z])\s?-?\s?\d{2,4}\s*$/.test(l));
+    const fn = (fnLine || flat).match(new RegExp(`\\b(${CODES}|[A-Z]{2}|[A-Z]\\d|\\d[A-Z])\\s?-\\s?(\\d{2,4})\\b|\\b(${CODES})\\s?(\\d{2,4})\\b`));
+    const fnCode = fn ? fn[1] || fn[3] : '', fnNum = fn ? fn[2] || fn[4] : '';
+    // the airline name usually sits on the line just above the flight number
+    const fi = fnLine ? lines.indexOf(fnLine) : -1;
+    const above = fi > 0 ? lines[fi - 1] : '';
+    const carrier = air?.[1] || (/^[A-Za-z][A-Za-z .&'-]{2,30}$/.test(above) && !/flight|ticket|tiket|departure|return|pergi|pulang/i.test(above) ? above : '') || fnCode;
+    // departure / arrival time: the times on or next to each airport line
+    const timeNear = (code) => {
+      const i = lines.findIndex((l) => l.includes('(' + code + ')'));
+      if (i < 0) return '';
+      for (const j of [i, i - 1, i - 2, i + 1]) { const m = (lines[j] || '').match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/); if (m) return m[1].padStart(2, '0') + ':' + m[2]; }
+      return '';
+    };
+    const terminal = (code) => { const i = lines.findIndex((l) => l.includes('(' + code + ')')); const near = [lines[i], lines[i + 1], lines[i + 2]].join(' '); const m = near.match(/terminal\s*([0-9A-Z]{1,2})\b/i); return m ? 'T' + m[1] : ''; };
+    const dep = from ? timeNear(from.code) : hm[0] || '';
+    const arr = to ? timeNear(to.code) : '';
+    const nextDay = to && /\b\d{1,2}\s+[A-Za-z]{3}\b/.test(lines[lines.findIndex((l) => l.includes('(' + to.code + ')')) - 1] || '');
+    // the airline's own booking code (PNR) is what check-in staff ask for; keep the platform ID in the note
+    const pnr = grab(flat, /(?:\bPNR\b\)?|airline\s*booking\s*code(?:\s*\(PNR\))?|kode\s*booking\s*maskapai|booking\s*code|kode\s*booking)\s*[:#]?\s*([A-Z0-9]{6})\b/i);
+    const platformId = grab(flat, /(traveloka|tiket\.com|agoda|trip\.com|pegipegi)\s*booking\s*id\s*[:#]?\s*(\d{6,14})/i, 2);
+    const pax = paxNames(lines);
+    const notes = [platformId && grab(flat, /(traveloka|tiket\.com|agoda|trip\.com|pegipegi)/i) + ' ID ' + platformId, pax.length > 1 && 'Penumpang: ' + pax.join(', '), /\d+\s*x\s*\d+\s*kg/i.test(flat) && 'Bagasi ' + grab(flat, /(\d+\s*x\s*\d+\s*KG)/i)].filter(Boolean);
+    return { ...base, ref: pnr || ref, holder: pax[0] || (holder !== 'Details' ? holder : ''), carrier: carrier.trim(), number: fnNum ? `${fnCode} ${fnNum}` : '',
+      from: from?.code || '', to: to?.code || '', fromCity: [from?.city || AIRPORTS[from?.code] || '', from && terminal(from.code)].filter(Boolean).join(' · '), toCity: [to?.city || AIRPORTS[to?.code] || '', to && terminal(to.code)].filter(Boolean).join(' · '),
+      boarding: grab(flat, /boarding\s*(?:time)?\s*[:]?\s*(\d{1,2}[:.]\d{2})/i).replace('.', ':') || dep, arrive: arr ? arr + (nextDay ? ' (+1)' : '') : '',
       seat: grab(flat, /(?:seat|kursi|tempat duduk)\s*(?:no\.?)?\s*[:#]?\s*(\d{1,2}[A-K])\b/i), gate: grab(flat, /\bgate\s*[:#]?\s*([A-Z]?\d{1,3}[A-Z]?)\b/i),
-      klass: grab(flat, /\b(ekonomi|economy|bisnis|business|first|premium economy|kelas utama)\b/i), title: from && to ? `${AIRPORTS[to] || to}` : '' };
+      klass: grab(flat, /\b(ekonomi|economy|bisnis|business|first|premium economy|kelas utama)\b/i), title: to ? (/\b(return flight|penerbangan pulang|kepulangan)\b/i.test(lines.slice(0, 8).join(' ')) ? 'Pulang ke ' : '') + (to.city || to.code) : '', note: notes.join(' · ') };
   }
   if (kind === 'train') {
     const stations = [...flat.matchAll(/\b([A-Z]{2,3})\b/g)].map((m) => m[1]).filter((c) => STATIONS[c]);
@@ -169,13 +219,35 @@ export function parseTicketText(text) {
       seat: grab(flat, /(?:kursi|seat)\s*[:]?\s*(\d{1,2}\s?[A-E])\b/i), boarding: hm[0] || '', title: STATIONS[to] || to || '' };
   }
   if (kind === 'hotel') {
-    const name = grab(t, /^(.*\b(?:hotel|resort|villa|inn|residence|suites?|homestay|hostel|lodge|apartment)\b.*)$/im).slice(0, 60);
-    const address = grab(t, /^(.*\b(?:jl\.?|jalan|street|st\.|road|rd\.)\s.*)$/im).slice(0, 90);
-    const checkin = datesAfter(flat, /check-?\s?in/i) || d;
-    const checkout = datesAfter(flat, /check-?\s?out/i);
-    return { ...base, kind: 'hotel', title: name || 'Hotel', venue: name, address, date: checkin, until: checkout,
-      boarding: grab(flat, /check-?\s?in[^0-9]{0,40}(?:dari|from|mulai|after)?\s*(\d{1,2}[:.]\d{2})/i).replace('.', ':') || '14:00',
-      nights: grab(flat, /(\d{1,2})\s*(?:malam|night)/i), room: grab(flat, /(?:tipe kamar|room type|kamar|room)\s*[:]?\s*([A-Za-z][A-Za-z0-9 ,+-]{3,40}?)(?=\s{2,}|\s(?:\d|untuk|for|tamu|guest)|$)/i), guests: grab(flat, /(\d{1,2})\s*(?:tamu|guest|dewasa|adult)/i) };
+    const bad = /voucher|booking|confirmation|konfirmasi|policy|kebijakan|room name|tipe kamar|special|important|cancel|refund|reschedule|guest|includes/i;
+    const name = (lines.find((l) => /\b(hotel|resort|villa|inn|residence|suites?|homestay|hostel|lodge|apartment|hostel|guest\s*house|kempinski|marriott|hilton|hyatt|accor|ibis|novotel|aston|swiss-?belhotel|fave|favehotel|harris|santika|grand)\b/i.test(l) && !bad.test(l) && l.length < 70) || '').replace(/[★☆*]+/g, '').trim();
+    const ni = lines.indexOf(lines.find((l) => l.replace(/[★☆*]+/g, '').trim() === name));
+    const addrRe = /\b(jl\.?|jalan|street|st\.|road|rd\.|avenue|ave\.?|district|kecamatan|kabupaten|kota|no\.\s?\d|blok|\d{5})\b/i;
+    const address = (ni >= 0 && addrRe.test(lines[ni + 1] || '') ? lines[ni + 1] : lines.find((l) => addrRe.test(l) && l.length < 120 && !bad.test(l)) || '').slice(0, 110);
+    // check-in / check-out: the date (and time) right under or after each label, skipping sentences that only mention it
+    const stay = (re) => {
+      for (let i = 0; i < lines.length; i++) {
+        if (!re.test(lines[i]) || lines[i].length > 40) continue;
+        const chunk = [lines[i].replace(re, ''), lines[i + 1] || '', lines[i + 2] || ''].join(' \n');
+        const dd = findDate(chunk);
+        if (dd && dd[0]) { const tm = chunk.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/); return { date: dd[0], time: tm ? tm[1].padStart(2, '0') + ':' + tm[2] : '' }; }
+      }
+      return { date: '', time: '' };
+    };
+    const cin = stay(/check-?\s?in\b/i), cout = stay(/check-?\s?out\b/i);
+    const checkin = cin.date || d;
+    const checkout = cout.date && cout.date > checkin ? cout.date : '';
+    const nights = grab(flat, /(\d{1,2})\s*(?:malam|night)/i) || (checkin && checkout ? String(Math.round((new Date(checkout) - new Date(checkin)) / 864e5)) : '');
+    // the booking table: header row, then one row per room, columns separated by wide gaps
+    const row = tableRow(lines, /room|kamar/i);
+    const room = row.room || grab(flat, /(?:tipe kamar|room type)\s*[:]?\s*([A-Za-z][A-Za-z0-9 ,+-]{3,50}?)(?=\s{2,}|$)/i);
+    const guests = grab(row.per || flat, /(\d{1,2})\s*(?:tamu|guest|dewasa|adult)/i);
+    const special = grab(t, /special\s*request\s*\n\s*([^\n]{3,90})/i);
+    const phone = grab(flat, /(?:phone|telepon|telp)\s*[:]?\s*(\+?\d[\d -]{6,18}\d)/i) || grab(flat, /(\+\d{8,15})\s*phone/i);
+    const platformId = grab(flat, /\b(?:booking\s*id|no\.?\s*booking|nomor\s*pesanan)\s*[:#]?\s*(\d{6,14})/i);
+    const notes = [special && 'Permintaan: ' + special, cout.time && 'Check-out ' + cout.time, phone && 'Telp hotel ' + phone, grab(flat, /itinerary\s*id\s*[:#]?\s*(\d{6,16})/i) && 'Itinerary ' + grab(flat, /itinerary\s*id\s*[:#]?\s*(\d{6,16})/i)].filter(Boolean);
+    return { ...base, kind: 'hotel', title: name || 'Hotel', venue: name, address, date: checkin, until: checkout, boarding: cin.time || grab(flat, /check-?\s?in[^0-9]{0,40}(?:dari|from|mulai|after)?\s*(\d{1,2}[:.]\d{2})/i).replace('.', ':') || '14:00',
+      nights, room, guests, ref: platformId || ref, holder: row.guest || holder, note: notes.join(' · ') };
   }
   if (kind === 'movie') return { ...base, venue: grab(t, /^(.*\b(?:xxi|cgv|cinepolis|cinema)\b.*)$/im).slice(0, 50), boarding: hm[0] || '', studio: grab(flat, /studio\s*[:]?\s*(\w{1,3})/i), seat: grab(flat, /(?:kursi|seat)\s*[:]?\s*([A-Z]\d{1,2}(?:\s*,\s*[A-Z]\d{1,2})*)/i), title: '' };
   return { ...base, venue: grab(flat, /(?:venue|lokasi|tempat|location)\s*[:]?\s*([A-Za-z0-9][^:]{3,50}?)(?=\s{2,}|\s(?:tanggal|date|jam|gate)|$)/i), boarding: hm[0] || '', gate: grab(flat, /\b(?:gate|pintu)\s*[:#]?\s*(\w{1,5})/i), section: grab(flat, /\b(?:cat(?:egory)?|kategori|tribun|section|zona|zone)\s*[:#]?\s*([A-Za-z0-9 ]{1,15}?)(?=\s{2,}|$|\s[A-Z][a-z])/i), seat: grab(flat, /(?:kursi|seat)\s*[:]?\s*([A-Za-z0-9 ,-]{1,15})/i), title: grab(t, /^(.{6,60})$/m) };
@@ -198,7 +270,7 @@ export function icsFor(p, milestones = []) {
   const startMs = new Date(p.date + 'T' + (p.boarding || '09:00')).getTime();
   const alarms = milestones.filter((m) => m.at < startMs).map((m) => `BEGIN:VALARM\nTRIGGER:-PT${Math.round((startMs - m.at) / 6e4)}M\nACTION:DISPLAY\nDESCRIPTION:${m.title.replace(/[\n,;]/g, ' ')}\nEND:VALARM\n`);
   const alarm = alarms.join('') || 'BEGIN:VALARM\nTRIGGER:-PT2H\nACTION:DISPLAY\nDESCRIPTION:Pengingat\nEND:VALARM\n';
-  const loc = p.kind === 'flight' ? `Bandara ${p.fromCity || p.from || ''}` : p.kind === 'train' ? `Stasiun ${p.fromCity || p.from || ''}` : p.address || p.venue || '';
+  const loc = p.kind === 'flight' ? `Bandara ${(p.fromCity || '').split(' · ')[0] || p.from || ''}` : p.kind === 'train' ? `Stasiun ${p.fromCity || p.from || ''}` : p.address || p.venue || '';
   return `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Celengan//Tiket//ID\nBEGIN:VEVENT\nUID:${p.id}@celengan\nDTSTAMP:${stamp(todayStr(), '00:00')}\nDTSTART:${start}\nDTEND:${endDate}\nSUMMARY:${what.replace(/\n/g, ' ')}\nLOCATION:${loc}\nDESCRIPTION:${desc}\n${alarm}END:VEVENT\nEND:VCALENDAR\n`;
 }
 function addHours(hhmm, h) {

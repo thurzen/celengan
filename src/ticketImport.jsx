@@ -73,12 +73,20 @@ function TicketReading({ files }) {
         }
         if (!alive) return;
         navigator.vibrate?.([10, 40, 10]);
-        const { PassEditor } = await import('./screens/Passes.jsx');
+        const { PassEditor, PassDetail } = await import('./screens/Passes.jsx');
         nav.close();
-        if (drafts.length === 1) setTimeout(() => nav.sheet(() => <PassEditor pass={drafts[0]} draft />, { tall: true }), 380);
+        // the same ticket imported again (same kind, date, booking code and flight/venue) is not added twice
+        const key = (p) => [p.kind, p.date, String(p.ref || '').toUpperCase(), String(p.number || p.venue || '').toUpperCase()].join('|');
+        const have = new Map((state.passes || []).map((p) => [key(p), p]));
+        const fresh = drafts.filter((d) => !have.has(key(d)) || !d.ref);
+        const skipped = drafts.length - fresh.length;
+        if (drafts.length === 1 && !fresh.length) {
+          toast('Tiket ini sudah ada di Dompet');
+          setTimeout(() => nav.page(() => <PassDetail id={have.get(key(drafts[0])).id} />), 380);
+        } else if (drafts.length === 1) setTimeout(() => nav.sheet(() => <PassEditor pass={drafts[0]} draft />, { tall: true }), 380);
         else {
-          drafts.forEach((d) => upsert('passes', { ...d, title: d.title || d.venue || d.carrier || 'Tiket' }));
-          toast(`${drafts.length} tiket ditambahkan, periksa di Tiket`);
+          fresh.forEach((d) => upsert('passes', { ...d, title: d.title || d.venue || d.carrier || 'Tiket' }));
+          toast(fresh.length ? `${fresh.length} tiket ditambahkan${skipped ? `, ${skipped} sudah ada` : ''}` : 'Semua tiket ini sudah ada di Dompet');
         }
       } catch (e) {
         if (!alive) return;

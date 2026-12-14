@@ -24,7 +24,7 @@ const COLORS = ['#1f4fa8', '#0b6e99', '#bf4f16', '#b3122e', '#7a2fbf', '#123d2c'
 
 // fields per kind: [key, label, placeholder, width]
 const FIELDS = {
-  flight: [['carrier', 'Maskapai', 'Garuda Indonesia'], ['from', 'Dari (kode)', 'CGK', 'half'], ['to', 'Ke (kode)', 'DPS', 'half'], ['fromCity', 'Kota asal', 'Jakarta', 'half'], ['toCity', 'Kota tujuan', 'Denpasar', 'half'], ['number', 'No. penerbangan', 'GA 404', 'half'], ['seat', 'Kursi', '12A', 'half'], ['gate', 'Gate', 'B3', 'half'], ['boarding', 'Boarding (jam)', '06:15', 'half'], ['klass', 'Kelas', 'Ekonomi', 'half'], ['ref', 'Kode booking', 'XK7Q2P', 'half'], ['holder', 'Nama penumpang', 'Sesuai tiket']],
+  flight: [['carrier', 'Maskapai', 'Garuda Indonesia'], ['from', 'Dari (kode)', 'CGK', 'half'], ['to', 'Ke (kode)', 'DPS', 'half'], ['fromCity', 'Kota asal', 'Jakarta', 'half'], ['toCity', 'Kota tujuan', 'Denpasar', 'half'], ['number', 'No. penerbangan', 'GA 404', 'half'], ['seat', 'Kursi', '12A', 'half'], ['gate', 'Gate', 'B3', 'half'], ['boarding', 'Berangkat (jam)', '06:15', 'half'], ['arrive', 'Tiba (jam)', '09:05', 'half'], ['klass', 'Kelas', 'Ekonomi', 'half'], ['ref', 'Kode booking', 'XK7Q2P', 'half'], ['holder', 'Nama penumpang', 'Sesuai tiket']],
   train: [['carrier', 'Operator', 'KAI'], ['from', 'Dari (kode)', 'GMR', 'half'], ['to', 'Ke (kode)', 'BD', 'half'], ['fromCity', 'Stasiun asal', 'Gambir', 'half'], ['toCity', 'Stasiun tujuan', 'Bandung', 'half'], ['number', 'Kereta', 'Argo Parahyangan', 'half'], ['coach', 'Gerbong', 'EKS 2', 'half'], ['seat', 'Kursi', '8C', 'half'], ['boarding', 'Berangkat (jam)', '07:10', 'half'], ['ref', 'Kode booking', 'ABC1234', 'half'], ['holder', 'Nama penumpang', 'Sesuai tiket', 'half']],
   event: [['venue', 'Tempat', 'GBK, Jakarta'], ['boarding', 'Jam', '19:00', 'half'], ['gate', 'Pintu', 'Gate 5', 'half'], ['section', 'Seksi / tribun', 'CAT 1', 'half'], ['seat', 'Kursi', 'Row F, 12', 'half'], ['ref', 'Kode pesanan', '', 'half'], ['holder', 'Nama', '', 'half']],
   movie: [['venue', 'Bioskop', 'XXI Grand Indonesia'], ['boarding', 'Jam tayang', '19:30', 'half'], ['studio', 'Studio', '5', 'half'], ['seat', 'Kursi', 'F12, F13', 'half'], ['ref', 'Kode booking', '', 'half']],
@@ -146,7 +146,7 @@ function Face({ p, compact }) {
 function gridFor(p) {
   const d = p.date ? fmtDate(p.date, true) : '';
   switch (p.kind) {
-    case 'flight': return [['Tanggal', d], ['Boarding', p.boarding], ['Gate', p.gate], ['Kursi', p.seat], ['Penerbangan', p.number], ['Kelas', p.klass], ['Penumpang', p.holder], ['Booking', p.ref]];
+    case 'flight': return [['Tanggal', d], ['Berangkat', p.boarding], ['Tiba', p.arrive], ['Gate', p.gate], ['Kursi', p.seat], ['Penerbangan', p.number], ['Kelas', p.klass], ['Penumpang', p.holder], ['Booking', p.ref]];
     case 'train': return [['Tanggal', d], ['Berangkat', p.boarding], ['Kereta', p.number], ['Gerbong', p.coach], ['Kursi', p.seat], ['Booking', p.ref], ['Penumpang', p.holder]];
     case 'event': return [['Tanggal', d], ['Jam', p.boarding], ['Pintu', p.gate], ['Seksi', p.section], ['Kursi', p.seat], ['Nama', p.holder]];
     case 'movie': return [['Tanggal', d], ['Jam', p.boarding], ['Studio', p.studio], ['Kursi', p.seat], ['Booking', p.ref]];
@@ -283,7 +283,7 @@ export function PassDetail({ id }) {
   );
 }
 
-const placeOf = (p) => (p.kind === 'flight' ? (p.from ? `Bandara ${p.from} ${p.fromCity || ''}` : '') : p.kind === 'train' ? (p.fromCity || p.from ? `Stasiun ${p.fromCity || p.from}` : '') : [p.venue, p.address].filter(Boolean).join(', '));
+const placeOf = (p) => (p.kind === 'flight' ? (p.from ? `Bandara ${p.from} ${(p.fromCity || '').split(' · ')[0]}` : '') : p.kind === 'train' ? (p.fromCity || p.from ? `Stasiun ${p.fromCity || p.from}` : '') : [p.venue, p.address].filter(Boolean).join(', '));
 function addToCalendar(p) {
   const blob = new Blob([icsFor(p, milestonesFor(p))], { type: 'text/calendar' });
   const url = URL.createObjectURL(blob);
@@ -338,7 +338,8 @@ function TripInfo({ p }) {
       <div className="info-big"><b className="big">{p.from || '—'} → {p.to || '—'}</b><small className="muted">{[p.fromCity, p.toCity].filter(Boolean).join(' ke ')}</small></div>
       <div className="info-list">
         <Row k="Tanggal" v={p.date ? fmtDate(p.date, true) : '—'} sub={d == null ? null : d < 0 ? 'sudah lewat' : d === 0 ? 'hari ini' : d + ' hari lagi'} />
-        {p.boarding && <Row k={flight ? 'Boarding' : 'Berangkat'} v={p.boarding} />}
+        {p.boarding && <Row k="Berangkat" v={p.boarding} />}
+        {p.arrive && <Row k="Tiba" v={p.arrive} />}
         {p.number && <Row k={flight ? 'Penerbangan' : 'Kereta'} v={p.number} />}
         {p.seat && <Row k="Kursi" v={p.seat} />}
         {p.ref && <Row k="Kode booking" v={p.ref} />}
