@@ -19,8 +19,10 @@ export function SearchFab({ go, actions }) {
     if (!open) return;
     const t = setTimeout(() => input.current?.focus(), 260); // after the grow animation
     const esc = (e) => e.key === 'Escape' && close();
+    const onBack = (e) => { if (e.defaultPrevented) return; e.preventDefault(); close(); };
     window.addEventListener('keydown', esc);
-    return () => { clearTimeout(t); window.removeEventListener('keydown', esc); };
+    window.addEventListener('celengan:back', onBack);
+    return () => { clearTimeout(t); window.removeEventListener('keydown', esc); window.removeEventListener('celengan:back', onBack); };
   }, [open]);
   const close = () => { setOpen(false); setQ(''); input.current?.blur(); };
   const run = (fn) => { navigator.vibrate?.(6); close(); setTimeout(fn, 180); };

@@ -12,6 +12,15 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CelenganPlugin.class);
         super.onCreate(savedInstanceState);
         handle(getIntent(), false);
+        // Back (button or edge swipe) never closes the app: the web side closes the top sheet/page,
+        // then menus, then returns to Beranda. Leaving the app is only via home / swipe up.
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (getBridge() == null || getBridge().getWebView() == null) return;
+                getBridge().getWebView().evaluateJavascript("window.__celenganBack ? window.__celenganBack() : history.back()", null);
+            }
+        });
     }
 
     @Override

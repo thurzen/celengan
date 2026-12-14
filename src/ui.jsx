@@ -10,13 +10,31 @@ export const useNav = () => useContext(NavCtx);
 
 export const DUR = 460; // iOS-like transition length (ms)
 
+// Back with no page or sheet open: open menus close first ('celengan:back', cancelable), then the app
+// returns to Beranda ('celengan:back-root'). On Beranda nothing happens: only home / swipe up leaves.
+function backAtRoot() {
+  const e = new Event('celengan:back', { cancelable: true });
+  window.dispatchEvent(e);
+  if (!e.defaultPrevented) window.dispatchEvent(new Event('celengan:back-root'));
+}
+
 export function NavProvider({ children }) {
   const [stack, setStack] = useState([]);
   const depth = useRef(0);
 
   useEffect(() => {
+    // a guard entry under the app, so the browser's back at the top level stays in the app
+    if (!history.state?.guard && !(history.state?.d > 0)) {
+      history.replaceState({ d: 0 }, '');
+      history.pushState({ d: 0, guard: 1 }, '');
+    }
     const onPop = () => {
-      if (depth.current <= 0) return;
+      if (depth.current <= 0) {
+        if (history.state?.guard) return;
+        backAtRoot();
+        history.pushState({ d: 0, guard: 1 }, '');
+        return;
+      }
       // history.go(-n) fires a single popstate: close every layer above the new depth
       const target = Math.min(depth.current - 1, Math.max(0, history.state?.d ?? 0));
       const n = depth.current - target;
@@ -29,7 +47,9 @@ export function NavProvider({ children }) {
       });
     };
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    // Android back (APK): close the top layer, otherwise let the app step back; never exit
+    window.__celenganBack = () => { if (depth.current > 0) history.back(); else backAtRoot(); };
+    return () => { window.removeEventListener('popstate', onPop); delete window.__celenganBack; };
   }, []);
 
   // tell CSS what sits on top, so the layer underneath can sink back (iOS card modal)

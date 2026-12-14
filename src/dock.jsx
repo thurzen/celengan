@@ -102,6 +102,12 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
   const pill = useRef(null), lens = useRef(null), slots = useRef([]);
   const [mini, setMini] = useState(false);
   const [menu, setMenu] = useState(null); // 'money' | 'add'
+  useEffect(() => {
+    if (!menu) return;
+    const onBack = (e) => { if (e.defaultPrevented) return; e.preventDefault(); setMenu(null); };
+    window.addEventListener('celengan:back', onBack);
+    return () => window.removeEventListener('celengan:back', onBack);
+  }, [menu]);
   const [map, setMap] = useState(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const active = slotOf(tab);

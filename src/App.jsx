@@ -83,6 +83,21 @@ export default function App() {
   }, [s.theme, s.accent, s.colorAmounts]);
 
   // privacy on open + shared text from bank notifications (PWA share target)
+  // back at the top level: from another tab return to Beranda
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  useEffect(() => {
+    const onBack = () => {
+      if (tabRef.current === 'home') return;
+      setDir('from-left');
+      setTab('home');
+      setSub(null);
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener('celengan:back-root', onBack);
+    return () => window.removeEventListener('celengan:back-root', onBack);
+  }, []);
+
   useEffect(() => {
     if (s.hideOnOpen) setSettings({ hide: true });
     const p = new URLSearchParams(location.search);
@@ -90,20 +105,20 @@ export default function App() {
     if (p.get('pass') && state.onboarded) {
       // opened from a ticket notification
       const id = p.get('pass');
-      history.replaceState(null, '', location.pathname);
+      history.replaceState(history.state, '', location.pathname);
       setTab('passes');
       setTimeout(() => nav.page(() => <PassDetail id={id} />), 300);
     } else if (p.get('sharefiles') && state.onboarded) {
-      history.replaceState(null, '', location.pathname);
+      history.replaceState(history.state, '', location.pathname);
       takeSharedFiles().then((files) => {
         if (!files.length) return toast('File yang dibagikan tidak terbaca');
         nav.sheet(() => <ShareChooser files={files} onReceipt={(f) => receiptFromFile(nav, f)} onStatement={(fs) => statementFromFiles(nav, fs)} />);
       });
     } else if (shared && state.onboarded) {
-      history.replaceState(null, '', location.pathname);
+      history.replaceState(history.state, '', location.pathname);
       setTimeout(() => nav.sheet(() => <AddTxn shared={shared} />, { tall: true }), 200);
     } else if (p.get('add') != null && state.onboarded) {
-      history.replaceState(null, '', location.pathname);
+      history.replaceState(history.state, '', location.pathname);
       setTimeout(() => nav.sheet(() => <AddTxn />, { tall: true }), 200);
     }
   }, []);
