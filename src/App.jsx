@@ -17,6 +17,7 @@ import { AccountEditor, CardDetail } from './screens/Cards.jsx';
 import { BillEditor } from './screens/Bills.jsx';
 import { AssetEditor } from './screens/Worth.jsx';
 import { DebtEditor } from './screens/Debts.jsx';
+import { SplitHome, SplitDetail, QuickSplit } from './screens/Split.jsx';
 import { uid } from './lib.js';
 import { HomeTab } from './screens/Home.jsx';
 import { CardsTab } from './screens/Cards.jsx';
@@ -171,6 +172,10 @@ function Chrome({ tab, go, onAdd }) {
     scan: () => scan.open(false),
     statement: () => stmt.open(),
     importTicket: () => tix.open(),
+    split: () => nav.page(() => <SplitHome />),
+    splitNew: () => import('./screens/Split.jsx').then(({ SplitEditor }) => nav.page(() => <SplitEditor />)),
+    splitQuick: () => sheet(<QuickSplit />),
+    splitOpen: (id) => nav.page(() => <SplitDetail id={id} />),
     addCard,
     add: sheetAdd,
     card: (id) => { go('cards'); setTimeout(() => nav.page(() => <CardDetail id={id} />), 260); },
@@ -180,7 +185,7 @@ function Chrome({ tab, go, onAdd }) {
   return (
     <>
       <div className={'minibar' + (bar ? ' show' : '')}>{TITLES[tab]}</div>
-      <LiquidDock tab={tab} go={go} onAdd={onAdd} onAddCard={addCard} scan={scan} onStatement={stmt.open} onImportTicket={tix.open} sheetAdd={sheetAdd} />
+      <LiquidDock tab={tab} go={go} onAdd={onAdd} onAddCard={addCard} scan={scan} onStatement={stmt.open} onImportTicket={tix.open} sheetAdd={sheetAdd} onSplit={() => nav.page(() => <SplitHome />)} />
       {stmt.input}
       {tix.input}
       <SearchFab go={go} actions={actions} />

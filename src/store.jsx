@@ -67,6 +67,7 @@ const empty = () => ({
   passes: [],
   emoney: [],
   debts: [],
+  splits: [],
   snapshots: {},
 });
 
@@ -85,13 +86,13 @@ function load() {
 function reducer(state, a) {
   switch (a.type) {
     case 'upsert': {
-      const list = state[a.coll];
+      const list = state[a.coll] || [];
       const i = list.findIndex((x) => x.id === a.item.id);
       const next = i >= 0 ? list.map((x) => (x.id === a.item.id ? { ...x, ...a.item } : x)) : [...list, { id: uid(), ...a.item }];
       return { ...state, [a.coll]: next };
     }
     case 'remove':
-      return { ...state, [a.coll]: state[a.coll].filter((x) => x.id !== a.id) };
+      return { ...state, [a.coll]: (state[a.coll] || []).filter((x) => x.id !== a.id) };
     case 'settings':
       return { ...state, settings: { ...state.settings, ...a.patch } };
     case 'set':

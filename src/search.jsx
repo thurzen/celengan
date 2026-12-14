@@ -1,7 +1,7 @@
 // Floating search: a small glass magnifier on every screen. Tap it, it grows into a search field,
 // type to jump to any screen, action, card, bill, goal, ticket or transaction.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X, CreditCard, CalendarClock, Briefcase, ShoppingCart, Ticket, House, Settings as Gear, Target, ArrowUpDown, ScanLine, Receipt, Sheet as SheetIcon, ShieldCheck, Palette, PieChart, ChevronRight } from 'lucide-react';
+import { Search, X, CreditCard, CalendarClock, Briefcase, ShoppingCart, Ticket, House, Settings as Gear, Target, ArrowUpDown, ScanLine, Receipt, Sheet as SheetIcon, ShieldCheck, Palette, PieChart, ChevronRight, Users, Calculator } from 'lucide-react';
 import { useStore } from './store.jsx';
 import { useNav } from './ui.jsx';
 import { fmt, fmtDate } from './lib.js';
@@ -39,6 +39,10 @@ export function SearchFab({ go, actions }) {
     add('Halaman', 'Target', 'Tabungan untuk tujuan', Target, () => go('worth', 'goals'), 'goal nabung');
     add('Halaman', 'Utang & piutang', 'Cicilan, bunga, jatuh tempo, jaminan', Briefcase, () => go('worth', 'debts'), 'hutang utang pinjaman piutang cicilan kredit leasing paylater bunga jaminan');
     add('Aksi', 'Catat utang / piutang', 'Pinjaman baru dengan cicilan', Briefcase, () => actions.add('debt'));
+    add('Halaman', 'Split bill', 'Patungan makan bareng, service dan pajak, siapa yang sudah bayar', Users, () => actions.split(), 'split bill patungan bagi tagihan makan bareng traktir donatur');
+    add('Aksi', 'Split bill baru', 'Per item atau bagi rata, bisa scan struk', Users, () => actions.splitNew(), 'split bill patungan struk restoran service pajak ppn pb1');
+    add('Aksi', 'Kalkulator split', 'Total dibagi berapa orang, donatur, traktiran', Calculator, () => actions.splitQuick(), 'kalkulator bagi rata per orang patungan donatur');
+    for (const b of state.splits || []) add('Split bill', b.title || 'Tagihan', fmtDate(b.date) + ' · ' + (b.people || []).map((p) => p.name).join(', '), Users, () => actions.splitOpen(b.id));
     for (const d of state.debts || []) add(d.dir === 'lend' ? 'Piutang' : 'Utang', d.person, (d.dir === 'lend' ? 'piutang' : 'utang') + (d.note ? ' · ' + d.note : ''), Briefcase, () => go('worth', 'debts'));
     add('Halaman', 'Tiket & paspor', 'Boarding pass, kereta, konser', Ticket, () => go('passes'), 'pesawat paspor bioskop member');
     add('Halaman', 'E-money', 'Flazz, e-money Mandiri, BRIZZI, TapCash: saldo & riwayat tap', CreditCard, () => go('passes', 'emoney'), 'emoney flazz brizzi tapcash jakcard kmt tol krl parkir saldo nfc');

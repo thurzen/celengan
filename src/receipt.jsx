@@ -1,7 +1,7 @@
 // Receipt scanning: photo → Claude (vision + structured output) → a ready-to-save transaction.
 // The user's own Anthropic API key is kept on this phone only (not in backups or exports).
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Images, Sparkles, KeyRound, Check, Pencil, RotateCcw, ExternalLink } from 'lucide-react';
+import { Camera, Images, Sparkles, KeyRound, Check, Pencil, RotateCcw, ExternalLink, Users } from 'lucide-react';
 import { useStore } from './store.jsx';
 import { useNav, SheetHeader, Field, toast, CatIcon, PageHeader } from './ui.jsx';
 import { fmt, todayStr, uid } from './lib.js';
@@ -203,6 +203,14 @@ function ReceiptSheet({ image, retake }) {
             }}><Pencil size={16} /> Ubah</button>
             <button className="btn primary grow big" onClick={save} disabled={!accountId || !r.total}><Check size={18} /> Simpan</button>
           </div>
+          {r.items.length > 0 && (
+            <button className="btn ghost wide mt8" onClick={async () => {
+              const { SplitEditor, splitFromReceipt } = await import('./screens/Split.jsx');
+              const seed = splitFromReceipt(r);
+              nav.close();
+              setTimeout(() => nav.page(() => <SplitEditor seed={seed} />), 380);
+            }}><Users size={16} /> Split bill struk ini</button>
+          )}
         </>
       )}
     </div>

@@ -1108,3 +1108,41 @@ html[data-fly='1'] .app { transform: none; }
 .sched-k { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface2); font-size: 12.5px; font-weight: 650; flex: none; }
 .sched-row.paid .sched-k { background: var(--pos); color: #fff; }
 .debt-next small { display: block; }
+
+/* ---------- split bill ---------- */
+.split-start { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.split-go { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; width: 100%; }
+.split-go small { line-height: 1.35; }
+.split-owe { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.split-list, .split-rows, .split-items { display: flex; flex-direction: column; gap: 8px; }
+.split-items { margin-top: 12px; }
+.split-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+.split-item:active { transform: scale(0.985); }
+.split-item .grow { display: flex; flex-direction: column; gap: 4px; }
+.split-item.done { opacity: 0.6; }
+.split-people { display: flex; flex-wrap: wrap; gap: 8px; }
+.split-pchip { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; }
+.split-pchip small { font-weight: 500; opacity: 0.75; }
+.split-pchip.free { border-style: dashed; }
+.split-pchip.donor { border-color: color-mix(in srgb, var(--pos) 60%, var(--line)); }
+.chip.sm { padding: 7px 12px; font-size: 13px; min-height: 36px; }
+.chips.split-who { flex-wrap: wrap; overflow: visible; margin: 8px 0 0; padding: 0; }
+.split-it { padding: 12px; }
+.split-qty { display: flex; align-items: center; gap: 4px; flex: none; }
+.split-qty input { width: 56px; text-align: center; }
+.split-pct { margin-top: 12px; }
+.split-pct .chips { margin: 0; padding: 0; }
+.split-pct-in { display: flex; align-items: center; gap: 4px; flex: none; }
+.split-pct-in input { width: 64px; text-align: right; }
+.split-pct-in.on input { border-color: var(--accent); }
+.split-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.split-row-main { display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 4px 0; color: inherit; min-height: 44px; justify-content: center; }
+.split-amt { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-variant-numeric: tabular-nums; }
+.split-row.paid .split-amt { opacity: 0.55; }
+.split-check { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; color: var(--muted); flex: none; background: none; }
+.split-check.on { background: var(--pos); border-color: var(--pos); color: #fff; }
+.split-step { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.split-step input { width: 58px; text-align: center; }
+.split-donor { padding: 12px; margin-bottom: 8px; }
+.split-busy { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+@media (max-width: 360px) { .split-start { grid-template-columns: 1fr; } }

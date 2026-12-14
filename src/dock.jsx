@@ -2,7 +2,7 @@
 // The glass bends what is behind its rim (SVG displacement as a backdrop filter), its highlight follows the
 // phone's tilt, and a glass drop slides between buttons on a spring: it stretches with speed and can be dragged.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Wallet, CreditCard, Plus, Ticket, House, Briefcase, CalendarClock, ShoppingCart, ArrowUpDown, ScanLine, Image as ImageIcon, X, ListChecks, FileUp, HandCoins } from 'lucide-react';
+import { Wallet, CreditCard, Plus, Ticket, House, Briefcase, CalendarClock, ShoppingCart, ArrowUpDown, ScanLine, Image as ImageIcon, X, ListChecks, FileUp, HandCoins, Users } from 'lucide-react';
 
 const MONEY = [
   ['worth', 'Aset', Briefcase],
@@ -98,7 +98,7 @@ function useSpringLens(lensRef) {
   return { set, st };
 }
 
-export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImportTicket, sheetAdd, hidden }) {
+export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImportTicket, sheetAdd, onSplit, hidden }) {
   const pill = useRef(null), lens = useRef(null), slots = useRef([]);
   const [mini, setMini] = useState(false);
   const [menu, setMenu] = useState(null); // 'money' | 'add'
@@ -206,6 +206,7 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
     ['Catat transaksi', ArrowUpDown, onAdd],
     ['Scan struk', ScanLine, () => scan.open(false)],
     ['Struk dari galeri', ImageIcon, () => scan.open(true)],
+    ['Split bill', Users, onSplit],
     ['Scan mutasi rekening', ListChecks, onStatement],
     ['Tambah kartu', CreditCard, onAddCard],
     ['Tambah tagihan', CalendarClock, () => sheetAdd('bill')],
