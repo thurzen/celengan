@@ -97,6 +97,12 @@ public class CelenganPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setCaptureAlert(PluginCall call) {
+        Captures.setAlert(getContext(), Boolean.TRUE.equals(call.getBoolean("on", true)));
+        call.resolve();
+    }
+
+    @PluginMethod
     public void getCaptures(PluginCall call) {
         try {
             JSObject r = new JSObject();

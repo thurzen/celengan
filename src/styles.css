@@ -1149,3 +1149,10 @@ html[data-fly='1'] .app { transform: none; }
 
 .upd-go { text-align: left; background: none; border: 0; padding: 0; color: inherit; min-height: 44px; }
 .upd-x { flex: none; width: 44px; height: 44px; }
+
+.inbox-item { gap: 8px; margin-top: 12px; }
+.inbox-item small svg { vertical-align: -2px; }
+.inbox-x { width: 44px; height: 44px; margin: -10px -10px -10px 0; flex: none; }
+.inbox-cats .cat-pill { min-height: 40px; }
+.inbox-item .btn:disabled { opacity: 1; background: var(--surface2); color: var(--muted); }
+.inbox-help { padding: 0 14px 12px; line-height: 1.45; }

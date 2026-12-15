@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Bell, MessageSquare, Inbox, Check, X, Pencil, Zap, ChevronRight, RefreshCw } from 'lucide-react';
 import { useStore, txnsBetween, toMain } from './store.jsx';
-import { useNav, PageHeader, Money, toast, Empty } from './ui.jsx';
-import { fmt, parseBankText, cycleRange, diffDays, uid, todayStr, ymd } from './lib.js';
-import { ruleFor } from './manage.jsx';
+import { useNav, PageHeader, Money, toast, Empty, Field, Segmented } from './ui.jsx';
+import { fmt, cycleRange, diffDays, todayStr } from './lib.js';
+import { guessCapture, captureTxn, captureTwin, learnFrom } from './capture.js';
 import { activeProfile } from './profiles.js';
 import { billsForMonth } from './screens/Bills.jsx';
 
@@ -14,9 +14,12 @@ export const isNative = Capacitor.isNativePlatform();
 export const Native = isNative ? registerPlugin('CelenganNative') : null;
 
 // ---------- captured bank messages ----------
+// in `npm run dev` a fake queue in localStorage stands in for the phone (removed from real builds)
+const DEV_QUEUE = import.meta.env.DEV && !isNative && !!localStorage.getItem('celengan.devCaptures');
 export function useCaptures() {
   const [items, setItems] = useState([]);
   const load = useCallback(async () => {
+    if (DEV_QUEUE) { setItems(JSON.parse(localStorage.getItem('celengan.devCaptures') || '[]')); return; }
     if (!isNative) return;
     try { setItems((await Native.getCaptures()).items || []); } catch {}
   }, []);
@@ -30,25 +33,10 @@ export function useCaptures() {
   return [items, load];
 }
 
-const removeCaptures = (ids) => Native.removeCaptures({ ids });
-
-// turn a captured message into a transaction (or null when it can't be read)
-function toTxn(state, c) {
-  const accounts = state.accounts.filter((a) => !a.archived);
-  const p = parseBankText(c.text, accounts);
-  if (!p) return null;
-  // e-wallet notifications: match the app name (GoPay, OVO, DANA…) to an account
-  let accountId = p.accountId;
-  if (!accountId && c.app) {
-    const a = accounts.find((x) => [x.institution, x.name].some((n) => n && c.app.toLowerCase().includes(n.toLowerCase())));
-    accountId = a?.id;
-  }
-  accountId ||= accounts[0]?.id;
-  const ruled = ruleFor(state, p.merchant || c.text);
-  const cats = state.categories.filter((x) => x.type === (p.type === 'income' ? 'income' : 'expense'));
-  const categoryId = (ruled && cats.some((x) => x.id === ruled) && ruled) || (cats.some((x) => x.id === p.categoryHint) ? p.categoryHint : p.type === 'income' ? 'lainnya-in' : 'lainnya');
-  return { id: uid(), type: p.type, amount: p.amount, accountId, categoryId, note: p.merchant || c.app || '', date: ymd(new Date(c.time || Date.now())), createdAt: Date.now(), auto: c.source };
-}
+const removeCaptures = async (ids) => {
+  if (DEV_QUEUE) { localStorage.setItem('celengan.devCaptures', JSON.stringify(JSON.parse(localStorage.getItem('celengan.devCaptures') || '[]').filter((c) => !ids.includes(c.id)))); return; }
+  return Native.removeCaptures({ ids });
+};
 
 // Auto mode: log captured messages straight away
 export function useAutoLog() {
@@ -58,9 +46,9 @@ export function useAutoLog() {
     if (!isNative || !state.settings.autoLog || !items.length || !state.accounts.length) return;
     const txns = [], ids = [];
     for (const c of items) {
-      const t = toTxn(state, c);
+      const g = guessCapture(state, c);
       ids.push(c.id);
-      if (t) txns.push(t);
+      if (g) txns.push(captureTxn(c, g));
     }
     if (txns.length) {
       dispatch({ type: 'set', patch: { txns: [...state.txns, ...txns] } });
@@ -68,66 +56,108 @@ export function useAutoLog() {
     }
     removeCaptures(ids).then(reload);
   }, [items, state.settings.autoLog]);
+  const alerts = !state.settings.autoLog && state.settings.captureAlert !== false;
+  useEffect(() => { if (isNative) Native.setCaptureAlert({ on: alerts }).catch(() => {}); }, [alerts]);
   return state.settings.autoLog ? [] : items;
 }
 
 export function InboxBanner() {
   const nav = useNav();
   const items = useAutoLog();
-  if (!isNative || !items.length) return null;
+  if (!(isNative || DEV_QUEUE) || !items.length) return null;
   return (
     <button className="card inbox-banner" onClick={() => nav.page(() => <InboxPage />)}>
       <Inbox size={20} />
-      <div className="grow"><div className="strong">{items.length} transaksi dari bank menunggu</div><small className="muted">Ketuk untuk meninjau dan mencatat</small></div>
+      <div className="grow"><div className="strong">{items.length} transaksi dari bank menunggu</div><small className="muted">Ketuk untuk memilih kategorinya</small></div>
       <ChevronRight size={16} className="muted" />
     </button>
   );
 }
 
 export function InboxPage() {
-  const { state, dispatch, cat, acc } = useStore();
+  const { state, dispatch, cat } = useStore();
   const nav = useNav();
   const [items, reload] = useCaptures();
-  const rows = useMemo(() => items.map((c) => ({ c, t: toTxn(state, c) })).reverse(), [items, state]);
-  const log = async (list) => {
-    const txns = list.filter((r) => r.t).map((r) => r.t);
-    if (txns.length) dispatch({ type: 'set', patch: { txns: [...state.txns, ...txns] } });
-    await removeCaptures(list.map((r) => r.c.id));
-    reload();
-    toast(`${txns.length} transaksi dicatat`);
+  const [picks, setPicks] = useState({}); // capture id → what the user chose
+  const [done, setDone] = useState(() => new Set());
+  const rows = useMemo(() => {
+    const guesses = items.map((c) => guessCapture(state, c));
+    return items.map((c, i) => {
+      const before = guesses[i];
+      const g = before && { ...before, ...picks[c.id] };
+      return { c, before, g, twin: g ? captureTwin(state, items, c, g, guesses) : '', ready: !!g && g.catSure && g.accSure };
+    }).filter((r) => !done.has(r.c.id)).reverse();
+  }, [items, state, picks, done]);
+  const ready = rows.filter((r) => r.ready && !r.twin);
+  const drop = async (ids) => { setDone((d) => new Set([...d, ...ids])); await removeCaptures(ids); reload(); };
+  const log = (list) => {
+    const before = state.rules || [];
+    const learned = learnFrom(state, list);
+    dispatch({ type: 'set', patch: { txns: [...state.txns, ...list.map(({ c, g }) => captureTxn(c, g))], ...learned } });
+    navigator.vibrate?.(12);
+    drop(list.map((r) => r.c.id));
+    const fresh = learned.rules.find((r) => !before.includes(r));
+    toast(list.length > 1 ? `${list.length} transaksi dicatat` : fresh ? `Tercatat. ${list[0].g.merchant} diingat sebagai ${cat(fresh.categoryId)?.name}` : 'Tercatat');
+  };
+  const edit = async ({ c, g }) => {
+    const { AddTxn } = await import('./screens/Txn.jsx');
+    const onSaved = () => drop([c.id]);
+    nav.sheet(() => (g ? <AddTxn initial={{ ...captureTxn(c, g), id: undefined }} onSaved={onSaved} /> : <AddTxn shared={c.text} onSaved={onSaved} />), { tall: true });
   };
   return (
     <div className="screen">
       <PageHeader title="Menunggu ditinjau" sub="Dari notifikasi & SMS bank" right={<button className="icon-btn" onClick={reload} aria-label="Muat ulang"><RefreshCw size={18} /></button>} />
       {!rows.length ? (
-        <Empty icon="📭" title="Tidak ada yang menunggu" body="Notifikasi atau SMS bank yang berisi nominal akan muncul di sini." />
+        <Empty icon="📭" title="Tidak ada yang menunggu" body="Transaksi dari notifikasi atau SMS bank akan muncul di sini. Kamu tinggal memilih kategorinya." />
       ) : (
         <>
-          <button className="btn primary wide" onClick={() => log(rows)}><Check size={17} /> Catat semua ({rows.filter((r) => r.t).length})</button>
-          {rows.map(({ c, t }) => {
-            const k = t ? cat(t.categoryId) : null;
-            return (
-              <div key={c.id} className="card inbox-item">
-                <div className="row between">
-                  <small className="muted">{c.source === 'sms' ? '💬' : '🔔'} {c.app || 'Bank'} · {new Date(c.time).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small>
-                  {t && <Money v={t.type === 'income' ? t.amount : -t.amount} sign={t.type === 'income'} className={'strong ' + (t.type === 'income' ? 'pos' : '')} />}
-                </div>
-                <p className="small inbox-text">{c.text}</p>
-                {t ? <small className="muted">{k.icon} {k.name} · {acc(t.accountId)?.name || '—'}{t.note ? ' · ' + t.note : ''}</small> : <small className="warn-text">Nominal tidak terbaca</small>}
-                <div className="row gap8 mt8">
-                  {t && <button className="btn primary sm grow" onClick={() => log([{ c, t }])}><Check size={15} /> Catat</button>}
-                  <button className="btn ghost sm grow" onClick={async () => {
-                    await removeCaptures([c.id]); reload();
-                    const { AddTxn } = await import('./screens/Txn.jsx');
-                    nav.sheet(() => <AddTxn shared={c.text} />, { tall: true });
-                  }}><Pencil size={15} /> Ubah</button>
-                  <button className="btn ghost sm" onClick={async () => { await removeCaptures([c.id]); reload(); }} aria-label="Abaikan"><X size={15} /></button>
-                </div>
-              </div>
-            );
-          })}
+          {ready.length > 1 && <button className="btn primary wide" onClick={() => log(ready)}><Check size={17} /> Catat {ready.length} yang sudah lengkap</button>}
+          {rows.map((r) => <CaptureCard key={r.c.id} r={r} pick={(p) => setPicks((x) => ({ ...x, [r.c.id]: { ...x[r.c.id], ...p } }))} onLog={() => log([r])} onEdit={() => edit(r)} onDrop={() => drop([r.c.id])} />)}
         </>
       )}
+    </div>
+  );
+}
+
+function CaptureCard({ r: { c, g, twin, ready }, pick, onLog, onEdit, onDrop }) {
+  const { state } = useStore();
+  const accounts = state.accounts.filter((a) => !a.archived);
+  const cats = g ? state.categories.filter((x) => (x.type === 'income') === (g.type === 'income')) : [];
+  return (
+    <div className="card inbox-item">
+      <div className="row between gap8">
+        <small className="muted">{c.source === 'sms' ? <MessageSquare size={13} aria-label="SMS" /> : <Bell size={13} aria-label="Notifikasi" />} {c.app || 'Bank'} · {new Date(c.time).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small>
+        <button className="icon-btn ghost inbox-x" onClick={onDrop} aria-label="Abaikan pesan ini"><X size={17} /></button>
+      </div>
+      {g ? (
+        <div className="row between gap8">
+          <div className="grow"><Money v={g.type === 'income' ? g.amount : -g.amount} sign={g.type === 'income'} className={'mid strong ' + (g.type === 'income' ? 'pos' : '')} />{g.merchant && <div className="ellipsis">{g.merchant}</div>}</div>
+          <Segmented small value={g.type} onChange={(type) => pick({ type, categoryId: null, catSure: false })} options={[['expense', 'Keluar'], ['income', 'Masuk']]} />
+        </div>
+      ) : <small className="warn-text">Nominal tidak terbaca. Ketuk Ubah untuk mengisinya.</small>}
+      <p className="small inbox-text">{c.text}</p>
+      {twin && <small className="warn-text">{twin}</small>}
+      {g && (
+        <>
+          <div className="add-label">{g.catSure ? 'Kategori' : 'Masuk kategori apa?'}</div>
+          <div className="cat-scroll inbox-cats">
+            {cats.map((x) => {
+              const on = g.catSure && g.categoryId === x.id;
+              return <button key={x.id} aria-pressed={on} className={'cat-pill' + (on ? ' on' : '')} style={on ? { borderColor: x.color, background: x.color + '22' } : null} onClick={() => pick({ categoryId: x.id, catSure: true })}><span>{x.icon}</span>{x.name}</button>;
+            })}
+          </div>
+          <Field label={g.type === 'income' ? 'Masuk ke' : 'Dibayar dari'}>
+            <select value={g.accSure ? g.accountId : ''} onChange={(e) => pick({ accountId: e.target.value, accSure: true })}>
+              {!g.accSure && <option value="" disabled>Pilih rekening atau kartu</option>}
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </Field>
+        </>
+      )}
+      <div className="row gap8 mt8">
+        {g && <button className="btn primary grow" onClick={onLog} disabled={!ready}><Check size={16} /> {ready ? 'Catat' : !g.catSure ? 'Pilih kategori dulu' : 'Pilih rekening dulu'}</button>}
+        <button className={'btn ghost' + (g ? '' : ' grow')} onClick={onEdit}><Pencil size={15} /> Ubah</button>
+      </div>
     </div>
   );
 }
@@ -156,8 +186,9 @@ export function NativeAutomation() {
         <div className="set-row">
           <span className="set-ico" style={{ '--c': '#d6409f' }}><Bell size={17} /></span>
           <div className="grow"><div className="strong">Notifikasi bank & e-wallet</div><small className="muted">BCA, Mandiri, BRI, GoPay, OVO, DANA, dll. Hanya pesan berisi nominal.</small></div>
-          {notif ? <span className="pill good">Aktif</span> : <button className="btn primary sm" onClick={() => Native.openNotificationAccess()}>Aktifkan</button>}
+          {notif ? <span className="pill good">Aktif</span> : <button className="btn primary sm" onClick={async () => { try { await Native.requestNotify(); } catch {} Native.openNotificationAccess(); }}>Aktifkan</button>}
         </div>
+        {notif === false && <p className="muted small inbox-help">Di daftar yang terbuka, nyalakan Celengan. Kalau tombolnya abu-abu atau muncul “Setelan terbatas”: buka Setelan HP → Aplikasi → Celengan → menu titik tiga → Izinkan setelan terbatas, lalu coba lagi.</p>}
         <div className="set-row">
           <span className="set-ico" style={{ '--c': '#0090ff' }}><MessageSquare size={17} /></span>
           <div className="grow"><div className="strong">SMS bank</div><small className="muted">SMS baru otomatis dibaca. Bisa juga memindai SMS 30 hari terakhir.</small></div>
@@ -176,8 +207,13 @@ export function NativeAutomation() {
         <div className="set-row">
           <span className="set-ico" style={{ '--c': '#f5a623' }}><Zap size={17} /></span>
           <div className="grow"><div className="strong">Catat otomatis</div><small className="muted">{s.autoLog ? 'Langsung dicatat tanpa ditinjau' : 'Ditinjau dulu sebelum dicatat (disarankan)'}</small></div>
-          <label className="toggle-row"><input type="checkbox" checked={!!s.autoLog} onChange={(e) => setSettings({ autoLog: e.target.checked })} /></label>
+          <label className="toggle-row"><input type="checkbox" checked={!!s.autoLog} onChange={(e) => setSettings({ autoLog: e.target.checked })} aria-label="Catat otomatis" /></label>
         </div>
+        {!s.autoLog && <div className="set-row">
+          <span className="set-ico" style={{ '--c': '#e5484d' }}><Bell size={17} /></span>
+          <div className="grow"><div className="strong">Ingatkan pilih kategori</div><small className="muted">Notifikasi dari Celengan tiap ada transaksi baru. Ketuk untuk memilih kategorinya.</small></div>
+          <label className="toggle-row"><input type="checkbox" checked={s.captureAlert !== false} onChange={(e) => { setSettings({ captureAlert: e.target.checked }); if (e.target.checked) Native.requestNotify().catch(() => {}); }} aria-label="Ingatkan pilih kategori" /></label>
+        </div>}
         <button className="set-row set-link" onClick={() => nav.page(() => <InboxPage />)}>
           <span className="set-ico" style={{ '--c': '#7a5af8' }}><Inbox size={17} /></span>
           <span className="grow strong">Menunggu ditinjau</span>

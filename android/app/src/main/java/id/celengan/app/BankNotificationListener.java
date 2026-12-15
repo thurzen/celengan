@@ -35,7 +35,9 @@ public class BankNotificationListener extends NotificationListenerService {
             CharSequence text = big != null ? big : e.getCharSequence(Notification.EXTRA_TEXT);
             String body = (title == null ? "" : title + " ") + (text == null ? "" : text);
             if (!Captures.looksLikeTransaction(body)) return;
-            Captures.add(this, "notif", appLabel(pkg), title == null ? null : title.toString(), text == null ? null : text.toString());
+            String app = appLabel(pkg);
+            if (!Captures.add(this, "notif", app, title == null ? null : title.toString(), text == null ? null : text.toString())) return;
+            Captures.alert(this, app, body);
             Widget.badge(this);
         } catch (Exception ignored) {
         }

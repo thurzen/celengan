@@ -101,7 +101,7 @@ export function AllTxns() {
 }
 
 // ---------- quick add / edit ----------
-export function AddTxn({ initial = {}, shared }) {
+export function AddTxn({ initial = {}, shared, onSaved }) {
   const store = useStore();
   const { state, upsert, remove, acc, s } = store;
   const nav = useNav();
@@ -176,6 +176,7 @@ export function AddTxn({ initial = {}, shared }) {
     };
     saved.current = true;
     upsert('txns', item);
+    onSaved?.(item);
     localStorage.setItem('celengan.lastAcc', accountId);
     navigator.vibrate?.(15);
     nav.close();

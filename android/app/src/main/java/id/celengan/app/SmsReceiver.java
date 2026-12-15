@@ -19,7 +19,8 @@ public class SmsReceiver extends BroadcastReceiver {
             String from = parts[0].getDisplayOriginatingAddress();
             String body = sb.toString();
             if (!Captures.looksLikeTransaction(body)) return;
-            Captures.add(ctx, "sms", from, null, body);
+            if (!Captures.add(ctx, "sms", from, null, body)) return;
+            Captures.alert(ctx, from, body);
             Widget.badge(ctx);
         } catch (Exception ignored) {
         }
