@@ -1,11 +1,13 @@
-import { useState } from 'react';
-import { Plus, ChevronLeft, ChevronRight, CalendarDays, List, Pencil, Trash2, Check, Undo2, Info } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Plus, ChevronLeft, ChevronRight, CalendarDays, List, Pencil, Trash2, Check, Undo2, Info, X, ChevronDown } from 'lucide-react';
 import { useStore, toMain } from '../store.jsx';
 import { dueIn, nextDues, describe, installmentIndex } from '../schedule.js';
 import { useNav, Money, Segmented, Chips, SheetHeader, Field, MoneyInput, NumInput, ColorPicker, Confirm, toast, Empty, Progress } from '../ui.jsx';
 import { fmt, diffDays, MONTHS_LONG, MONTHS, ymd, uid, fmtDate, monthKey, pct, DAYS, parseD } from '../lib.js';
 import { PALETTE, designById } from '../designs.js';
 import { BillInsights } from '../insights.jsx';
+import { BillIcon, brandOf } from '../brands.jsx';
+import { useFlip, reveal } from '../motion.js';
 import { useInfo, BillsDetail } from '../details.jsx';
 
 export const BILL_KINDS = [['subscription', 'Langganan', '🔁'], ['bill', 'Tagihan', '🧾'], ['installment', 'Cicilan', '📆'], ['mortgage', 'KPR', '🏠'], ['borrowed', 'Utang', '🤲'], ['receivable', 'Piutang', '🤝']];
@@ -28,7 +30,7 @@ export function billsForMonth(state, ref) {
 }
 
 export function billStatus(x) {
-  if (x.paid) return { label: 'Lunas', cls: 'paid' };
+  if (x.paid) return { label: 'Lunas ✓', cls: 'paid' };
   if (x.days < 0) return { label: `Telat ${-x.days} hari`, cls: 'late' };
   if (x.days === 0) return { label: 'Hari ini', cls: 'today' };
   if (x.days === 1) return { label: 'Besok', cls: 'soon' };
@@ -41,6 +43,9 @@ export function BillsTab() {
   const [off, setOff] = useState(0);
   const [view, setView] = useState('list');
   const [day, setDay] = useState(null);
+  const [sum, setSum] = useState(true); // summary card open
+  const [dir, setDir] = useState(0);
+  const shift = (k) => { setDir(k); setOff((o) => o + k); setDay(null); navigator.vibrate?.(6); };
   const now = new Date();
   const ref = new Date(now.getFullYear(), now.getMonth() + off, Math.min(now.getDate(), 28));
   const items = billsForMonth(state, ref);
@@ -60,16 +65,19 @@ export function BillsTab() {
       <div className="top">
         <h1>Tagihan</h1>
         <div className="hpill glass">
-          <button className="icon-btn ghost sm" onClick={() => { setOff(off - 1); setDay(null); }} aria-label="Bulan sebelumnya"><ChevronLeft size={17} /></button>
+          <button className="icon-btn ghost sm" onClick={() => shift(-1)} aria-label="Bulan sebelumnya"><ChevronLeft size={17} /></button>
           <b>{MONTHS[ref.getMonth()]}{ref.getFullYear() !== now.getFullYear() ? ' ' + String(ref.getFullYear()).slice(2) : ''}</b>
-          <button className="icon-btn ghost sm" onClick={() => { setOff(off + 1); setDay(null); }} aria-label="Bulan berikutnya"><ChevronRight size={17} /></button>
+          <button className="icon-btn ghost sm" onClick={() => shift(1)} aria-label="Bulan berikutnya"><ChevronRight size={17} /></button>
           <i className="hpill-line" />
-          <button className="icon-btn ghost sm" onClick={() => setView(view === 'list' ? 'cal' : 'list')} aria-label={view === 'list' ? 'Tampilan kalender' : 'Tampilan daftar'}>{view === 'list' ? <CalendarDays size={18} /> : <List size={18} />}</button>
+          <button className="icon-btn ghost sm" onClick={() => { const cal = view === 'list'; window.scrollTo(0, 0); setView(cal ? 'cal' : 'list'); setSum(!cal); setDay(cal && off === 0 ? (items.some((x) => x.due.getDate() === now.getDate()) ? now.getDate() : items.find((x) => !x.paid && x.days >= 0)?.due.getDate() ?? null) : null); }} aria-label={view === 'list' ? 'Tampilan kalender' : 'Tampilan daftar'}>{view === 'list' ? <CalendarDays size={18} /> : <List size={18} />}</button>
           <button className="icon-btn ghost sm" onClick={() => nav.sheet(() => <BillEditor />, { tall: true })} aria-label="Tambah tagihan"><Plus size={19} /></button>
         </div>
       </div>
 
-      {items.length > 0 && (
+      {items.length > 0 && !sum && (
+        <button type="button" className="card slim" onClick={() => setSum(true)} aria-expanded="false"><span className="muted grow">Sisa dibayar</span><b><Money v={total - paid} /></b><ChevronDown size={17} className="muted" /></button>
+      )}
+      {items.length > 0 && sum && (
         <button type="button" className="card hero tap" onClick={() => info('Tagihan ' + MONTHS_LONG[ref.getMonth()], <BillsDetail items={items} total={total} paid={paid} incoming={incoming} prevTotal={prevTotal} monthLabel={MONTHS_LONG[ref.getMonth()]} val={val} />)}>
           <div className="label">Sisa yang harus dibayar <Info size={13} aria-hidden="true" /></div>
           <div className="row between baseline">
@@ -91,17 +99,15 @@ export function BillsTab() {
         </button>
       )}
 
-      {view === 'cal' && <BillCalendar ref_={ref} items={items} day={day} setDay={setDay} />}
+      {view === 'cal' && <BillCalendar ref_={ref} items={items} day={day} setDay={setDay} dir={dir} shift={shift} />}
+      {view === 'cal' && day && <div className="day-head" role="status"><span>{DAYS[new Date(ref.getFullYear(), ref.getMonth(), day).getDay()]}, {day} {MONTHS[ref.getMonth()]}</span>{shown.length > 0 && <Money v={shown.reduce((t, x) => t + val(x), 0)} />}</div>}
 
-      <BillInsights />
+      {view === 'list' && <BillInsights />}
 
       {items.length === 0 ? (
         <Empty icon="📅" title="Tidak ada tagihan bulan ini" body="Tambahkan langganan, tagihan listrik/internet, atau cicilan. Kamu akan diingatkan sebelum jatuh tempo." action={<button className="btn primary" onClick={() => nav.sheet(() => <BillEditor />, { tall: true })}>Tambah tagihan</button>} />
       ) : (
-        <div className="bill-stack deck">
-          {shown.map((x) => <BillTile key={x.b.id + x.key} x={x} />)}
-          {day && shown.length === 0 && <p className="muted center small">Tidak ada tagihan di tanggal {day}.</p>}
-        </div>
+        shown.length ? <BillDeck items={shown} /> : <p className="muted center small">Tidak ada tagihan di tanggal {day}.</p>
       )}
     </div>
   );
@@ -117,7 +123,7 @@ export function BillTile({ x, compact }) {
       style={{ '--c': x.b.color || '#3e63dd' }}
       onClick={() => nav.sheet(() => <BillSheet billId={x.b.id} due={x.due} periodKey={x.key} />)}
     >
-      <span className="bill-ico">{x.b.icon || '🧾'}</span>
+      <BillIcon b={x.b} />
       <div className="grow">
         <div className="bill-name">{x.b.name}</div>
         <div className="bill-sub">
@@ -133,31 +139,127 @@ export function BillTile({ x, compact }) {
   );
 }
 
-function BillCalendar({ ref_, items, day, setDay }) {
+// Month grid: each day shows the bill that falls on it, "+2" when there are more. Swipe sideways for another month.
+function BillCalendar({ ref_, items, day, setDay, dir, shift }) {
   const y = ref_.getFullYear(), m = ref_.getMonth();
-  const first = new Date(y, m, 1);
-  const lead = (first.getDay() + 6) % 7;
-  const dim = new Date(y, m + 1, 0).getDate();
-  const cells = [...Array(lead).fill(null), ...Array.from({ length: dim }, (_, i) => i + 1)];
-  const today = new Date();
+  const lead = (new Date(y, m, 1).getDay() + 6) % 7, dim = new Date(y, m + 1, 0).getDate();
+  const cells = Array.from({ length: Math.ceil((lead + dim) / 7) * 7 }, (_, i) => new Date(y, m, i - lead + 1));
+  const byDay = useMemo(() => { const g = {}; for (const x of items) if (x.due.getMonth() === m && x.due.getFullYear() === y) (g[x.due.getDate()] ||= []).push(x); return g; }, [items, m, y]);
+  const today = ymd(new Date());
+  const touch = useRef(null);
+  const end = (e) => {
+    const t = touch.current; touch.current = null;
+    if (!t) return;
+    const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y;
+    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) shift(dx < 0 ? 1 : -1);
+  };
   return (
-    <div className="card cal">
-      <div className="cal-grid">
-        {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => <span key={d} className="cal-h">{d}</span>)}
-        {cells.map((d, i) => {
-          if (!d) return <span key={i} />;
-          const its = items.filter((x) => x.due.getDate() === d);
-          const isToday = today.getFullYear() === y && today.getMonth() === m && today.getDate() === d;
+    <div className="card cal" onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })} onTouchEnd={end}>
+      <b className="cal-title">{MONTHS_LONG[m]} {y}</b>
+      <div className="cal-grid" aria-hidden="true">{['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => <span key={d} className="cal-h">{d}</span>)}</div>
+      <div className={'cal-grid cal-month' + (dir > 0 ? ' next' : dir < 0 ? ' prev' : '')} key={`${y}-${m}`}>
+        {cells.map((date, i) => {
+          const d = date.getDate();
+          if (date.getMonth() !== m) return <span key={i} className="cal-d out" aria-hidden="true"><span>{d}</span></span>;
+          const its = byDay[d] || [], first = its.find((x) => !x.paid) || its[0];
+          const allPaid = its.length > 0 && its.every((x) => x.paid);
           return (
-            <button key={i} className={'cal-d' + (isToday ? ' today' : '') + (day === d ? ' sel' : '') + (its.length ? ' has' : '')} onClick={() => setDay(day === d ? null : d)}>
+            <button key={i} style={{ '--i': Math.min(12, Math.floor(i / 7) * 2 + (i % 7) / 2) }} className={'cal-d' + (ymd(date) === today ? ' today' : '') + (day === d ? ' sel' : '') + (its.length ? ' has' : '') + (allPaid ? ' paid' : '')}
+              aria-pressed={day === d} aria-label={`${d} ${MONTHS_LONG[m]}` + (its.length ? `, ${its.map((x) => x.b.name).join(', ')}${allPaid ? ', lunas' : ''}` : '')}
+              onClick={() => { navigator.vibrate?.(6); setDay(day === d ? null : d); }}>
               <span>{d}</span>
-              <div className="cal-dots">
-                {its.slice(0, 3).map((x) => <i key={x.b.id + x.key} style={{ background: x.paid ? 'var(--muted)' : x.b.color }} />)}
-              </div>
+              {first && <span className="cal-ic"><BillIcon b={first.b} size={27} />{its.length > 1 ? <em>+{its.length - 1}</em> : allPaid && <em className="ok"><Check size={9} strokeWidth={4} /></em>}</span>}
             </button>
           );
         })}
       </div>
+    </div>
+  );
+}
+
+// Bills lie on each other. Tapping one opens it in place: the ones below slide away and uncover it.
+function BillDeck({ items }) {
+  const [open, setOpen] = useState(null);
+  const box = useRef(null);
+  const ids = items.map((x) => x.b.id + x.key);
+  useFlip(box, [open, ids.join()]);
+  useEffect(() => {
+    if (open) reveal(box.current?.querySelector(`[data-flip="${open}"]`));
+  }, [open]);
+  return (
+    <div className="bill-stack deck" ref={box}>
+      {items.map((x, i) => {
+        const id = x.b.id + x.key;
+        return <BillCard key={id} id={id} i={i} x={x} open={open === id} toggle={() => { navigator.vibrate?.(8); setOpen(open === id ? null : id); }} />;
+      })}
+    </div>
+  );
+}
+
+function BillCard({ id, i, x, open, toggle }) {
+  const { state, dispatch, acc, cat } = useStore();
+  const nav = useNav();
+  const { b, due, key, paid } = x;
+  const st = billStatus(x);
+  const idx = b.kind === 'installment' ? installmentIndex(b, due) : 0;
+  const from = acc(b.accountId);
+  const last = state.txns.filter((t) => t.billId === b.id).sort((p, q) => (p.date < q.date ? 1 : -1))[0];
+  return (
+    <div data-flip={id} className={'bill bill-x' + (paid ? ' is-paid' : '') + (open ? ' open' : '')} style={{ '--c': b.color || '#3e63dd', zIndex: i, '--i': Math.min(i, 12) }}>
+      <button className="bill-top" onClick={toggle} aria-expanded={open}>
+        <BillIcon b={b} size={42} />
+        <span className="grow"><span className="bill-name">{b.name}</span><span className="bill-sub">{cat(b.categoryId).name}{idx && b.count ? ` · ${idx}/${b.count}` : ''}</span></span>
+        <span className="right"><Money v={b.amount} cur={b.currency} className="strong" /><span key={st.cls} className={'bill-badge ' + st.cls}>{st.label}</span></span>
+      </button>
+      {open && (
+        <div className="bill-body">
+          <div className="bill-facts">
+            <div><small>Jatuh tempo</small><b>{DAYS[due.getDay()]}, {fmtDate(due)}</b></div>
+            <div className="r"><small>Jadwal</small><b>{describe(b)}</b></div>
+            <div><small>{b.kind === 'receivable' ? 'Masuk ke' : 'Dibayar dari'}</small><b>{from?.name || 'Pilih saat bayar'}</b></div>
+            {last && <div className="r"><small>Terakhir dibayar</small><b>{fmtDate(last.date)}, {fmt(last.amount, { hide: state.settings.hide, compact: last.amount >= 1e7 })}</b></div>}
+          </div>
+          <div className="bill-acts">
+            {paid
+              ? <button className="bill-main" onClick={() => { dispatch({ type: 'unpayBill', billId: b.id, period: key }); toast('Status lunas dibatalkan'); }}><Undo2 size={17} /> Batalkan lunas</button>
+              : <button className="bill-main" onClick={() => nav.sheet(() => <PaySheet x={x} />)}><Check size={18} /> Tandai lunas</button>}
+            <button className="bill-round" onClick={() => nav.sheet(() => <BillEditor bill={b} />, { tall: true })} aria-label={'Ubah ' + b.name}><Pencil size={18} /></button>
+            <button className="bill-round" onClick={() => nav.sheet(() => <Confirm title={`Hapus ${b.name}?`} body="Tagihan ini dan pengulangannya akan dihapus. Transaksi yang sudah tercatat tetap ada." onYes={() => { dispatch({ type: 'remove', coll: 'bills', id: b.id }); toast('Tagihan dihapus'); }} />)} aria-label={'Hapus ' + b.name}><Trash2 size={18} /></button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// "Tandai lunas": one look at the amount, one tap on the check
+function PaySheet({ x: { b, due, key } }) {
+  const { state, dispatch } = useStore();
+  const nav = useNav();
+  const accounts = state.accounts.filter((a) => !a.archived);
+  const [amount, setAmount] = useState(b.amount);
+  const [edit, setEdit] = useState(false);
+  const [log, setLog] = useState(true);
+  const [accountId, setAccountId] = useState(b.accountId || accounts[0]?.id || '');
+  const done = useRef(false);
+  const ok = () => {
+    if (done.current) return;
+    if (log && !amount) return toast('Isi nominalnya');
+    done.current = true;
+    dispatch({ type: 'payBill', bill: b, period: key, accountId: log ? accountId : null, amount, date: ymd(new Date()) });
+    navigator.vibrate?.([10, 40, 14]);
+    nav.close();
+    toast(`${b.name} lunas ✓`);
+  };
+  return (
+    <div className="pad pay">
+      <BillIcon b={b} size={62} className="pay-ic" />
+      <b className="mid">{b.name}</b>
+      <small className="muted">Jatuh tempo {fmtDate(due, true)}</small>
+      {edit ? <MoneyInput value={amount} onChange={setAmount} cur={b.currency} /> : <button className="pay-amt" onClick={() => setEdit(true)}><Money v={amount} cur={b.currency} /><small>Beda bulan ini? Ketuk untuk mengubah</small></button>}
+      {log && <div className="acc-pick">{accounts.map((a) => <button key={a.id} className={'acc-chip' + (a.id === accountId ? ' on' : '')} onClick={() => setAccountId(a.id)}><span className="acc-dot" style={{ background: designById(a.design).bg }} />{a.name}</button>)}</div>}
+      <label className="toggle-row"><span>{b.kind === 'receivable' ? 'Catat sebagai pemasukan' : 'Catat sebagai pengeluaran'}</span><input type="checkbox" checked={log} onChange={(e) => setLog(e.target.checked)} /></label>
+      <div className="pay-btns"><button className="pay-no" onClick={nav.close} aria-label="Batal"><X size={24} /></button><button className="pay-ok" onClick={ok} aria-label="Tandai lunas"><Check size={28} strokeWidth={2.8} /></button></div>
     </div>
   );
 }
@@ -177,7 +279,7 @@ function BillSheet({ billId, due, periodKey }) {
   return (
     <div className="pad">
       <div className="bill-hero" style={{ '--c': b.color || '#3e63dd' }}>
-        <span className="bill-ico lg">{b.icon || '🧾'}</span>
+        <BillIcon b={b} size={50} />
         <div className="grow">
           <div className="bill-name lg">{b.name}</div>
           <div className="bill-sub">{cat(b.categoryId).name} · {describe(b)}{b.kind === 'installment' && b.count ? ` · cicilan ${installmentIndex(b, due)}/${b.count}` : ''}</div>
@@ -252,6 +354,7 @@ export function BillEditor({ bill }) {
   const [f, setF] = useState(
     bill || { name: '', amount: 0, dueDay: now.getDate(), frequency: 'monthly', month: now.getMonth(), kind: 'subscription', categoryId: 'hiburan', accountId: state.accounts[0]?.id, color: PALETTE[state.bills.length % PALETTE.length], icon: '🎬', count: 12, startMonth: monthKey(now), paid: {} },
   );
+  const colorOwn = useRef(false);
   const [iconPicked, setIconPicked] = useState(!!bill);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
   // schedule as the form shows it: once, or every [n] days / months
@@ -285,7 +388,7 @@ export function BillEditor({ bill }) {
     <div className="pad">
       <SheetHeader title={bill ? 'Ubah tagihan' : 'Tagihan baru'} />
       <div className="bill-hero" style={{ '--c': f.color }}>
-        <span className="bill-ico lg">{f.icon}</span>
+        <BillIcon b={{ ...f, iconOwn: iconPicked && f.iconOwn }} size={50} />
         <div className="grow">
           <div className="bill-name lg">{f.name || 'Nama tagihan'}</div>
           <div className="bill-sub">{describe(draft)}</div>
@@ -294,7 +397,7 @@ export function BillEditor({ bill }) {
       </div>
       <Chips value={f.kind} onChange={set('kind')} options={BILL_KINDS.map((k) => [k[0], k[2] + ' ' + k[1]])} />
       {f.kind === 'receivable' && <small className="muted">Piutang: uang yang akan kamu <b>terima</b>, mis. pinjaman ke teman. Saat lunas dicatat sebagai pemasukan.</small>}
-      <Field label="Nama"><input value={f.name} onChange={(e) => { const name = e.target.value, hit = iconPicked ? null : ICON_HINTS.find(([re]) => re.test(name)); setF((x) => ({ ...x, name, ...(hit ? { icon: hit[1], ...(hit[2] && cats.some((c) => c.id === hit[2]) ? { categoryId: hit[2] } : {}) } : {}) })); }} placeholder="Netflix, Pulsa, Listrik…" /></Field>
+      <Field label="Nama"><input value={f.name} onChange={(e) => { const name = e.target.value, hit = iconPicked ? null : ICON_HINTS.find(([re]) => re.test(name)); const br = !bill && !colorOwn.current && brandOf(name), tint = br && [br.bg, br.fg].find((h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return Math.max(...v) - Math.min(...v) > 60; }); setF((x) => ({ ...x, name, ...(tint ? { color: tint } : {}), ...(hit ? { icon: hit[1], ...(hit[2] && cats.some((c) => c.id === hit[2]) ? { categoryId: hit[2] } : {}) } : {}) })); }} placeholder="Netflix, Pulsa, Listrik…" /></Field>
       <Field label="Nominal"><MoneyInput value={f.amount} onChange={set('amount')} /></Field>
       <div className="field-label mt12">Jadwal</div>
       <Segmented value={r.once ? 'once' : 'rep'} onChange={(v) => setR({ ...r, once: v === 'once' })} options={[['rep', 'Berulang'], ['once', 'Sekali saja']]} />
@@ -333,10 +436,11 @@ export function BillEditor({ bill }) {
       </div>
       <div className="field-label mt8">Ikon</div>
       <div className="emoji-grid">
-        {ICONS.map((i) => <button key={i} className={'emoji' + (f.icon === i ? ' on' : '')} onClick={() => { setIconPicked(true); set('icon')(i); }}>{i}</button>)}
+        {brandOf(f.name) && <button className={'emoji' + (!f.iconOwn ? ' on' : '')} onClick={() => set('iconOwn')(false)} aria-label="Logo merek"><BillIcon b={{ name: f.name }} size={30} /></button>}
+        {ICONS.map((i) => <button key={i} className={'emoji' + (f.icon === i && (f.iconOwn || !brandOf(f.name)) ? ' on' : '')} onClick={() => { setIconPicked(true); setF((x) => ({ ...x, icon: i, iconOwn: true })); }}>{i}</button>)}
       </div>
       <div className="field-label mt8">Warna</div>
-      <ColorPicker value={f.color} onChange={set('color')} colors={PALETTE} />
+      <ColorPicker value={f.color} onChange={(v) => { colorOwn.current = true; set('color')(v); }} colors={PALETTE} />
       <button className="btn primary wide big mt16" onClick={save}>Simpan</button>
     </div>
   );

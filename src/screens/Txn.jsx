@@ -35,9 +35,10 @@ export function TxnRow({ t, showAccount = true, onClick }) {
   );
 }
 
-export function TxnGroups({ txns, showAccount, limit }) {
+export function TxnGroups({ txns, showAccount, limit, asc }) {
   const groups = useMemo(() => {
     const sorted = [...txns].sort((a, b) => (a.date === b.date ? (b.createdAt || 0) - (a.createdAt || 0) : a.date < b.date ? 1 : -1));
+    if (asc) sorted.reverse();
     const list = limit ? sorted.slice(0, limit) : sorted;
     const g = [];
     for (const t of list) {
@@ -45,7 +46,7 @@ export function TxnGroups({ txns, showAccount, limit }) {
       g[g.length - 1].items.push(t);
     }
     return g;
-  }, [txns, limit]);
+  }, [txns, limit, asc]);
   if (!groups.length) return <Empty icon="🧾" title="Belum ada transaksi" body="Tekan tombol + untuk mencatat." />;
   return groups.map((g) => {
     const out = g.items.filter((t) => t.type === 'expense').reduce((a, t) => a + t.amount, 0);

@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
+import { useFlip, reveal } from '../motion.js';
+import { CardDetail } from './Cards.jsx';
 import { Plus, Pencil, Trash2, ChevronRight, TrendingUp, TrendingDown, Info } from 'lucide-react';
 import { useStore, ASSET_KINDS, kindsOf, assetValue, toMain } from '../store.jsx';
 import { useNav, Money, Segmented, Chips, AreaChart, PageHeader, SheetHeader, Field, MoneyInput, Confirm, toast, Empty, Ring, ColorPicker, HideToggle, Progress } from '../ui.jsx';
@@ -73,6 +75,10 @@ function NetWorth() {
   const shown = groups.filter((x) => filter === 'all' || (filter === 'debts' ? x.liability : !x.liability));
   const nAssets = groups.filter((x) => !x.liability).length;
   const info = useInfo();
+  const [open, setOpen] = useState(null);
+  const stack = useRef(null);
+  useFlip(stack, [open, shown.length]);
+  useEffect(() => { if (open) reveal(stack.current?.querySelector(`[data-flip="${open}"]`)); }, [open]);
   const openWorth = () => info('Kekayaan bersih', <WorthDetail worth={worth} prev={prev} />);
 
   return (
@@ -106,27 +112,42 @@ function NetWorth() {
       {shown.length === 0 ? (
         <Empty icon="📊" title="Belum ada data" body="Tambahkan investasi, emas, properti, kendaraan, atau utang untuk melihat kekayaan bersihmu." action={<button className="btn primary" onClick={() => nav.sheet(() => <AssetEditor />, { tall: true })}>Tambah aset</button>} />
       ) : (
-        <div className="worth-stack">
-          {shown.map((g) => (
-            <button key={g.key} className="worth-tile" style={{ '--c': g.color }} onClick={() => nav.page(() => <AssetGroup kind={g.key} />)}>
-              <span className="worth-ico">{g.icon}</span>
-              <div className="grow">
-                <div className="strong">{g.label}</div>
-                <small>{g.sub}</small>
-              </div>
-              <Money v={g.liability ? -g.value : g.value} className="strong" />
-            </button>
-          ))}
+        <div className="worth-stack" ref={stack}>
+          {shown.map((g, i) => <WorthTile key={g.key} g={g} i={i} open={open === g.key} toggle={() => { navigator.vibrate?.(8); setOpen(open === g.key ? null : g.key); }} />)}
         </div>
       )}
     </>
   );
 }
 
-function AssetGroup({ kind }) {
-  const { state, bal, s } = useStore();
+function WorthTile({ g, i, open, toggle }) {
   const nav = useNav();
-  const meta = kind === 'accounts' ? { label: 'Kas & bank' } : kind === 'credit' ? { label: 'Kartu kredit' } : kindsOf(state)[kind] || ASSET_KINDS.other;
+  const { state } = useStore();
+  const rows = useGroupRows(g.key).sort((a, b) => b.value - a.value);
+  const total = rows.reduce((t, x) => t + Math.max(0, x.value), 0) || 1;
+  return (
+    <div data-flip={g.key} className={'worth-tile wt' + (open ? ' open' : '')} style={{ '--c': g.color, zIndex: i, '--i': i }}>
+      <button className="bill-top" onClick={toggle} aria-expanded={open}>
+        <span className="worth-ico">{g.icon}</span>
+        <span className="grow"><span className="strong block">{g.label}</span><small>{g.sub}</small></span>
+        <Money v={g.liability ? -g.value : g.value} className="strong" />
+      </button>
+      {open && (
+        <div className="bill-body">
+          {rows.slice(0, 6).map((x) => (
+            <button key={x.id} className="wt-row" onClick={() => (x.asset ? nav.sheet(() => <AssetEditor asset={x.asset} />, { tall: true }) : nav.page(() => <CardDetail id={x.id} />))}>
+              <span className="grow"><span className="ellipsis block">{x.name}</span><i style={{ '--w': Math.max(2, (Math.max(0, x.value) / total) * 100) + '%' }} /></span><Money v={x.value} />
+            </button>
+          ))}
+          <div className="bill-acts"><button className="bill-main" onClick={() => nav.page(() => <AssetGroup kind={g.key} />)}>{rows.length > 6 ? `Lihat semua ${rows.length}` : 'Lihat rincian'}</button>{!['accounts', 'credit'].includes(g.key) && <button className="bill-round" onClick={() => nav.sheet(() => <AssetEditor kind={g.key} />, { tall: true })} aria-label={'Tambah ' + g.label}><Plus size={20} /></button>}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function useGroupRows(kind) {
+  const { state, bal, s } = useStore();
   let rows;
   if (kind === 'accounts' || kind === 'credit') {
     rows = state.accounts
@@ -135,6 +156,14 @@ function AssetGroup({ kind }) {
   } else {
     rows = state.assets.filter((x) => x.kind === kind).map((x) => ({ id: x.id, name: x.name, sub: x.kind === 'gold' && x.grams ? `${x.grams} gram × ${fmt(s.goldPrice, { compact: true })}` : x.updatedAt ? `Diperbarui ${fmtDate(x.updatedAt)}` : '', value: assetValue(x, s), asset: x }));
   }
+  return rows;
+}
+
+function AssetGroup({ kind }) {
+  const { state } = useStore();
+  const nav = useNav();
+  const meta = kind === 'accounts' ? { label: 'Kas & bank' } : kind === 'credit' ? { label: 'Kartu kredit' } : kindsOf(state)[kind] || ASSET_KINDS.other;
+  const rows = useGroupRows(kind);
   const total = rows.reduce((a, r) => a + r.value, 0);
   return (
     <div className="screen">

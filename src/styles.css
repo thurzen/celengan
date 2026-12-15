@@ -430,7 +430,6 @@ button.card:active, .bill:active, .goal:active, .mini-goal:active, .due-card:act
 .cal-h { text-align: center; font-size: 11px; color: var(--muted); font-weight: 700; padding-bottom: 4px; }
 .cal-d { aspect-ratio: 1; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-weight: 650; font-size: 14px; }
 .cal-d.has { background: var(--surface2); }
-.cal-d.today span { background: var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 0 6px; }
 .cal-d.sel { box-shadow: inset 0 0 0 2px var(--text); }
 .cal-dots { display: flex; gap: 2px; height: 5px; }
 .cal-dots i { width: 5px; height: 5px; border-radius: 50%; }
@@ -1375,3 +1374,91 @@ html.sky-run * { transition-property: none; } html.sky-run .sky, html.sky-run .s
 @media (max-width: 380px) { .hpill { padding: 0 3px; } .hpill .icon-btn.sm { width: 32px; } .hpill b { min-width: 30px; } .hpill-line { margin: 0 2px; } }
 
 .hero .row.baseline { flex-wrap: wrap; row-gap: 6px; }
+
+/* ==================== 5.0 motion and bills ==================== */
+:root { --press: 0.97; --stagger: 35ms; }
+.app { padding-bottom: calc(170px + env(safe-area-inset-bottom)); } /* the last row can scroll clear of the dock and the search button */
+.bicon { display: grid; place-items: center; flex: none; overflow: hidden; line-height: 1; position: relative; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.bicon b { font-weight: 800; letter-spacing: -0.04em; }
+.emoji .bicon { margin: auto; }
+
+/* calendar */
+.cal { padding: 16px 12px 14px; overflow: hidden; }
+.cal-title { display: block; font-size: 18px; letter-spacing: -0.01em; padding: 0 4px 12px; }
+.cal-grid { gap: 5px; }
+.cal-month { animation: calIn 0.42s var(--spring-soft) both; }
+.cal-month.next { --dx: 34px; } .cal-month.prev { --dx: -34px; }
+@keyframes calIn { from { opacity: 0; transform: translateX(var(--dx, 0)); } }
+.cal-d { position: relative; aspect-ratio: 0.72; border-radius: 13px; justify-content: flex-start; align-items: center; gap: 4px; padding: 5px 0 0; background: var(--surface2); font-size: 13px; font-weight: 600; transition: transform 0.3s var(--spring), box-shadow 0.2s; }
+.cal-d > span:first-child { align-self: flex-start; margin-left: 6px; line-height: 1.35; }
+.cal-d.out { background: none; opacity: 0.4; }
+.cal-d:not(.out):active { transform: scale(0.93); transition-duration: 0.09s; }
+.cal-d.today span:first-child { margin-left: 3px; padding: 0 5px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); }
+.cal-d.sel { box-shadow: inset 0 0 0 2px var(--accent-text); }
+.cal-ic { position: relative; animation: popIc 0.5s var(--spring) both; animation-delay: calc(var(--i) * var(--stagger)); }
+@keyframes popIc { from { opacity: 0; transform: scale(0.3) translateY(8px); } }
+.cal-d.sel .cal-ic .bicon { animation: wiggle 0.5s var(--spring); }
+@keyframes wiggle { 0% { transform: scale(0.8); } 100% { transform: none; } }
+.cal-ic em { position: absolute; top: -7px; right: -9px; min-width: 18px; height: 16px; display: grid; place-items: center; padding: 0 4px; border-radius: 9px; font-style: normal; font-size: 10px; font-weight: 700; background: var(--text); color: var(--bg); box-shadow: 0 0 0 2px var(--surface2); }
+.cal-ic em.ok { min-width: 16px; padding: 0; background: #1c8a51; color: #fff; }
+.cal-d.paid .bicon { opacity: 0.5; }
+.day-head { display: flex; justify-content: space-between; padding: 4px 4px 0; color: var(--muted); font-size: 14.5px; }
+
+/* bill cards that open in place */
+.deck .bill-x, .wt { display: block; cursor: default; }
+.deck .bill-x { padding: 0; overflow: hidden; animation: dealUp 0.5s var(--spring-soft) backwards; animation-delay: calc(var(--i) * var(--stagger)); }
+@keyframes dealUp { from { opacity: 0; transform: translateY(26px); } }
+.deck .bill-x:active, .wt:active { transform: none; }
+.bill-top { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; color: inherit; text-align: left; transition: transform 0.3s var(--spring); }
+.bill-x .bill-top { padding: 14px 16px 34px; } .deck .bill-x:last-child .bill-top { padding-bottom: 14px; } .deck .bill-x.open .bill-top { padding-bottom: 10px; }
+.bill-top:active { transform: scale(var(--press)); transition-duration: 0.09s; }
+.bill-top .grow > span { display: block; }
+.bill-x .right { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.bill.is-paid { filter: saturate(0.55) brightness(0.82); opacity: 1; }
+.bill-badge { animation: badgePop 0.45s var(--spring); } @keyframes badgePop { from { transform: scale(0.6); opacity: 0; } }
+.bill-badge.paid { background: #0f7a45; color: #fff; }
+.bill-body { position: relative; padding: 14px 16px 16px; animation: bodyIn 0.45s 0.06s var(--spring-soft) both; }
+@keyframes bodyIn { from { opacity: 0; transform: translateY(-14px); } }
+.deck .bill-x.open:not(:last-child) .bill-body { padding-bottom: 38px; }
+.bill-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; margin-bottom: 18px; } .bill-facts small { display: block; opacity: 0.85; font-size: 12.5px; } .bill-facts b { font-size: 15.5px; font-weight: 650; } .bill-facts .r { text-align: right; }
+.bill-acts { display: flex; gap: 10px; }
+.bill-main { flex: 1; min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 99px; background: #fff; color: #15171c; font-weight: 700; transition: transform 0.3s var(--spring); }
+.bill-round { width: 50px; height: 50px; flex: none; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, 0.26); color: #fff; transition: transform 0.3s var(--spring); }
+.bill-main:active, .bill-round:active { transform: scale(0.96); transition-duration: 0.09s; }
+
+/* confirm payment */
+.pay { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 22px; text-align: center; }
+.pay > * { animation: bodyIn 0.45s var(--spring-soft) backwards; } .pay > :nth-child(2) { animation-delay: 35ms; } .pay > :nth-child(3) { animation-delay: 70ms; } .pay > :nth-child(4) { animation-delay: 105ms; } .pay > :nth-child(5) { animation-delay: 140ms; } .pay > :nth-child(n + 6) { animation-delay: 175ms; }
+.pay-ic { margin-bottom: 6px; }
+.pay-amt { display: block; padding: 10px 14px; text-align: center; } .pay-amt .money { display: block; font-size: 40px; font-weight: 700; letter-spacing: -0.02em; } .pay-amt small { color: var(--muted); }
+.pay .acc-pick { align-self: stretch; } .pay .toggle-row { align-self: stretch; margin: 10px 0 4px; text-align: left; } .pay > .money-in { align-self: stretch; }
+.pay-btns { display: flex; gap: 14px; align-self: stretch; margin-top: 8px; }
+.pay-no, .pay-ok { height: 62px; border-radius: 99px; display: grid; place-items: center; transition: transform 0.3s var(--spring); } .pay-no { width: 92px; background: var(--surface2); } .pay-ok { flex: 1; background: #1c8a51; color: #fff; }
+.pay-no:active, .pay-ok:active { transform: scale(0.96); transition-duration: 0.09s; }
+
+/* asset groups that open in place */
+.worth-tile.wt { padding: 0; overflow: hidden; } .wt .bill-top { padding: 18px 16px 32px; } .wt:last-child .bill-top { padding-bottom: 18px; } .wt.open .bill-top { padding-bottom: 8px; }
+.wt.open:not(:last-child) .bill-body { padding-bottom: 34px; } .wt .bill-acts { margin-top: 14px; }
+.wt-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; color: inherit; text-align: left; } .wt-row .money { font-weight: 650; }
+.wt-row i { display: block; position: relative; height: 4px; margin-top: 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.2); overflow: hidden; } .wt-row i::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: 4px; background: #fff; animation: growX 0.7s var(--spring-soft) both; transform-origin: 0 50%; }
+
+/* history popover */
+.hm { position: relative; z-index: 12; } .icon-btn.lit { background: var(--text); color: var(--bg); }
+.hm-pop { position: absolute; right: 0; top: calc(100% + 8px); width: 248px; padding: 8px; border-radius: 24px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45); transform-origin: 92% 0; animation: hmIn 0.34s var(--spring-soft) both; }
+@keyframes hmIn { from { opacity: 0; transform: scale(0.86) translateY(-8px); } }
+.hm-pop > * { animation: bodyIn 0.36s var(--spring-soft) backwards; animation-delay: calc(var(--i) * 25ms); }
+.hm-pop .seg { display: flex; margin-bottom: 4px; } .hm-pop .seg button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; }
+.hm-pop small { display: block; padding: 10px 12px 2px; color: var(--muted); font-size: 12.5px; }
+.hm-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 14px; text-align: left; font-weight: 550; } .hm-row:active { background: var(--surface2); }
+.heat .hc { animation: popIc 0.4s var(--spring-soft) backwards; }
+
+.flip { perspective: 1200px; }
+@media (prefers-reduced-motion: reduce) { .cal-month, .cal-ic, .deck .bill-x, .bill-body, .bill-badge, .pay > *, .hm-pop, .hm-pop > *, .heat .hc, .wt-row i::after { animation: none !important; } }
+
+.cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-d { min-width: 0; }
+.cal-ic em { right: -7px; }
+.deck .bill-x:last-child { padding: 0; }
+.top:has(.hm-pop) { position: relative; z-index: 14; }
+.cal-d { aspect-ratio: 0.66; }
+.cal-ic em { top: -8px; right: -8px; }

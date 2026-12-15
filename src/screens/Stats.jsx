@@ -5,16 +5,20 @@ import { useNav, Donut, Money, Segmented, Chips, Progress, Ring, CatIcon, SheetH
 import { periodRange, rangeLabel, cycleRange, addDays, ymd, diffDays, clamp, fmt, pct, MONTHS, DAYS, fmtDate, addMonths } from '../lib.js';
 import { TxnGroups } from './Txn.jsx';
 import { Overview } from '../overview.jsx';
+import { HistoryMenu, HistoryList } from '../history.jsx';
 
 export function StatsTab() {
   const [view, setView] = useState('overview');
+  const [h, setH] = useState({ view: 'donut', group: 'date', sort: 'new', find: false });
+  const set = (p) => setH((x) => ({ ...x, ...p }));
   return (
     <div className="screen">
       <div className="top">
         <h1>{{ overview: 'Ringkasan', spend: 'Pengeluaran', budget: 'Anggaran' }[view]}</h1>
+        {view === 'spend' && <HistoryMenu h={h} set={set} />}
       </div>
       <Segmented value={view} onChange={setView} options={[['overview', 'Ringkasan'], ['spend', 'Statistik'], ['budget', 'Anggaran']]} />
-      {view === 'overview' ? <Overview /> : view === 'spend' ? <Spending /> : <Budget />}
+      {view === 'overview' ? <Overview /> : view === 'spend' ? <Spending h={h} set={set} /> : <Budget />}
     </div>
   );
 }
@@ -25,7 +29,7 @@ function useConv() {
   return (t) => toMain(t.amount, acc(t.accountId)?.currency, s);
 }
 
-function Spending() {
+function Spending({ h, set }) {
   const { state, cat, s } = useStore();
   const nav = useNav();
   const conv = useConv();
@@ -69,13 +73,13 @@ function Spending() {
       </div>
 
       <Segmented value={type} onChange={(v) => { setType(v); setActive(null); }} options={[['expense', 'Keluar'], ['income', 'Masuk']]} small />
-      <CatRing data={byCat} total={total} active={active} setActive={setActive}>
+      {h.view === 'heat' ? <Heatmap type={type} /> : <CatRing data={byCat} total={total} active={active} setActive={setActive}>
         {activeCat ? (
           <><small>{activeCat.name}</small><Money v={activeCat.value} className="mid" compact={activeCat.value >= 1e6} /><small className="muted">{pct((activeCat.value / total) * 100)}</small></>
         ) : (
           <><small>Total</small><Money v={total} className="mid" compact={total >= 1e6} /><small className="muted">{txns.length} transaksi</small></>
         )}
-      </CatRing>
+      </CatRing>}
 
       <div className="strip">
         <div><small>Total keluar</small><Money v={type === 'expense' ? total : other} /></div>
@@ -112,9 +116,8 @@ function Spending() {
           ))}
         </div>
       )}
-      {type === 'expense' && <Heatmap />}
       <MonthlyBars type={type} />
-      {txns.length > 0 && <><div className="section-title">Transaksi terbaru</div><TxnGroups txns={txns} limit={12} showAccount /></>}
+      <HistoryList key={kind + off + type} txns={active ? txns.filter((t) => (active === '_rest' ? (byCat.find((c) => c.id === t.categoryId)?.value || 0) / (total || 1) < 0.05 : t.categoryId === active)) : txns} h={h} set={set} only={activeCat?.name} />
     </>
   );
 }
@@ -161,7 +164,7 @@ function CatTxns({ c, range, type }) {
   );
 }
 
-function Heatmap() {
+function Heatmap({ type = 'expense' }) {
   const { state } = useStore();
   const conv = useConv();
   const weeks = 18;
@@ -171,9 +174,9 @@ function Heatmap() {
   const map = useMemo(() => {
     const m = {};
     const a = ymd(start);
-    for (const t of state.txns) if (t.type === 'expense' && t.date >= a) m[t.date] = (m[t.date] || 0) + conv(t);
+    for (const t of state.txns) if (t.type === type && t.date >= a) m[t.date] = (m[t.date] || 0) + conv(t);
     return m;
-  }, [state.txns]);
+  }, [state.txns, type]);
   const vals = Object.values(map).sort((a, b) => a - b);
   const q = (p) => vals[Math.floor(p * (vals.length - 1))] || 0;
   const th = [q(0.25), q(0.5), q(0.75), q(0.92)];
@@ -193,7 +196,7 @@ function Heatmap() {
   return (
     <div className="card">
       <div className="row between">
-        <b>Peta pengeluaran</b>
+        <b>{type === 'income' ? 'Peta pemasukan' : 'Peta pengeluaran'}</b>
         <small className="muted">{sel ? `${fmtDate(sel.k)} · ${fmt(sel.v, { hide: state.settings.hide })}` : `${weeks} minggu terakhir`}</small>
       </div>
       <div className="heat">
