@@ -1146,3 +1146,6 @@ html[data-fly='1'] .app { transform: none; }
 .split-donor { padding: 12px; margin-bottom: 8px; }
 .split-busy { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 @media (max-width: 360px) { .split-start { grid-template-columns: 1fr; } }
+
+.upd-go { text-align: left; background: none; border: 0; padding: 0; color: inherit; min-height: 44px; }
+.upd-x { flex: none; width: 44px; height: 44px; }

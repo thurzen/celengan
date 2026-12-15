@@ -279,39 +279,65 @@ export async function takeNativeShared() {
 
 // ---------- update check: is there a newer APK on GitHub? ----------
 const RELEASES = 'https://github.com/thurzen/celengan/releases/latest';
+// The GitHub answer is cached for 6 hours, but it is always compared with the version installed right now,
+// so the banner goes away as soon as the update is installed. Hidden versions stay hidden.
 export function useApkUpdate() {
   const [upd, setUpd] = useState(null);
   useEffect(() => {
     if (!isNative) return;
-    const last = Number(localStorage.getItem('celengan.updCheck') || 0);
-    if (Date.now() - last < 6 * 3600e3) { try { setUpd(JSON.parse(localStorage.getItem('celengan.upd'))); } catch {} return; }
-    (async () => {
+    let alive = true;
+    const check = async () => {
       try {
-        const [{ name }, rel] = await Promise.all([Native.appVersion(), fetch('https://api.github.com/repos/thurzen/celengan/releases/latest').then((r) => r.json())]);
-        localStorage.setItem('celengan.updCheck', String(Date.now()));
-        const latest = String(rel.tag_name || '').replace(/^v/, '');
-        const newer = latest && latest.split('.').map(Number).join('.') !== String(name) && cmp(latest, name) > 0;
-        const u = newer ? { version: latest, url: rel.html_url || RELEASES } : null;
-        localStorage.setItem('celengan.upd', JSON.stringify(u));
-        setUpd(u);
+        const { name } = await Native.appVersion();
+        let u = null;
+        try { u = JSON.parse(localStorage.getItem('celengan.upd')); } catch {}
+        if (Date.now() - Number(localStorage.getItem('celengan.updCheck') || 0) >= 6 * 3600e3) {
+          try {
+            const r = await fetch('https://api.github.com/repos/thurzen/celengan/releases/latest');
+            if (r.ok) {
+              const rel = await r.json();
+              u = { version: String(rel.tag_name || '').replace(/^v/, ''), url: rel.html_url || RELEASES };
+              localStorage.setItem('celengan.updCheck', String(Date.now()));
+              localStorage.setItem('celengan.upd', JSON.stringify(u));
+            }
+          } catch {} // offline: use the cached answer
+        }
+        if (alive) setUpd(bannerFor(u, name, localStorage.getItem('celengan.updHide')));
       } catch {}
-    })();
+    };
+    const onShow = () => document.visibilityState === 'visible' && check();
+    check();
+    document.addEventListener('visibilitychange', onShow);
+    return () => { alive = false; document.removeEventListener('visibilitychange', onShow); };
   }, []);
-  return upd;
+  const hide = () => { localStorage.setItem('celengan.updHide', upd?.version || ''); setUpd(null); };
+  return [upd, hide];
 }
+export const bannerFor = (u, installed, hidden) => (u?.version && installed && cmp(u.version, installed) > 0 && u.version !== hidden ? u : null);
 function cmp(a, b) {
   const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
   for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
   return 0;
 }
 export function UpdateBanner() {
-  const upd = useApkUpdate();
+  const [upd, hide] = useApkUpdate();
+  const [busy, setBusy] = useState(false);
   if (!upd) return null;
+  const install = async () => {
+    setBusy(true);
+    try {
+      const { checkAndUpdate } = await import('./updater.js');
+      const { name } = await Native.appVersion();
+      const r = await checkAndUpdate(name);
+      toast(r.status === 'latest' ? 'Sudah versi terbaru' : 'Mengunduh. Setelah selesai, ketuk Pasang.');
+    } catch (e) { toast(e?.message || 'Gagal memeriksa pembaruan'); }
+    setBusy(false);
+  };
   return (
-    <a className="card inbox-banner" href={upd.url} target="_blank" rel="noopener noreferrer">
+    <div className="card inbox-banner">
       <RefreshCw size={20} aria-hidden="true" />
-      <div className="grow"><div className="strong">Celengan {upd.version} sudah tersedia</div><small className="muted">Ketuk untuk unduh APK terbaru dari GitHub. Datamu tetap aman.</small></div>
-      <ChevronRight size={18} aria-hidden="true" />
-    </a>
+      <button className="grow upd-go" onClick={install} disabled={busy}><div className="strong">Celengan {upd.version} sudah tersedia</div><small className="muted">Ketuk untuk mengunduh dan memasang. Datamu tetap aman.</small></button>
+      <button className="icon-btn upd-x" onClick={hide} aria-label="Sembunyikan pemberitahuan versi ini"><X size={18} /></button>
+    </div>
   );
 }

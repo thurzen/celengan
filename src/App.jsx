@@ -59,7 +59,7 @@ export default function App() {
     if (a === 'add') nav.sheet(() => <AddTxn />, { tall: true });
     else if (a === 'inbox') nav.page(() => <InboxPage />);
     else if (a.startsWith('share:')) nav.sheet(() => <AddTxn shared={a.slice(6)} />, { tall: true });
-    else if (a.startsWith('pass:')) { const id = a.slice(5); setTab('passes'); setTimeout(() => nav.page(() => <PassDetail id={id} />), 300); }
+    else if (a.startsWith('pass:')) { const id = a.slice(5); go('passes'); setTimeout(() => nav.page(() => <PassDetail id={id} />), 300); }
     else if (a === 'sharefiles') takeNativeShared().then((files) => files.length && nav.sheet(() => <ShareChooser files={files} onReceipt={(f) => receiptFromFile(nav, f)} onStatement={(fs) => statementFromFiles(nav, fs)} />));
   });
   useEffect(() => { installTranslator(s.lang); }, [s.lang]);
@@ -83,16 +83,27 @@ export default function App() {
   }, [s.theme, s.accent, s.colorAmounts]);
 
   // privacy on open + shared text from bank notifications (PWA share target)
-  // back at the top level: from another tab return to Beranda
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
+  // Tabs visited before this one, newest last, so back returns to the previous page (and its scroll position)
+  const here = useRef({ tab, sub });
+  here.current = { tab, sub };
+  const trail = useRef([]);
+  const show = (t, sb, y = 0) => {
+    setDir(TABS.indexOf(t) >= TABS.indexOf(here.current.tab) ? 'from-right' : 'from-left');
+    setTab(t);
+    setSub(sb);
+    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+  };
+  const go = (t, sb = null) => {
+    const cur = here.current;
+    navigator.vibrate?.(6);
+    if (t !== cur.tab || sb !== cur.sub) trail.current = [...trail.current, { ...cur, y: window.scrollY }].slice(-20);
+    show(t, sb);
+  };
   useEffect(() => {
     const onBack = () => {
-      if (tabRef.current === 'home') return;
-      setDir('from-left');
-      setTab('home');
-      setSub(null);
-      window.scrollTo(0, 0);
+      const prev = trail.current.pop();
+      if (prev) show(prev.tab, prev.sub, prev.y);
+      else if (here.current.tab !== 'home') show('home', null);
     };
     window.addEventListener('celengan:back-root', onBack);
     return () => window.removeEventListener('celengan:back-root', onBack);
@@ -106,7 +117,7 @@ export default function App() {
       // opened from a ticket notification
       const id = p.get('pass');
       history.replaceState(history.state, '', location.pathname);
-      setTab('passes');
+      go('passes');
       setTimeout(() => nav.page(() => <PassDetail id={id} />), 300);
     } else if (p.get('sharefiles') && state.onboarded) {
       history.replaceState(history.state, '', location.pathname);
@@ -127,15 +138,6 @@ export default function App() {
   if (!state.onboarded && activeProfileId() === 'demo') { exitDemo(); return null; }
   if (!state.onboarded) return <Onboarding />;
   if (locked) return <LockScreen onUnlock={unlock} />;
-
-  const go = (t, sb = null) => {
-    const order = TABS;
-    setDir(order.indexOf(t) >= order.indexOf(tab) ? 'from-right' : 'from-left');
-    navigator.vibrate?.(6);
-    setTab(t);
-    setSub(sb);
-    window.scrollTo(0, 0);
-  };
 
   return (
     <>

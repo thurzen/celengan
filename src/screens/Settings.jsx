@@ -24,7 +24,7 @@ import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 import { checkAndUpdate, currentVersion } from '../updater.js';
 
-export const VERSION = '4.5.1';
+export const VERSION = '4.5.2';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -323,6 +323,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['4.5.2', ['Back kembali ke halaman sebelumnya, bukan selalu ke Beranda, di posisi scroll yang sama', 'Pemberitahuan versi baru hilang begitu update terpasang, dan bisa ditutup dengan tombol X', 'Ketuk pemberitahuan untuk langsung mengunduh dan memasang versi baru']],
   ['4.5.1', ['Tombol/gesture back tidak lagi menutup aplikasi: back menutup halaman atau menu yang terbuka, lalu kembali ke Beranda. Keluar aplikasi hanya lewat tombol home atau swipe ke atas']],
   ['4.5', ['Split bill: bagi per item atau rata, service dan pajak (PB1/PPN) dihitung seperti di restoran, diskon, ongkir, dan pembulatan', 'Tandai teman yang ditraktir atau jadi donatur, lalu centang siapa yang sudah transfer', 'Kirim rincian ke WhatsApp, atau catat bagianmu sendiri sebagai pengeluaran', 'Scan struk langsung jadi daftar item, service dan pajaknya ikut terbaca', 'Kalkulator cepat: total dibagi berapa orang, dikurangi donatur dan yang ditraktir']],
   ['4.4', ['Impor e-tiket lebih pintar: tiket pesawat Traveloka/Tiket.com terbaca lengkap (maskapai, nomor penerbangan, bandara dan terminal, jam berangkat dan tiba, kode PNR, semua penumpang, bagasi)', 'Voucher hotel terbaca lengkap: nama hotel, alamat, check-in dan check-out, jumlah malam, tipe kamar, tamu, permintaan khusus, telepon hotel', 'Tiket pulang-pergi diberi judul "Pulang ke …"', 'Impor tiket yang sama dua kali tidak lagi membuat duplikat']],
