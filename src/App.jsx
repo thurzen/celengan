@@ -76,7 +76,7 @@ export default function App() {
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       applyAccent(s.accent, dark);
       document.documentElement.dataset.colorAmounts = s.colorAmounts === false ? 'off' : 'on';
-      document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0c0d10' : '#f3f2ee');
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#000000' : '#f7f7f5');
     };
     apply();
     const mq = matchMedia('(prefers-color-scheme: dark)');

@@ -67,7 +67,7 @@ export function BillInsights() {
             <button className="btn primary sm grow" onClick={() => {
               set({ bills: [...state.bills, { id: uid(), name: r.name, amount: r.amount, dueDay: r.dueDay, frequency: 'monthly', kind: 'bill', categoryId: r.categoryId, accountId: r.accountId, color: PALETTE[state.bills.length % PALETTE.length], icon: '🔁', paid: {} }] });
               toast('Ditambahkan sebagai tagihan');
-            }}>Tambah sebagai tagihan</button>
+            }}>Jadikan tagihan</button>
             <button className="btn ghost sm grow" onClick={() => set({ notBills: [...(state.notBills || []), r.key] })}>Bukan tagihan</button>
           </div>
         </div>

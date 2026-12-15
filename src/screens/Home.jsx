@@ -1,21 +1,21 @@
 import { Settings as Gear, ChevronRight, ChevronDown, TrendingUp, TrendingDown } from 'lucide-react';
-import { useStore, txnsBetween, toMain } from '../store.jsx';
-import { useNav, Money, Progress, AreaChart, HideToggle, Ring, Empty } from '../ui.jsx';
-import { cycleRange, diffDays, pct, fmt, fmtDate } from '../lib.js';
+import { useStore } from '../store.jsx';
+import { useNav, Money, AreaChart, HideToggle, Ring, Empty } from '../ui.jsx';
+import { pct, fmtDate } from '../lib.js';
 import { TxnGroups, AllTxns, AddTxn } from './Txn.jsx';
 import { billsForMonth, BillTile } from './Bills.jsx';
 import { creditInfo, CardDetail } from './Cards.jsx';
 import { useWorthHistory, goalSaved } from './Worth.jsx';
-import { paceStatus } from './Stats.jsx';
 import { Settings } from './Settings.jsx';
 import { BackupReminder } from '../backup.jsx';
 import { DemoBanner } from '../demo.jsx';
 import { TripCountdown } from './Passes.jsx';
 import { EmoneyLow } from './Emoney.jsx';
-import { UpdateBanner } from '../native.jsx';
+import { UpdateBanner, useApkUpdate } from '../native.jsx';
 import { ProfileSheet, ProfileBadge } from '../profileUI.jsx';
 import { activeProfile } from '../profiles.js';
-import { StreakChip } from '../streak.jsx';
+import { SkyToggle } from '../sky.jsx';
+import { SpendHero, useCycle } from '../overview.jsx';
 import { InboxBanner } from '../native.jsx';
 import { SyncBanner } from '../sheets.jsx';
 
@@ -28,24 +28,13 @@ function greeting() {
 }
 
 export function HomeTab({ go }) {
-  const { state, worth, bal, s, acc } = useStore();
+  const { state, worth, bal, s } = useStore();
   const nav = useNav();
   const { pts, prev } = useWorthHistory();
   const change = prev ? ((worth.net - prev) / Math.abs(prev)) * 100 : null;
 
-  // cycle budget
-  const range = cycleRange(s.payday, 0);
-  const spentList = txnsBetween(state, range.start, range.end, 'expense');
-  const conv = (t) => toMain(t.amount, acc(t.accountId)?.currency, s);
-  const spent = spentList.reduce((a, t) => a + conv(t), 0);
-  const budgetCats = state.categories.filter((c) => c.type === 'expense' && c.budget > 0);
-  const budget = budgetCats.reduce((a, c) => a + c.budget, 0);
-  const spentBudgeted = spentList.filter((t) => budgetCats.some((c) => c.id === t.categoryId)).reduce((a, t) => a + conv(t), 0);
-  const totalDays = diffDays(range.start, range.end) + 1;
-  const dayIdx = diffDays(range.start, new Date()) + 1;
-  const daysLeft = Math.max(1, totalDays - dayIdx + 1);
-  const st = paceStatus(budget ? spentBudgeted / budget : 0, dayIdx / totalDays);
-  const income = txnsBetween(state, range.start, range.end, 'income').reduce((a, t) => a + conv(t), 0);
+  const cycle = useCycle();
+  const update = useApkUpdate();
 
   // upcoming bills (unpaid, overdue or due within 10 days)
   const now = new Date();
@@ -70,15 +59,15 @@ export function HomeTab({ go }) {
           </div>
         </button>
         <div className="row gap8">
-          <StreakChip />
+          <SkyToggle />
           <HideToggle />
-          <button className="icon-btn" onClick={() => nav.page(() => <Settings />)} aria-label="Pengaturan">
-            <Gear size={19} />
+          <button className="icon-btn" onClick={() => nav.page(() => <Settings />)} aria-label={update.upd ? 'Pengaturan, ada versi baru' : 'Pengaturan'}>
+            <Gear size={19} />{update.upd && <i className="dot" />}
           </button>
         </div>
       </div>
 
-      <UpdateBanner />
+      <UpdateBanner info={update} />
       <DemoBanner />
       <InboxBanner />
       <SyncBanner />
@@ -102,30 +91,7 @@ export function HomeTab({ go }) {
         {pts.length > 1 && <AreaChart points={pts} height={64} />}
       </button>
 
-      <button className="card hero" onClick={() => go('stats')}>
-        <div className="row between">
-          <div className="label">{budget ? 'Sisa anggaran siklus ini' : 'Pengeluaran siklus ini'}</div>
-          <small className="muted">{fmtDate(range.start)} – {fmtDate(range.end)}</small>
-        </div>
-        <div className="row between baseline">
-          <Money v={budget ? budget - spentBudgeted : spent} className={'big ' + (budget && budget - spentBudgeted < 0 ? 'neg' : '')} />
-          {budget > 0 && <span className={'pill ' + st.cls}>{st.label}</span>}
-        </div>
-        {budget > 0 ? (
-          <>
-            <Progress value={spentBudgeted} max={budget} marker={dayIdx / totalDays} color={st.color} h={10} />
-            <div className="row between small muted mt6">
-              <span>Aman <Money v={Math.max(0, budget - spentBudgeted) / daysLeft} /> / hari</span>
-              <span>{daysLeft} hari lagi</span>
-            </div>
-          </>
-        ) : (
-          <div className="row between small muted mt6">
-            <span>Masuk <Money v={income} className="pos" /></span>
-            <span className="link">Atur anggaran →</span>
-          </div>
-        )}
-      </button>
+      <SpendHero d={cycle} onClick={() => go('stats')} />
 
       {(bills.length > 0 || cards.length > 0) && (
         <>
@@ -146,7 +112,7 @@ export function HomeTab({ go }) {
               </div>
             </button>
           ))}
-          <div className="bill-stack">
+          <div className="bill-stack deck">
             {bills.map((x) => <BillTile key={x.b.id + x.key} x={x} compact />)}
           </div>
         </>

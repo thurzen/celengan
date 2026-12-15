@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, ChevronLeft, ChevronRight, CalendarDays, List, Pencil, Trash2, Check, Undo2, Info } from 'lucide-react';
 import { useStore, billDueDate, billActive, installmentIndex, toMain } from '../store.jsx';
-import { useNav, Money, Segmented, Chips, SheetHeader, Field, MoneyInput, ColorPicker, Confirm, toast, Empty, HideToggle, Progress } from '../ui.jsx';
+import { useNav, Money, Segmented, Chips, SheetHeader, Field, MoneyInput, ColorPicker, Confirm, toast, Empty, Progress } from '../ui.jsx';
 import { fmt, diffDays, MONTHS_LONG, MONTHS, ymd, uid, fmtDate, monthKey, pct, DAYS } from '../lib.js';
 import { PALETTE, designById } from '../designs.js';
 import { BillInsights } from '../insights.jsx';
@@ -59,20 +59,14 @@ export function BillsTab() {
     <div className="screen">
       <div className="top">
         <h1>Tagihan</h1>
-        <div className="row gap8">
-          <HideToggle />
-          <button className="icon-btn" onClick={() => setView(view === 'list' ? 'cal' : 'list')} aria-label="Ganti tampilan">
-            {view === 'list' ? <CalendarDays size={19} /> : <List size={19} />}
-          </button>
-          <button className="icon-btn" onClick={() => nav.sheet(() => <BillEditor />, { tall: true })} aria-label="Tambah tagihan">
-            <Plus size={20} />
-          </button>
+        <div className="hpill glass">
+          <button className="icon-btn ghost sm" onClick={() => { setOff(off - 1); setDay(null); }} aria-label="Bulan sebelumnya"><ChevronLeft size={17} /></button>
+          <b>{MONTHS[ref.getMonth()]}{ref.getFullYear() !== now.getFullYear() ? ' ' + String(ref.getFullYear()).slice(2) : ''}</b>
+          <button className="icon-btn ghost sm" onClick={() => { setOff(off + 1); setDay(null); }} aria-label="Bulan berikutnya"><ChevronRight size={17} /></button>
+          <i className="hpill-line" />
+          <button className="icon-btn ghost sm" onClick={() => setView(view === 'list' ? 'cal' : 'list')} aria-label={view === 'list' ? 'Tampilan kalender' : 'Tampilan daftar'}>{view === 'list' ? <CalendarDays size={18} /> : <List size={18} />}</button>
+          <button className="icon-btn ghost sm" onClick={() => nav.sheet(() => <BillEditor />, { tall: true })} aria-label="Tambah tagihan"><Plus size={19} /></button>
         </div>
-      </div>
-      <div className="month-nav">
-        <button className="icon-btn sm ghost" onClick={() => { setOff(off - 1); setDay(null); }} aria-label="Bulan sebelumnya"><ChevronLeft size={18} /></button>
-        <b>{MONTHS_LONG[ref.getMonth()]} {ref.getFullYear()}</b>
-        <button className="icon-btn sm ghost" onClick={() => { setOff(off + 1); setDay(null); }} aria-label="Bulan berikutnya"><ChevronRight size={18} /></button>
       </div>
 
       {items.length > 0 && (
@@ -104,7 +98,7 @@ export function BillsTab() {
       {items.length === 0 ? (
         <Empty icon="📅" title="Tidak ada tagihan bulan ini" body="Tambahkan langganan, tagihan listrik/internet, atau cicilan. Kamu akan diingatkan sebelum jatuh tempo." action={<button className="btn primary" onClick={() => nav.sheet(() => <BillEditor />, { tall: true })}>Tambah tagihan</button>} />
       ) : (
-        <div className="bill-stack">
+        <div className="bill-stack deck">
           {shown.map((x) => <BillTile key={x.b.id} x={x} />)}
           {day && shown.length === 0 && <p className="muted center small">Tidak ada tagihan di tanggal {day}.</p>}
         </div>

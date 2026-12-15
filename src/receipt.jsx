@@ -96,6 +96,16 @@ function ReceiptSheet({ image, retake }) {
           else if (m.status === 'recognizing text') setProgress('Membaca teks… ' + Math.round((m.progress || 0) * 100) + '%');
         });
       }
+      // a gas station receipt goes straight to the fuel log: everything is filled, only the odometer is left
+      if (out.fuel && out.fuel.liters && out.fuel.total && out.fuel.checked !== false) {
+        const { FuelEditor } = await import('./screens/Fuel.jsx');
+        const known = state.accounts.some((a) => a.id === out.account_id);
+        const seed = { ...out.fuel, date: /^\d{4}-\d{2}-\d{2}$/.test(out.date) && out.date <= todayStr() ? out.date : todayStr(), accountId: known ? out.account_id : undefined };
+        nav.close();
+        setTimeout(() => nav.sheet(() => <FuelEditor seed={seed} />, { tall: true }), 380);
+        toast('Struk bensin terbaca');
+        return;
+      }
       setR(out);
       setCategoryId(out.category_id);
       const guess = state.accounts.find((a) => a.id === out.account_id);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, TrendingDown, TrendingUp } from 'lucide-react';
 import { useStore, txnsBetween, toMain } from '../store.jsx';
 import { useNav, Donut, Money, Segmented, Chips, Progress, Ring, CatIcon, SheetHeader, Field, MoneyInput, toast, Bars, Empty } from '../ui.jsx';
@@ -47,6 +47,8 @@ function Spending() {
   }, [txns]);
   const total = byCat.reduce((a, x) => a + x.value, 0);
 
+  const other = txnsBetween(state, range.start, range.end, type === 'expense' ? 'income' : 'expense').reduce((a, t) => a + conv(t), 0);
+
   // stats
   const today = new Date();
   const inRange = today >= range.start && today <= addDays(range.end, 1);
@@ -55,7 +57,7 @@ function Spending() {
   // compare against same number of days in previous period
   const prevSame = txnsBetween(state, prev.start, addDays(prev.start, elapsed - 1), type).reduce((a, t) => a + conv(t), 0);
   const change = prevSame ? ((total - prevSame) / prevSame) * 100 : null;
-  const activeCat = active ? byCat.find((c) => c.id === active) : null;
+  const activeCat = !active ? null : byCat.find((c) => c.id === active) || { name: 'Sisanya', value: byCat.filter((c) => c.value / (total || 1) < 0.05).reduce((a, c) => a + c.value, 0) };
 
   return (
     <>
@@ -66,54 +68,26 @@ function Spending() {
         <button className="icon-btn sm ghost" disabled={off >= 0} onClick={() => { setOff(off + 1); setActive(null); }} aria-label="Berikutnya"><ChevronRight size={18} /></button>
       </div>
 
-      <div className="card donut-card">
-        <Segmented value={type} onChange={(v) => { setType(v); setActive(null); }} options={[['expense', 'Keluar'], ['income', 'Masuk']]} small />
-        <Donut data={byCat} active={active} onPick={(id) => setActive(active === id ? null : id)}>
-          {activeCat ? (
-            <>
-              <span className="donut-ico">{activeCat.icon}</span>
-              <small>{activeCat.name}</small>
-              <Money v={activeCat.value} className="mid" compact={activeCat.value >= 1e8} />
-              <small className="muted">{pct((activeCat.value / total) * 100)}</small>
-            </>
-          ) : (
-            <>
-              <small>Total</small>
-              <Money v={total} className="mid" compact={total >= 1e9} />
-              <small className="muted">{txns.length} transaksi</small>
-            </>
-          )}
-        </Donut>
-        <div className="legend">
-          {byCat.slice(0, 8).map((c) => (
-            <button key={c.id} className={'legend-item' + (active && active !== c.id ? ' dim' : '')} onClick={() => setActive(active === c.id ? null : c.id)}>
-              <i style={{ background: c.color }} />
-              {c.name}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Segmented value={type} onChange={(v) => { setType(v); setActive(null); }} options={[['expense', 'Keluar'], ['income', 'Masuk']]} small />
+      <CatRing data={byCat} total={total} active={active} setActive={setActive}>
+        {activeCat ? (
+          <><small>{activeCat.name}</small><Money v={activeCat.value} className="mid" compact={activeCat.value >= 1e6} /><small className="muted">{pct((activeCat.value / total) * 100)}</small></>
+        ) : (
+          <><small>Total</small><Money v={total} className="mid" compact={total >= 1e6} /><small className="muted">{txns.length} transaksi</small></>
+        )}
+      </CatRing>
 
-      <div className="tiles">
-        <div className="tile">
-          <div className="label">Hari ini</div>
-          <Money v={inRange ? todaySum : 0} className="mid" compact />
-          <small className="muted">{inRange ? txns.filter((t) => t.date === ymd(today)).length : 0} transaksi</small>
-        </div>
-        <div className="tile">
-          <div className="label">Rata-rata</div>
-          <Money v={total / Math.max(1, elapsed)} className="mid" compact />
-          <small className="muted">per hari · {elapsed} hari</small>
-        </div>
-        <div className="tile">
-          <div className="label">vs lalu</div>
-          {change == null ? (
-            <b className="mid">—</b>
-          ) : (
-            <span className={'delta ' + ((type === 'expense' ? change <= 0 : change >= 0) ? 'good' : 'bad')}>
-              {change >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-              {pct(Math.abs(change))}
-            </span>
+      <div className="strip">
+        <div><small>Total keluar</small><Money v={type === 'expense' ? total : other} /></div>
+        <div><small>Total masuk</small><Money v={type === 'income' ? total : other} className="pos" /></div>
+      </div>
+      <div className="strip">
+        <div><small>Hari ini</small><Money v={inRange ? todaySum : 0} compact /><small className="muted">{inRange ? txns.filter((t) => t.date === ymd(today)).length : 0} transaksi</small></div>
+        <div><small>Rata-rata</small><Money v={total / Math.max(1, elapsed)} compact /><small className="muted">per hari</small></div>
+        <div>
+          <small>vs lalu</small>
+          {change == null ? <b>Belum ada</b> : (
+            <span className={'delta ' + ((type === 'expense' ? change <= 0 : change >= 0) ? 'good' : 'bad')}>{change >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}{pct(Math.abs(change))}</span>
           )}
           <small className="muted">{elapsed} hari yang sama</small>
         </div>
@@ -140,7 +114,39 @@ function Spending() {
       )}
       {type === 'expense' && <Heatmap />}
       <MonthlyBars type={type} />
+      {txns.length > 0 && <><div className="section-title">Transaksi terbaru</div><TxnGroups txns={txns} limit={12} showAccount /></>}
     </>
+  );
+}
+
+// Ring with the category names around it. Names are pushed apart on each side so they never overlap.
+function CatRing({ data: all, total, active, setActive, children }) {
+  // slivers would overlap on the ring: together they become one grey piece (the list below has them all)
+  const tiny = all.filter((c) => c.value / (total || 1) < 0.05);
+  const data = tiny.length > 1 ? [...all.filter((c) => !tiny.includes(c)), { id: '_rest', name: 'Sisanya', color: '#7d8494', value: tiny.reduce((a, c) => a + c.value, 0) }] : all;
+  const box = useRef(null);
+  const [W, setW] = useState(343);
+  useEffect(() => { const ro = new ResizeObserver(([e]) => setW(e.contentRect.width)); ro.observe(box.current); return () => ro.disconnect(); }, []);
+  const D = 158, H = 276, R = D / 2;
+  let acc = 0;
+  const labels = data.map((c) => { const mid = ((acc + c.value / 2) / (total || 1)) * Math.PI * 2 - Math.PI / 2; acc += c.value; return { c, x: Math.cos(mid), y: Math.sin(mid), share: c.value / (total || 1) }; }).filter((l) => l.share >= 0.03).slice(0, 8);
+  for (const side of [labels.filter((l) => l.x >= 0), labels.filter((l) => l.x < 0)]) {
+    side.sort((a, b) => a.y - b.y);
+    side.forEach((l) => (l.top = H / 2 + l.y * (R + 26)));
+    for (let k = 0; k < 4; k++) for (let i = 1; i < side.length; i++) { const gap = 34 - (side[i].top - side[i - 1].top); if (gap > 0) { side[i].top += gap / 2; side[i - 1].top -= gap / 2; } }
+    const over = Math.max(0, (side.at(-1)?.top || 0) - (H - 16)), under = Math.max(0, 16 - (side[0]?.top ?? 16));
+    side.forEach((l) => (l.top += under - over));
+  }
+  return (
+    <div className="cat-ring" ref={box} style={{ height: H }}>
+      <Donut data={data} size={D} stroke={23} active={active} onPick={(id) => setActive(active === id ? null : id)}>{children}</Donut>
+      {labels.map(({ c, x, top }) => {
+        // keep clear of the ring at the height the name ended up at
+        const dy = Math.min(1, Math.abs(top - H / 2) / (R + 16)), reach = Math.sqrt(1 - dy * dy) * (R + 8);
+        const side = x >= 0 ? { left: Math.max(W / 2 + reach, W / 2 + x * 40) } : { right: Math.max(W / 2 + reach, W / 2 - x * 40) };
+        return <button key={c.id} className={'ring-l' + (active && active !== c.id ? ' dim' : '')} style={{ top, '--c': c.color, ...side }} aria-pressed={active === c.id} onClick={() => setActive(active === c.id ? null : c.id)}><i />{c.name.split(/ [&/] /)[0]}</button>;
+      })}
+    </div>
   );
 }
 

@@ -22,9 +22,9 @@ import { isNative, NativeAutomation, Native } from '../native.jsx';
 const NativeUpdateListen = isNative ? (fn) => Native.addListener('update', fn) : null;
 import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
-import { checkAndUpdate, currentVersion } from '../updater.js';
+import { checkAndUpdate, currentVersion, cmpVersion } from '../updater.js';
 
-export const VERSION = '4.7';
+export const VERSION = '4.8';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -323,6 +323,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['4.8', ['Tampilan baru: Ringkasan, Statistik, Kartu, dan Tagihan dengan grafik penuh sampai tepi kartu. Geser jari di Tren untuk melihat tiap hari', 'Tombol siang / malam di Beranda dengan animasi cair. Mode malam kini hitam penuh (hemat baterai di layar AMOLED)', 'Dock baru: Beranda, Kartu, +, Dompet, Tiket, dengan tombol + besar dan gerakan yang memantul', 'Catatan bensin cukup difoto: BBM, RON, liter, harga, dan rekening terisi sendiri, juga dari struk pudar atau miring', 'Pilih motor atau mobil lengkap dengan merk, tipe, warna, dan siluetnya. Odometer juga bisa difoto', 'Pemberitahuan versi baru jadi satu baris kecil dengan tombol X, sisanya cukup titik di ikon Pengaturan']],
   ['4.7', ['Catatan bensin: scan struk SPBU, isi km, lalu km per liter dan rupiah per km dihitung dari penuh ke penuh, untuk beberapa kendaraan', 'Catat pakai suara: sebut “kopi 25 ribu pakai GoPay, parkir 5 ribu” dan semuanya terisi, tinggal diperiksa', 'Perbaikan: menggabungkan backup kini ikut membawa tiket, e-money, utang, dan split bill']],
   ['4.6', ['APK: transaksi dari notifikasi dan SMS bank tinggal dipilih kategorinya langsung di daftar Menunggu ditinjau', 'Kategori untuk toko atau orang yang sama, dan rekening untuk aplikasi yang sama, diingat untuk berikutnya', 'Celengan memberi notifikasi tiap ada transaksi baru, ketuk untuk memilih kategori (bisa dimatikan)', 'Pesan OTP dan promo tidak ikut disimpan, dan transaksi yang mungkin dobel diberi tanda', 'Perbaikan: membatalkan Ubah tidak lagi menghapus transaksi dari daftar']],
   ['4.5.2', ['Back kembali ke halaman sebelumnya, bukan selalu ke Beranda, di posisi scroll yang sama', 'Pemberitahuan versi baru hilang begitu update terpasang, dan bisa ditutup dengan tombol X', 'Ketuk pemberitahuan untuk langsung mengunduh dan memasang versi baru']],
@@ -391,8 +392,9 @@ function UpdateCard() {
       setSt({ status: 'error', msg: e?.code === 'need-permission' ? 'Izinkan "Pasang aplikasi tak dikenal" untuk Celengan, lalu ketuk Cek update lagi.' : e?.message || 'Gagal memeriksa pembaruan' });
     }
   };
+  const waiting = (() => { try { const u = JSON.parse(localStorage.getItem('celengan.upd')); return u && cmpVersion(u.version, ver) > 0 ? u.version : ''; } catch { return ''; } })();
   const msg = {
-    idle: isNative ? 'Ketuk untuk memeriksa APK terbaru di GitHub.' : 'Ketuk untuk memuat versi web terbaru.',
+    idle: isNative && waiting ? `Versi ${waiting} sudah tersedia. Ketuk Cek update untuk memasang.` : isNative ? 'Ketuk untuk memeriksa APK terbaru di GitHub.' : 'Ketuk untuk memuat versi web terbaru.',
     checking: 'Memeriksa…',
     latest: 'Sudah versi terbaru ✓',
     updating: `Memperbarui ke ${st.version}… aplikasi dimuat ulang sebentar lagi`,

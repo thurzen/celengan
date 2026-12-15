@@ -1,4 +1,4 @@
-// Liquid glass dock: one floating pill, five round buttons.
+// Liquid glass dock: a slim glass bar running through one big round + button.
 // The glass bends what is behind its rim (SVG displacement as a backdrop filter), its highlight follows the
 // phone's tilt, and a glass drop slides between buttons on a spring: it stretches with speed and can be dragged.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -10,7 +10,8 @@ const MONEY = [
   ['stats', 'Pengeluaran', ShoppingCart],
   ['debts', 'Utang', HandCoins],
 ];
-const slotOf = (tab) => (tab === 'cards' ? 1 : tab === 'passes' ? 3 : tab === 'home' ? 4 : MONEY.some((m) => m[0] === tab) ? 0 : -1);
+const HOME = 0, CARDS = 1, PLUS = 2, CASH = 3, TICKETS = 4;
+const slotOf = (tab) => (tab === 'home' ? HOME : tab === 'cards' ? CARDS : tab === 'passes' ? TICKETS : MONEY.some((m) => m[0] === tab) ? CASH : -1);
 
 // displacement map for a rounded pill: pixels near the rim push the backdrop inward, like thick glass
 function rimMap(w, h, rim = 16) {
@@ -87,7 +88,7 @@ function useSpringLens(lensRef) {
     const s = st.current;
     const now = performance.now();
     const dt = Math.max(0.001, Math.min(0.032, (now - s.last) / 1000)); s.last = now;
-    const k = s.drag ? 900 : 420, c = s.drag ? 52 : 30; // stiffer while the finger holds it
+    const k = s.drag ? 900 : 340, c = s.drag ? 52 : 19; // stiffer while the finger holds it
     const a = -k * (s.x - s.target) - c * s.v;
     s.v += a * dt; s.x += s.v * dt;
     paint();
@@ -166,14 +167,25 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
   // the drop follows the active button (and the pill resizing)
   useLayoutEffect(() => { if (active >= 0) set(centerOf(active), st.current.x == null); }, [active, size.w, mini]);
 
+  // the icon squashes, jumps and lands; the bar ripples away from the finger
+  const hop = (i) => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const el = slots.current[i]?.firstElementChild;
+    if (i !== PLUS) el?.animate([{ transform: 'none' }, { transform: 'translateY(2px) scale(1.2, .72)', offset: 0.16 }, { transform: 'translateY(-11px) scale(.9, 1.14)', offset: 0.42 }, { transform: 'translateY(0) scale(1.13, .86)', offset: 0.64 }, { transform: 'translateY(-3px) scale(.98, 1.03)', offset: 0.82 }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.3,.1,.3,1)' });
+    else slots.current[i].animate([{ scale: '1' }, { scale: '1.12 .88', offset: 0.22 }, { scale: '.93 1.08', offset: 0.5 }, { scale: '1.03 .98', offset: 0.75 }, { scale: '1' }], { duration: 560, easing: 'ease-out' });
+    const bar = pill.current?.querySelector('.ldock-bar');
+    if (bar) { bar.style.transformOrigin = centerOf(i) + 'px 50%'; bar.animate([{ transform: 'none' }, { transform: 'scale(1.018, .9)', offset: 0.25 }, { transform: 'scale(.995, 1.05)', offset: 0.6 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' }); }
+  };
+
   const tap = (i) => {
     navigator.vibrate?.(7);
-    if (i === 0) return setMenu((m) => (m === 'money' ? null : 'money'));
+    hop(i);
+    if (i === CASH) return setMenu((m) => (m === 'money' ? null : 'money'));
+    if (i === PLUS) return setMenu((m) => (m === 'add' ? null : 'add'));
     setMenu(null);
-    if (i === 1) return tab === 'cards' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go('cards');
-    if (i === 2) return setMenu('add');
-    if (i === 3) return go('passes');
-    if (i === 4) return tab === 'home' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go('home');
+    if (i === CARDS) return tab === 'cards' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go('cards');
+    if (i === TICKETS) return go('passes');
+    if (i === HOME) return tab === 'home' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go('home');
   };
 
   // drag the drop along the pill, release to jump there
@@ -201,9 +213,9 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
     pill.current.classList.remove('dragging');
     const r = pill.current.getBoundingClientRect(), x = e.clientX - r.left;
     let best = 0, bd = 1e9;
-    [0, 1, 3, 4].forEach((i) => { const dd = Math.abs(centerOf(i) - x); if (dd < bd) { bd = dd; best = i; } });
+    [HOME, CARDS, CASH, TICKETS].forEach((i) => { const dd = Math.abs(centerOf(i) - x); if (dd < bd) { bd = dd; best = i; } });
     set(centerOf(best));
-    if (best !== active) tap(best === 0 ? 0 : best);
+    if (best !== active) tap(best);
     e.preventDefault();
   };
 
@@ -224,12 +236,15 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
     ['Tambah tiket', Ticket, () => sheetAdd('pass')],
   ];
   const BTN = [
-    [Wallet, MONEY.find((m) => m[0] === tab)?.[1] || 'Uang: aset, tagihan, pengeluaran'],
+    [House, 'Beranda'],
     [CreditCard, 'Kartu'],
     [Plus, 'Tambah'],
+    [Wallet, 'Dompet: ' + (MONEY.find((m) => m[0] === tab)?.[1].toLowerCase() || 'aset, tagihan, pengeluaran')],
     [Ticket, 'Tiket dan paspor'],
-    [House, 'Beranda'],
   ];
+
+  const p0 = pill.current;
+  const fanRight = p0 && size.w ? Math.max(14, p0.parentElement.clientWidth - p0.offsetLeft - centerOf(CASH) - 29) : 60;
 
   return (
     <>
@@ -241,7 +256,7 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
       </svg>
       <div className={'gdock-veil' + (menu ? ' show' : '')} onClick={() => setMenu(null)} />
       <nav className={'ldock' + (mini ? ' mini' : '') + (menu ? ' open' : '') + (hidden ? ' away' : '')} aria-label="Navigasi utama">
-        <div className={'ldock-fan' + (menu === 'money' ? ' show' : '')}>
+        <div className={'ldock-fan' + (menu === 'money' ? ' show' : '')} style={{ right: fanRight }}>
           {MONEY.map(([id, l, Icon], i) => (
             <button key={id} className={'gfan-row' + (tab === id ? ' on' : '')} style={{ '--i': MONEY.length - 1 - i }} onClick={pick(() => (id === 'debts' ? go('worth', 'debts') : id === tab ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go(id)))}>
               <span className="glass gfan-ic"><Icon size={21} strokeWidth={2.1} aria-hidden="true" /></span>
@@ -257,20 +272,19 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
           ))}
         </div>
         <div className="ldock-pill" ref={pill} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClickCapture={(e) => { if (justDragged.current) { e.stopPropagation(); e.preventDefault(); } }}>
-          <span className="ldock-refract" aria-hidden="true" />
-          <span className="ldock-spec" aria-hidden="true" />
+          <span className="ldock-bar" aria-hidden="true"><span className="ldock-refract" /><span className="ldock-spec" /></span>
           <span className={'ldock-lens' + (active < 0 ? ' off' : '')} ref={lens} aria-hidden="true" />
           {BTN.map(([Icon, label], i) => (
             <button
               key={i}
               ref={(el) => (slots.current[i] = el)}
-              className={'ldock-btn' + (i === active ? ' on' : '') + (i === 2 ? ' plus' : '') + ((i === 0 && menu === 'money') || (i === 2 && menu === 'add') ? ' open' : '')}
+              className={'ldock-btn' + (i === active ? ' on' : '') + (i === PLUS ? ' plus' : '') + ((i === CASH && menu === 'money') || (i === PLUS && menu === 'add') ? ' open' : '')}
               onClick={() => tap(i)}
-              onContextMenu={i === 2 ? (e) => { e.preventDefault(); setMenu(null); onAdd(); } : undefined}
+              onContextMenu={i === PLUS ? (e) => { e.preventDefault(); setMenu(null); onAdd(); } : undefined}
               aria-label={label}
-              aria-expanded={i === 0 ? menu === 'money' : i === 2 ? menu === 'add' : undefined}
+              aria-expanded={i === CASH ? menu === 'money' : i === PLUS ? menu === 'add' : undefined}
             >
-              {(i === 0 && menu === 'money') || (i === 2 && menu === 'add') ? <X size={22} strokeWidth={2.3} aria-hidden="true" /> : <Icon size={i === 2 ? 24 : 22} strokeWidth={2.1} aria-hidden="true" />}
+              {i === CASH && menu === 'money' ? <X size={21} strokeWidth={2.3} aria-hidden="true" /> : <Icon size={i === PLUS ? 30 : 21} strokeWidth={i === PLUS ? 2.3 : 2.1} aria-hidden="true" />}
             </button>
           ))}
         </div>

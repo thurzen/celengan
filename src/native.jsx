@@ -318,7 +318,8 @@ const RELEASES = 'https://github.com/thurzen/celengan/releases/latest';
 // The GitHub answer is cached for 6 hours, but it is always compared with the version installed right now,
 // so the banner goes away as soon as the update is installed. Hidden versions stay hidden.
 export function useApkUpdate() {
-  const [upd, setUpd] = useState(null);
+  const [upd, setUpd] = useState(() => (import.meta.env.DEV && JSON.parse(localStorage.getItem('celengan.devUpd') || 'null')) || null);
+  const [hidden, setHidden] = useState(() => localStorage.getItem('celengan.updHide'));
   useEffect(() => {
     if (!isNative) return;
     let alive = true;
@@ -338,7 +339,7 @@ export function useApkUpdate() {
             }
           } catch {} // offline: use the cached answer
         }
-        if (alive) setUpd(bannerFor(u, name, localStorage.getItem('celengan.updHide')));
+        if (alive) setUpd(bannerFor(u, name));
       } catch {}
     };
     const onShow = () => document.visibilityState === 'visible' && check();
@@ -346,8 +347,8 @@ export function useApkUpdate() {
     document.addEventListener('visibilitychange', onShow);
     return () => { alive = false; document.removeEventListener('visibilitychange', onShow); };
   }, []);
-  const hide = () => { localStorage.setItem('celengan.updHide', upd?.version || ''); setUpd(null); };
-  return [upd, hide];
+  const hide = () => { localStorage.setItem('celengan.updHide', upd?.version || ''); setHidden(upd?.version); };
+  return { upd, shown: !!upd && upd.version !== hidden, hide }; // hidden on Beranda, still marked on the gear and in Pengaturan
 }
 export const bannerFor = (u, installed, hidden) => (u?.version && installed && cmp(u.version, installed) > 0 && u.version !== hidden ? u : null);
 function cmp(a, b) {
@@ -355,10 +356,9 @@ function cmp(a, b) {
   for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
   return 0;
 }
-export function UpdateBanner() {
-  const [upd, hide] = useApkUpdate();
+export function UpdateBanner({ info: { upd, shown, hide } }) {
   const [busy, setBusy] = useState(false);
-  if (!upd) return null;
+  if (!shown) return null;
   const install = async () => {
     setBusy(true);
     try {
@@ -370,10 +370,9 @@ export function UpdateBanner() {
     setBusy(false);
   };
   return (
-    <div className="card inbox-banner">
-      <RefreshCw size={20} aria-hidden="true" />
-      <button className="grow upd-go" onClick={install} disabled={busy}><div className="strong">Celengan {upd.version} sudah tersedia</div><small className="muted">Ketuk untuk mengunduh dan memasang. Datamu tetap aman.</small></button>
-      <button className="icon-btn upd-x" onClick={hide} aria-label="Sembunyikan pemberitahuan versi ini"><X size={18} /></button>
+    <div className="upd">
+      <button className="upd-go" onClick={install} disabled={busy}><RefreshCw size={15} className={busy ? 'spin' : ''} aria-hidden="true" /><span><b>Versi {upd.version} tersedia</b> · {busy ? 'menyiapkan…' : 'ketuk untuk memasang'}</span></button>
+      <button className="upd-x" onClick={hide} aria-label="Tutup pemberitahuan versi ini"><X size={13} strokeWidth={2.6} /></button>
     </div>
   );
 }

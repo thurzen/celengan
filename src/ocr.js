@@ -160,11 +160,54 @@ export function parseReceiptText(text, state) {
   };
 }
 
+// local threshold: each pixel against the average around it, so shadows and faded print come out black on white
+function binarize(dataUrl) {
+  return new Promise((res) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(2, 2200 / Math.max(img.width, img.height));
+      const w = Math.round(img.width * k), h = Math.round(img.height * k);
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h), px = d.data;
+      const sum = new Float64Array((w + 1) * (h + 1)), gray = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) {
+        let row = 0;
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4, v = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+          gray[y * w + x] = v; row += v;
+          sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + row;
+        }
+      }
+      const r = Math.max(8, Math.round(w / 32));
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r);
+        const avg = (sum[y1 * (w + 1) + x1] - sum[y0 * (w + 1) + x1] - sum[y1 * (w + 1) + x0] + sum[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+        const i = (y * w + x) * 4;
+        px[i] = px[i + 1] = px[i + 2] = gray[y * w + x] < avg * 0.88 ? 0 : 255;
+      }
+      g.putImageData(d, 0, 0);
+      res(c.toDataURL('image/png'));
+    };
+    img.onerror = () => res(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
 export async function ocrReceipt(state, dataUrl, onProgress) {
   const w = await worker(onProgress);
-  const img = await prepare(dataUrl);
-  const { data } = await w.recognize(img);
-  return parseReceiptText(data.text, state);
+  const first = (await w.recognize(await prepare(dataUrl))).data.text;
+  const a = parseReceiptText(first, state);
+  if (a.total && (!a.fuel || a.fuel.checked)) return a;
+  // unsure: read a cleaned-up copy too and let both texts complete each other
+  const second = (await w.recognize(await binarize(dataUrl))).data.text;
+  const b = parseReceiptText(second, state);
+  if (b.fuel?.checked) return b;
+  const fuel = parseFuel(first + '\n' + second);
+  if (fuel) return { ...(a.total ? a : b), fuel, total: fuel.checked ? fuel.total : a.total || b.total || fuel.total };
+  return a.total ? a : b;
 }
 
 // plain text of any image (used for account statement screenshots)

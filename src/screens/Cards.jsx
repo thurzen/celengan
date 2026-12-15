@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Lock, Eye, EyeOff, Copy, Plus, Pencil, ChevronLeft, ChevronRight, ImagePlus, Trash2, Archive, Receipt, CreditCard, Info } from 'lucide-react';
+import { Lock, Eye, EyeOff, Copy, Plus, Pencil, ChevronLeft, ChevronRight, ImagePlus, Trash2, Archive, Receipt, CreditCard, Info, ArrowLeftRight } from 'lucide-react';
 import { useStore, ACCOUNT_TYPES, toMain } from '../store.jsx';
 import { useNav, setFlyFrom, useFlyIn, CardVisual, Money, Progress, PageHeader, SheetHeader, Field, MoneyInput, Segmented, Chips, Confirm, toast, Empty, HideToggle } from '../ui.jsx';
 import { fmt, nextDayOfMonth, diffDays, MONTHS_LONG, ymd, fileToDataURL, uid, CURRENCIES, fmtDate, pct, cycleRange } from '../lib.js';
@@ -31,19 +31,31 @@ export function CardsTab() {
       if (a.type === 'credit') { used += Math.max(0, -v); limit += toMain(Number(a.limit) || 0, a.currency, s); }
       else money += v;
     }
-    return { money, used, limit };
-  }, [list, bal, s]);
+    // this month's movement on the shown accounts (transfers between them cancel out)
+    const now = new Date(), from = ymd(new Date(now.getFullYear(), now.getMonth(), 1)), to = ymd(now);
+    const own = new Map(list.filter((a) => a.type !== 'credit').map((a) => [a.id, a]));
+    const conv = (v, id) => toMain(v, own.get(id).currency, s);
+    let inn = 0, out = 0;
+    for (const t of state.txns) {
+      if (t.date < from || t.date > to) continue;
+      const a = own.has(t.accountId), b = t.type === 'transfer' && own.has(t.toAccountId);
+      if (a && b) continue;
+      if (a) { if (t.type === 'income') inn += conv(t.amount, t.accountId); else out += conv(t.amount, t.accountId); }
+      if (b) inn += conv(t.toAmount ?? t.amount, t.toAccountId);
+    }
+    const cur = {};
+    for (const a of own.values()) { const k = a.currency || s.currency, v = bal[a.id] || 0; cur[k] = cur[k] || { raw: 0, main: 0 }; cur[k].raw += v; cur[k].main += toMain(v, k, s); }
+    return { money, used, limit, inn, out, start: money - inn + out, cur: Object.entries(cur).filter(([, c]) => c.main > 0).sort((a, b) => b[1].main - a[1].main) };
+  }, [list, bal, s, state.txns]);
 
   const onlyCredit = filter === 'credit';
   return (
     <div className="screen">
       <div className="top">
         <h1>Kartu</h1>
-        <div className="row gap8">
+        <div className="hpill glass">
           <HideToggle />
-          <button className="icon-btn" onClick={() => nav.sheet(() => <AccountEditor />, { tall: true })} aria-label="Tambah kartu">
-            <Plus size={20} />
-          </button>
+          <button className="icon-btn ghost" onClick={() => nav.sheet(() => <AccountEditor />, { tall: true })} aria-label="Tambah kartu"><Plus size={20} /></button>
         </div>
       </div>
       <Chips value={filter} onChange={setFilter} options={FILTERS} />
@@ -67,15 +79,25 @@ export function CardsTab() {
             <>
               <div className="label">{filter === 'all' ? 'Saldo semua akun' : 'Total saldo'}</div>
               <Money v={summary.money} className="big" animate />
-              {summary.used > 0 && (
-                <div className="row between small muted mt6">
-                  <span>Tagihan kartu kredit</span>
-                  <Money v={-summary.used} className="neg" />
+              <div className="kv mt6">
+                <div><span>Awal bulan</span><Money v={summary.start} /></div>
+                <div><span>Masuk</span><Money v={summary.inn} className={summary.inn > 0 ? 'pos' : ''} /></div>
+                <div><span>Keluar</span><span>{summary.start > 0 && summary.out > 0 && <small className="muted">{pct((summary.out / summary.start) * 100)} </small>}<Money v={summary.out} /></span></div>
+                {summary.used > 0 && <div><span>Tagihan kartu kredit</span><Money v={-summary.used} className="neg" /></div>}
+              </div>
+              {summary.cur.length > 1 && (
+                <div className="curs">
+                  <div className="curs-bar" aria-hidden="true">{summary.cur.map(([k, c]) => <i key={k} style={{ flexGrow: c.main }} />)}</div>
+                  {summary.cur.map(([k, c]) => <div key={k} className="row between"><span className="row gap8"><i className="curs-dot" />{CURRENCIES[k]?.name || k}</span><b>{s.hide ? '•••••' : fmt(c.raw, { cur: k })}</b></div>)}
                 </div>
               )}
             </>
           )}
         </div>
+      )}
+
+      {state.accounts.filter((a) => !a.archived).length > 1 && (
+        <button className="card slim" onClick={() => nav.sheet(() => <AddTxn initial={{ type: 'transfer' }} />, { tall: true })}><ArrowLeftRight size={18} aria-hidden="true" /><b className="grow">Transfer antar akun</b><ChevronRight size={17} className="muted" /></button>
       )}
 
       {list.length === 0 ? (
