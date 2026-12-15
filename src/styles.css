@@ -1156,3 +1156,25 @@ html[data-fly='1'] .app { transform: none; }
 .inbox-cats .cat-pill { min-height: 40px; }
 .inbox-item .btn:disabled { opacity: 1; background: var(--surface2); color: var(--muted); }
 .inbox-help { padding: 0 14px 12px; line-height: 1.45; }
+
+/* + menu: scrolls when the phone is shorter than the list */
+.ldock-menu { max-height: calc(100dvh - 150px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.ldock-menu .gmenu-row { padding: 12px 16px; }
+/* ---------- fuel log ---------- */
+.fuel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.fuel-grid .card { margin: 0; text-align: left; }
+.fuel-grid small { display: block; }
+.fuel-unit { font-size: 0.5em; font-weight: 600; color: var(--muted); margin-left: 6px; }
+.fuel-list { display: flex; flex-direction: column; gap: 8px; }
+.fuel-row { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; padding: 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+.fuel-row small { display: block; margin-top: 3px; line-height: 1.4; }
+.fuel-num { text-align: right; flex: none; font-variant-numeric: tabular-nums; }
+.fuel-out { margin-top: 14px; }
+/* ---------- voice ---------- */
+.voice-mic { display: grid; place-items: center; width: 84px; height: 84px; margin: 10px auto 12px; border-radius: 50%; background: var(--text); color: var(--bg); border: 0; }
+.voice-mic.on { animation: voicePulse 1.3s ease-in-out infinite; }
+@keyframes voicePulse { 50% { box-shadow: 0 0 0 16px color-mix(in srgb, var(--text) 16%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .voice-mic.on { animation: none; outline: 4px solid var(--muted); } }
+.voice-text { margin: 0; }
+.voice-item { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.voice-item .cat-pill { min-height: 40px; }

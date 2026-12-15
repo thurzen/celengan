@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, ClipboardPaste, Trash2, CalendarDays, Search } from 'lucide-react';
+import { ArrowLeftRight, ClipboardPaste, Trash2, CalendarDays, Search, Mic } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { useNav, Segmented, Keypad, evalExpr, CatIcon, Money, PageHeader, Confirm, toast, Empty, Chips } from '../ui.jsx';
 import { fmt, todayStr, uid, parseBankText, fmtDayHeader, CURRENCIES } from '../lib.js';
@@ -210,6 +210,13 @@ export function AddTxn({ initial = {}, shared, onSaved }) {
       <div className="add-head">
         <Segmented value={type} onChange={(v) => { setType(v); setCategoryId(null); }} options={[['expense', 'Keluar'], ['income', 'Masuk'], ['transfer', 'Transfer']]} small />
         <div className="row gap8">
+          {!initial.id && !onSaved && (
+            <button className="icon-btn sm" aria-label="Catat pakai suara" onClick={async () => {
+              const { VoiceSheet } = await import('../voiceUI.jsx');
+              nav.close();
+              setTimeout(() => nav.sheet(() => <VoiceSheet />, { tall: true }), 380);
+            }}><Mic size={17} /></button>
+          )}
           <button className={'icon-btn sm' + (paste ? ' on' : '')} onClick={() => setPaste(!paste)} aria-label="Tempel SMS bank">
             <ClipboardPaste size={17} />
           </button>

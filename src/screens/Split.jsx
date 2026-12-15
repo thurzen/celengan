@@ -94,7 +94,7 @@ export function SplitHome() {
 }
 
 // ---------- receipt → items ----------
-async function readReceiptFile(file, state, onMsg) {
+export async function readReceiptFile(file, state, onMsg) {
   const image = await shrink(file, 1600);
   const mode = scanModeOf(state.settings);
   if (mode === 'ai') { onMsg('Membaca struk…'); const { readReceipt } = await import('../receipt-ai.js'); return readReceipt(state, image, getAiKey()); }

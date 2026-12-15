@@ -68,6 +68,8 @@ const empty = () => ({
   emoney: [],
   debts: [],
   splits: [],
+  vehicles: [],
+  fuel: [],
   snapshots: {},
 });
 

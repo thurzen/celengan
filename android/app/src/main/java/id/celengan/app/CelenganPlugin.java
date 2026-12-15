@@ -29,6 +29,7 @@ import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
@@ -75,6 +76,26 @@ public class CelenganPlugin extends Plugin {
         JSObject d = new JSObject();
         d.put("action", action);
         notifyListeners("action", d);
+    }
+
+    // ---------- voice: the phone's own speech dialog, so Celengan needs no microphone permission ----------
+    @PluginMethod
+    public void listen(PluginCall call) {
+        Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Contoh: kopi 25 ribu pakai GoPay");
+        try { startActivityForResult(call, i, "onSpeech"); }
+        catch (android.content.ActivityNotFoundException e) { call.reject("HP ini belum punya pengenal suara", "unavailable"); }
+    }
+
+    @ActivityCallback
+    private void onSpeech(PluginCall call, androidx.activity.result.ActivityResult result) {
+        if (call == null) return;
+        JSObject r = new JSObject();
+        java.util.ArrayList<String> m = result.getData() == null ? null : result.getData().getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+        r.put("text", m == null || m.isEmpty() ? "" : m.get(0));
+        call.resolve(r);
     }
 
     // ---------- bank notifications ----------

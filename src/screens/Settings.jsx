@@ -24,7 +24,7 @@ import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 import { checkAndUpdate, currentVersion } from '../updater.js';
 
-export const VERSION = '4.6';
+export const VERSION = '4.7';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -323,6 +323,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['4.7', ['Catatan bensin: scan struk SPBU, isi km, lalu km per liter dan rupiah per km dihitung dari penuh ke penuh, untuk beberapa kendaraan', 'Catat pakai suara: sebut “kopi 25 ribu pakai GoPay, parkir 5 ribu” dan semuanya terisi, tinggal diperiksa', 'Perbaikan: menggabungkan backup kini ikut membawa tiket, e-money, utang, dan split bill']],
   ['4.6', ['APK: transaksi dari notifikasi dan SMS bank tinggal dipilih kategorinya langsung di daftar Menunggu ditinjau', 'Kategori untuk toko atau orang yang sama, dan rekening untuk aplikasi yang sama, diingat untuk berikutnya', 'Celengan memberi notifikasi tiap ada transaksi baru, ketuk untuk memilih kategori (bisa dimatikan)', 'Pesan OTP dan promo tidak ikut disimpan, dan transaksi yang mungkin dobel diberi tanda', 'Perbaikan: membatalkan Ubah tidak lagi menghapus transaksi dari daftar']],
   ['4.5.2', ['Back kembali ke halaman sebelumnya, bukan selalu ke Beranda, di posisi scroll yang sama', 'Pemberitahuan versi baru hilang begitu update terpasang, dan bisa ditutup dengan tombol X', 'Ketuk pemberitahuan untuk langsung mengunduh dan memasang versi baru']],
   ['4.5.1', ['Tombol/gesture back tidak lagi menutup aplikasi: back menutup halaman atau menu yang terbuka, lalu kembali ke Beranda. Keluar aplikasi hanya lewat tombol home atau swipe ke atas']],

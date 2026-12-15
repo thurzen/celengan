@@ -1,7 +1,7 @@
 // Receipt scanning: photo → Claude (vision + structured output) → a ready-to-save transaction.
 // The user's own Anthropic API key is kept on this phone only (not in backups or exports).
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Images, Sparkles, KeyRound, Check, Pencil, RotateCcw, ExternalLink, Users } from 'lucide-react';
+import { Camera, Images, Sparkles, KeyRound, Check, Pencil, RotateCcw, ExternalLink, Users, Fuel } from 'lucide-react';
 import { useStore } from './store.jsx';
 import { useNav, SheetHeader, Field, toast, CatIcon, PageHeader } from './ui.jsx';
 import { fmt, todayStr, uid } from './lib.js';
@@ -203,7 +203,15 @@ function ReceiptSheet({ image, retake }) {
             }}><Pencil size={16} /> Ubah</button>
             <button className="btn primary grow big" onClick={save} disabled={!accountId || !r.total}><Check size={18} /> Simpan</button>
           </div>
-          {r.items.length > 0 && (
+          {r.fuel && (
+            <button className="btn ghost wide mt8" onClick={async () => {
+              const { FuelEditor } = await import('./screens/Fuel.jsx');
+              const seed = { ...r.fuel, date: txn().date, accountId };
+              nav.close();
+              setTimeout(() => nav.sheet(() => <FuelEditor seed={seed} />, { tall: true }), 380);
+            }}><Fuel size={16} /> Masukkan ke catatan bensin</button>
+          )}
+          {r.items.length > 0 && !r.fuel && (
             <button className="btn ghost wide mt8" onClick={async () => {
               const { SplitEditor, splitFromReceipt } = await import('./screens/Split.jsx');
               const seed = splitFromReceipt(r);

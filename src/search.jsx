@@ -1,7 +1,7 @@
 // Floating search: a small glass magnifier on every screen. Tap it, it grows into a search field,
 // type to jump to any screen, action, card, bill, goal, ticket or transaction.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X, CreditCard, CalendarClock, Briefcase, ShoppingCart, Ticket, House, Settings as Gear, Target, ArrowUpDown, ScanLine, Receipt, Sheet as SheetIcon, ShieldCheck, Palette, PieChart, ChevronRight, Users, Calculator } from 'lucide-react';
+import { Search, X, CreditCard, CalendarClock, Briefcase, ShoppingCart, Ticket, House, Settings as Gear, Target, ArrowUpDown, ScanLine, Receipt, Sheet as SheetIcon, ShieldCheck, Palette, PieChart, ChevronRight, Users, Calculator, Fuel, Mic } from 'lucide-react';
 import { useStore } from './store.jsx';
 import { useNav } from './ui.jsx';
 import { fmt, fmtDate } from './lib.js';
@@ -41,6 +41,9 @@ export function SearchFab({ go, actions }) {
     add('Halaman', 'Target', 'Tabungan untuk tujuan', Target, () => go('worth', 'goals'), 'goal nabung');
     add('Halaman', 'Utang & piutang', 'Cicilan, bunga, jatuh tempo, jaminan', Briefcase, () => go('worth', 'debts'), 'hutang utang pinjaman piutang cicilan kredit leasing paylater bunga jaminan');
     add('Aksi', 'Catat utang / piutang', 'Pinjaman baru dengan cicilan', Briefcase, () => actions.add('debt'));
+    add('Halaman', 'Catatan bensin', 'km per liter, rupiah per km, riwayat isi', Fuel, () => actions.fuel(), 'bbm bensin pertalite pertamax spbu km liter odometer motor mobil konsumsi');
+    add('Aksi', 'Isi bensin', 'Scan struk SPBU atau isi manual', Fuel, () => actions.fuelAdd(), 'bbm pertalite pertamax spbu full tank');
+    add('Aksi', 'Catat pakai suara', 'Sebut belanjaannya, langsung terisi', Mic, () => actions.voice(), 'voice mic ngomong bicara');
     add('Halaman', 'Split bill', 'Patungan makan bareng, service dan pajak, siapa yang sudah bayar', Users, () => actions.split(), 'split bill patungan bagi tagihan makan bareng traktir donatur');
     add('Aksi', 'Split bill baru', 'Per item atau bagi rata, bisa scan struk', Users, () => actions.splitNew(), 'split bill patungan struk restoran service pajak ppn pb1');
     add('Aksi', 'Kalkulator split', 'Total dibagi berapa orang, donatur, traktiran', Calculator, () => actions.splitQuick(), 'kalkulator bagi rata per orang patungan donatur');

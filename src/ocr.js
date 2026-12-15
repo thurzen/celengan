@@ -2,6 +2,7 @@
 // Nothing leaves the phone except the one-time download of the OCR engine and language data.
 import { parseAmount, guessCategory, todayStr } from './lib.js';
 import { ruleFor } from './manage.jsx';
+import { parseFuel } from './fuel.js';
 
 let workerP = null;
 async function worker(onProgress) {
@@ -136,7 +137,8 @@ function findItems(lines, total) {
 export function parseReceiptText(text, state) {
   const lines = String(text || '').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => l.length > 1);
   const accounts = state.accounts.filter((a) => !a.archived);
-  const total = findTotal(lines);
+  const fuel = parseFuel(text);
+  const total = fuel?.checked ? fuel.total : findTotal(lines);
   const merchant = findMerchant(lines);
   const pay = findPayment(text, accounts);
   const cats = state.categories.filter((c) => c.type === 'expense').map((c) => c.id);
@@ -154,6 +156,7 @@ export function parseReceiptText(text, state) {
     account_id: pay.accountId,
     note: merchant,
     raw: text,
+    fuel,
   };
 }
 

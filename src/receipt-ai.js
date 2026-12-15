@@ -21,6 +21,14 @@ function schemaFor(state) {
     card_hint: z.string().describe('issuer / app / last 4 digits seen on the receipt, e.g. "BCA 4821", "GoPay", or empty'),
     account_id: z.enum([...(accs.length ? accs : ['none']), 'unknown']),
     note: z.string().describe('short note in Indonesian, e.g. "Belanja bulanan" or "Makan siang"'),
+    fuel: z.object({
+      liters: z.number().describe('volume in liters, e.g. 16.13'),
+      price: z.number().describe('price per liter'),
+      total: z.number(),
+      product: z.string().describe('fuel name such as Pertalite, Pertamax, Shell V-Power'),
+      station: z.string().describe('Pertamina, Shell, BP, Vivo'),
+      odo: z.number().describe('odometer in km only if printed or handwritten, else 0'),
+    }).nullable().describe('gas station receipts only; null for everything else'),
   });
 }
 

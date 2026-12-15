@@ -341,6 +341,12 @@ export function mergeStates(cur, inc) {
     assets: by(cur.assets, inc.assets),
     goals: by(cur.goals, inc.goals),
     rules: by(cur.rules, inc.rules),
+    passes: by(cur.passes, inc.passes),
+    emoney: by(cur.emoney, inc.emoney),
+    debts: by(cur.debts, inc.debts),
+    splits: by(cur.splits, inc.splits),
+    vehicles: by(cur.vehicles, inc.vehicles),
+    fuel: by(cur.fuel, inc.fuel),
     snapshots: { ...(inc.snapshots || {}), ...(cur.snapshots || {}) },
   };
 }
