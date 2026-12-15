@@ -24,7 +24,7 @@ import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 import { checkAndUpdate, currentVersion, cmpVersion } from '../updater.js';
 
-export const VERSION = '4.8';
+export const VERSION = '4.9';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -323,6 +323,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['4.9', ['Tagihan bisa sekali saja, atau berulang tiap berapa hari / bulan yang kamu ketik sendiri. Pulsa tiap 30 hari: 23 Des maju ke 22 Jan', 'Perbaikan: tanggal jatuh tempo bisa dikosongkan dan diketik ulang, tidak lagi tersangkut di angka 1', 'Ikon dan kategori tagihan terisi otomatis dari namanya', 'Halaman Kekayaan tidak lagi bisa tergeser ke kanan', 'Dock lebih rapi: jarak ikon rata dan lingkaran aktif pas dengan ujungnya']],
   ['4.8', ['Tampilan baru: Ringkasan, Statistik, Kartu, dan Tagihan dengan grafik penuh sampai tepi kartu. Geser jari di Tren untuk melihat tiap hari', 'Tombol siang / malam di Beranda dengan animasi cair. Mode malam kini hitam penuh (hemat baterai di layar AMOLED)', 'Dock baru: Beranda, Kartu, +, Dompet, Tiket, dengan tombol + besar dan gerakan yang memantul', 'Catatan bensin cukup difoto: BBM, RON, liter, harga, dan rekening terisi sendiri, juga dari struk pudar atau miring', 'Pilih motor atau mobil lengkap dengan merk, tipe, warna, dan siluetnya. Odometer juga bisa difoto', 'Pemberitahuan versi baru jadi satu baris kecil dengan tombol X, sisanya cukup titik di ikon Pengaturan']],
   ['4.7', ['Catatan bensin: scan struk SPBU, isi km, lalu km per liter dan rupiah per km dihitung dari penuh ke penuh, untuk beberapa kendaraan', 'Catat pakai suara: sebut “kopi 25 ribu pakai GoPay, parkir 5 ribu” dan semuanya terisi, tinggal diperiksa', 'Perbaikan: menggabungkan backup kini ikut membawa tiket, e-money, utang, dan split bill']],
   ['4.6', ['APK: transaksi dari notifikasi dan SMS bank tinggal dipilih kategorinya langsung di daftar Menunggu ditinjau', 'Kategori untuk toko atau orang yang sama, dan rekening untuk aplikasi yang sama, diingat untuk berikutnya', 'Celengan memberi notifikasi tiap ada transaksi baru, ketuk untuk memilih kategori (bisa dimatikan)', 'Pesan OTP dan promo tidak ikut disimpan, dan transaksi yang mungkin dobel diberi tanda', 'Perbaikan: membatalkan Ubah tidak lagi menghapus transaksi dari daftar']],

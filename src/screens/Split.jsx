@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Plus, Minus, Pencil, Trash2, Check, Copy, MessageCircle, ScanLine, Calculator, Users, Gift, HandHeart, ReceiptText } from 'lucide-react';
 import { useStore } from '../store.jsx';
-import { useNav, PageHeader, SheetHeader, Field, MoneyInput, Segmented, Confirm, toast, Empty, Money } from '../ui.jsx';
+import { useNav, PageHeader, SheetHeader, Field, MoneyInput, NumInput, Segmented, Confirm, toast, Empty, Money } from '../ui.jsx';
 import { fmt, fmtDate, todayStr, uid } from '../lib.js';
 import { Row, Tip } from '../details.jsx';
 import { ME, splitBill, quickSplit, lineOf, chargesFromText, guessCharges, CHARGE_LINE } from '../splitmath.js';
@@ -446,9 +446,9 @@ function Stepper({ label, value, onChange, min = 0, sub }) {
   return (
     <div className="split-step">
       <div className="grow"><b>{label}</b>{sub && <small className="muted block">{sub}</small>}</div>
-      <button className="icon-btn sm" onClick={() => onChange(Math.max(min, value - 1))} aria-label={'Kurangi ' + label} disabled={value <= min}><Minus size={16} /></button>
-      <input type="number" inputMode="numeric" min={min} value={value} onChange={(e) => onChange(Math.max(min, Math.round(Number(e.target.value) || 0)))} aria-label={label} />
-      <button className="icon-btn sm" onClick={() => onChange(value + 1)} aria-label={'Tambah ' + label}><Plus size={16} /></button>
+      <button className="icon-btn sm" onClick={() => onChange(Math.max(min, Number(value || 0) - 1))} aria-label={'Kurangi ' + label} disabled={value <= min}><Minus size={16} /></button>
+      <NumInput value={value} onChange={onChange} min={min} max={999} aria-label={label} />
+      <button className="icon-btn sm" onClick={() => onChange(Number(value || 0) + 1)} aria-label={'Tambah ' + label}><Plus size={16} /></button>
     </div>
   );
 }

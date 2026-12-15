@@ -445,7 +445,7 @@ export function AreaChart({ points, height = 120, color = 'var(--accent)', label
     if (ref.current) ro.observe(ref.current);
     return () => ro.disconnect();
   }, []);
-  if (points.length < 2) return <div ref={ref} className="muted small center" style={{ height }}>Grafik muncul setelah ada data 2 bulan</div>;
+  if (points.length < 2) return <div ref={ref} className="muted small center" style={{ padding: '6px 0 4px' }}>Grafik muncul setelah ada data 2 bulan</div>;
   const min = Math.min(...points), max = Math.max(...points);
   const pad = (max - min) * 0.15 || Math.abs(max) * 0.1 || 1;
   const lo = min - pad, hi = max + pad;
@@ -510,6 +510,17 @@ export function Field({ label, children, hint }) {
       {children}
       {hint && <span className="field-hint">{hint}</span>}
     </label>
+  );
+}
+
+// Whole number that may be empty while typing; limits apply when you leave the box
+export function NumInput({ value, onChange, min = 0, max = 9999, ...rest }) {
+  const [txt, setTxt] = useState(value ? String(value) : '');
+  useEffect(() => { if (Number(txt || 0) !== Number(value || 0)) setTxt(value ? String(value) : ''); }, [value]);
+  return (
+    <input {...rest} inputMode="numeric" value={txt} onFocus={(e) => e.target.select()}
+      onChange={(e) => { const t = e.target.value.replace(/\D/g, '').slice(0, String(max).length); setTxt(t); onChange(t === '' ? '' : Math.min(max, Number(t))); if (Number(t) > max) setTxt(String(max)); }}
+      onBlur={() => { const v = Math.max(min, Math.min(max, Number(txt) || min)); setTxt(String(v)); onChange(v); }} />
   );
 }
 

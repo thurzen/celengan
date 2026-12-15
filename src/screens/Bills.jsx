@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Plus, ChevronLeft, ChevronRight, CalendarDays, List, Pencil, Trash2, Check, Undo2, Info } from 'lucide-react';
-import { useStore, billDueDate, billActive, installmentIndex, toMain } from '../store.jsx';
-import { useNav, Money, Segmented, Chips, SheetHeader, Field, MoneyInput, ColorPicker, Confirm, toast, Empty, Progress } from '../ui.jsx';
-import { fmt, diffDays, MONTHS_LONG, MONTHS, ymd, uid, fmtDate, monthKey, pct, DAYS } from '../lib.js';
+import { useStore, toMain } from '../store.jsx';
+import { dueIn, nextDues, describe, installmentIndex } from '../schedule.js';
+import { useNav, Money, Segmented, Chips, SheetHeader, Field, MoneyInput, NumInput, ColorPicker, Confirm, toast, Empty, Progress } from '../ui.jsx';
+import { fmt, diffDays, MONTHS_LONG, MONTHS, ymd, uid, fmtDate, monthKey, pct, DAYS, parseD } from '../lib.js';
 import { PALETTE, designById } from '../designs.js';
 import { BillInsights } from '../insights.jsx';
 import { useInfo, BillsDetail } from '../details.jsx';
@@ -11,19 +12,18 @@ export const BILL_KINDS = [['subscription', 'Langganan', '🔁'], ['bill', 'Tagi
 
 const ICONS = ['🎬', '🎧', '📶', '⚡', '💧', '🩺', '🏍️', '🚗', '🏠', '☁️', '🌐', '📱', '🎮', '📺', '🏋️', '📚', '🧾', '💳', '🛡️', '🎓', '🐾', '🧹', '🍼', '⛽'];
 
-function periodKeyFor(bill, ref) {
-  return bill.frequency === 'yearly' ? String(ref.getFullYear()) : monthKey(ref);
-}
+// first guess of the icon (and category) while the name is typed; picking one by hand wins
+const ICON_HINTS = [
+  [/telkomsel|indosat|\bim3\b|\bxl\b|\baxis\b|\btri\b|smartfren|by\.?u|pulsa|paket data|kuota|\bhalo\b/i, '📱', 'tagihan'],
+  [/indihome|biznet|wifi|internet|first ?media|myrepublic|iconnet/i, '📶', 'tagihan'], [/listrik|pln|token/i, '⚡', 'tagihan'], [/pdam|\bair\b/i, '💧', 'tagihan'],
+  [/spotify|joox|apple music|youtube music/i, '🎧', 'hiburan'], [/netflix|disney|vidio|prime|youtube|hbo|viu/i, '🎬', 'hiburan'],
+  [/icloud|google one|drive|dropbox/i, '☁️', 'hiburan'], [/bpjs|asuransi|prudential|allianz|axa/i, '🩺', 'kesehatan'],
+  [/motor/i, '🏍️'], [/mobil/i, '🚗'], [/kpr|kos|kontrakan|sewa|ipl/i, '🏠', 'rumah'], [/gym|fitness/i, '🏋️'], [/sekolah|spp|kuliah|les\b/i, '🎓', 'pendidikan'],
+];
 
 export function billsForMonth(state, ref) {
   return state.bills
-    .filter((b) => (b.frequency === 'yearly' ? (b.month ?? 0) === ref.getMonth() : billActive(b, ref)))
-    .map((b) => {
-      const due = billDueDate(b, ref);
-      const key = periodKeyFor(b, ref);
-      const paid = !!b.paid?.[key];
-      return { b, due, key, paid, days: diffDays(new Date(), due) };
-    })
+    .flatMap((b) => dueIn(b, ref).map(({ due, key }) => ({ b, due, key, paid: !!b.paid?.[key], days: diffDays(new Date(), due) })))
     .sort((x, y) => (x.paid - y.paid) || x.due - y.due);
 }
 
@@ -99,7 +99,7 @@ export function BillsTab() {
         <Empty icon="📅" title="Tidak ada tagihan bulan ini" body="Tambahkan langganan, tagihan listrik/internet, atau cicilan. Kamu akan diingatkan sebelum jatuh tempo." action={<button className="btn primary" onClick={() => nav.sheet(() => <BillEditor />, { tall: true })}>Tambah tagihan</button>} />
       ) : (
         <div className="bill-stack deck">
-          {shown.map((x) => <BillTile key={x.b.id} x={x} />)}
+          {shown.map((x) => <BillTile key={x.b.id + x.key} x={x} />)}
           {day && shown.length === 0 && <p className="muted center small">Tidak ada tagihan di tanggal {day}.</p>}
         </div>
       )}
@@ -122,7 +122,7 @@ export function BillTile({ x, compact }) {
         <div className="bill-name">{x.b.name}</div>
         <div className="bill-sub">
           {fmtDate(x.due)}
-          {x.b.kind === 'installment' && x.b.count ? ` · ${idx}/${x.b.count}` : x.b.frequency === 'yearly' ? ' · tahunan' : ''}
+          {x.b.kind === 'installment' && x.b.count ? ` · ${idx}/${x.b.count}` : x.b.frequency === 'yearly' ? ' · tahunan' : x.b.frequency === 'once' ? ' · sekali' : x.b.frequency === 'days' || x.b.frequency === 'months' ? ' · ' + describe(x.b).split(',')[0] : ''}
         </div>
       </div>
       <div className="right">
@@ -152,7 +152,7 @@ function BillCalendar({ ref_, items, day, setDay }) {
             <button key={i} className={'cal-d' + (isToday ? ' today' : '') + (day === d ? ' sel' : '') + (its.length ? ' has' : '')} onClick={() => setDay(day === d ? null : d)}>
               <span>{d}</span>
               <div className="cal-dots">
-                {its.slice(0, 3).map((x) => <i key={x.b.id} style={{ background: x.paid ? 'var(--muted)' : x.b.color }} />)}
+                {its.slice(0, 3).map((x) => <i key={x.b.id + x.key} style={{ background: x.paid ? 'var(--muted)' : x.b.color }} />)}
               </div>
             </button>
           );
@@ -180,7 +180,7 @@ function BillSheet({ billId, due, periodKey }) {
         <span className="bill-ico lg">{b.icon || '🧾'}</span>
         <div className="grow">
           <div className="bill-name lg">{b.name}</div>
-          <div className="bill-sub">{cat(b.categoryId).name} · {b.frequency === 'yearly' ? 'Tahunan' : 'Bulanan'}{b.kind === 'installment' && b.count ? ` · cicilan ${installmentIndex(b, due)}/${b.count}` : ''}</div>
+          <div className="bill-sub">{cat(b.categoryId).name} · {describe(b)}{b.kind === 'installment' && b.count ? ` · cicilan ${installmentIndex(b, due)}/${b.count}` : ''}</div>
         </div>
         <span className={'bill-badge ' + st.cls}>{st.label}</span>
       </div>
@@ -234,7 +234,7 @@ function BillSheet({ billId, due, periodKey }) {
           className="btn ghost danger grow"
           onClick={() =>
             nav.sheet(() => (
-              <Confirm title="Hapus tagihan?" body="Tagihan berulang ini akan dihapus. Transaksi yang sudah tercatat tetap ada." onYes={() => { dispatch({ type: 'remove', coll: 'bills', id: b.id }); nav.close(); toast('Tagihan dihapus'); }} />
+              <Confirm title="Hapus tagihan?" body="Tagihan ini dan pengulangannya akan dihapus. Transaksi yang sudah tercatat tetap ada." onYes={() => { dispatch({ type: 'remove', coll: 'bills', id: b.id }); nav.close(); toast('Tagihan dihapus'); }} />
             ))
           }
         >
@@ -252,11 +252,31 @@ export function BillEditor({ bill }) {
   const [f, setF] = useState(
     bill || { name: '', amount: 0, dueDay: now.getDate(), frequency: 'monthly', month: now.getMonth(), kind: 'subscription', categoryId: 'hiburan', accountId: state.accounts[0]?.id, color: PALETTE[state.bills.length % PALETTE.length], icon: '🎬', count: 12, startMonth: monthKey(now), paid: {} },
   );
+  const [iconPicked, setIconPicked] = useState(!!bill);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
+  // schedule as the form shows it: once, or every [n] days / months
+  const [r, setR] = useState(() => {
+    const day = bill?.dueDay || now.getDate();
+    const legacy = bill?.frequency === 'yearly' ? ymd(nextDues(bill, 1)[0] || now) : ymd(nextDues({ frequency: 'monthly', dueDay: day }, 1)[0] || now);
+    return { once: bill?.frequency === 'once', every: bill?.frequency === 'yearly' ? 12 : ['days', 'months'].includes(bill?.frequency) ? bill.every : 1, unit: bill?.frequency === 'days' ? 'days' : 'months', day, date: bill?.startDate || legacy };
+  });
+  const loan = f.kind === 'installment' || f.kind === 'mortgage';
+  const monthly = !r.once && r.unit === 'months' && Number(r.every || 1) === 1;
+  // monthly and yearly keep their old form, so months already marked as paid stay paid
+  const plan = (() => {
+    const d = parseD(r.date || ymd(now)), every = Math.max(1, Number(r.every) || 1);
+    if (r.once) return { frequency: 'once', startDate: r.date, dueDay: d.getDate() };
+    if (monthly) return { frequency: 'monthly', dueDay: Math.min(31, Math.max(1, Number(r.day) || now.getDate())) };
+    if (r.unit === 'months' && every === 12) return { frequency: 'yearly', dueDay: d.getDate(), month: d.getMonth() };
+    return { frequency: r.unit, every, startDate: r.date, dueDay: d.getDate() };
+  })();
+  const draft = { ...f, every: undefined, startDate: undefined, ...plan };
+  const dues = nextDues(draft, 3);
   const save = () => {
     if (!f.name.trim()) return toast('Nama tagihan belum diisi');
     if (!f.amount) return toast('Nominal belum diisi');
-    upsert('bills', { ...f, id: f.id || uid(), name: f.name.trim() });
+    if (!monthly && !r.date) return toast('Isi tanggal jatuh temponya');
+    upsert('bills', { ...draft, count: Math.max(1, Number(f.count) || 1), id: f.id || uid(), name: f.name.trim() });
     nav.close();
     toast(bill ? 'Tersimpan' : 'Tagihan ditambahkan');
   };
@@ -268,35 +288,33 @@ export function BillEditor({ bill }) {
         <span className="bill-ico lg">{f.icon}</span>
         <div className="grow">
           <div className="bill-name lg">{f.name || 'Nama tagihan'}</div>
-          <div className="bill-sub">tiap tgl {f.dueDay}{f.frequency === 'yearly' ? ` ${MONTHS[f.month]}` : ''}</div>
+          <div className="bill-sub">{describe(draft)}</div>
         </div>
         <b>{fmt(f.amount, { compact: true })}</b>
       </div>
       <Chips value={f.kind} onChange={set('kind')} options={BILL_KINDS.map((k) => [k[0], k[2] + ' ' + k[1]])} />
       {f.kind === 'receivable' && <small className="muted">Piutang: uang yang akan kamu <b>terima</b>, mis. pinjaman ke teman. Saat lunas dicatat sebagai pemasukan.</small>}
-      <Field label="Nama"><input value={f.name} onChange={set('name')} placeholder="Netflix, Listrik, Cicilan HP…" /></Field>
+      <Field label="Nama"><input value={f.name} onChange={(e) => { const name = e.target.value, hit = iconPicked ? null : ICON_HINTS.find(([re]) => re.test(name)); setF((x) => ({ ...x, name, ...(hit ? { icon: hit[1], ...(hit[2] && cats.some((c) => c.id === hit[2]) ? { categoryId: hit[2] } : {}) } : {}) })); }} placeholder="Netflix, Pulsa, Listrik…" /></Field>
       <Field label="Nominal"><MoneyInput value={f.amount} onChange={set('amount')} /></Field>
-      <div className="grid2">
-        <Field label="Frekuensi">
-          <select value={f.frequency} onChange={set('frequency')}>
-            <option value="monthly">Bulanan</option>
-            <option value="yearly">Tahunan</option>
-          </select>
-        </Field>
-        <Field label="Tanggal jatuh tempo">
-          <input type="number" min="1" max="31" value={f.dueDay} onChange={(e) => set('dueDay')(Math.min(31, Math.max(1, Number(e.target.value) || 1)))} />
-        </Field>
-      </div>
-      {f.frequency === 'yearly' && (
-        <Field label="Bulan">
-          <select value={f.month} onChange={(e) => set('month')(Number(e.target.value))}>
-            {MONTHS_LONG.map((m, i) => <option key={i} value={i}>{m}</option>)}
-          </select>
-        </Field>
+      <div className="field-label mt12">Jadwal</div>
+      <Segmented value={r.once ? 'once' : 'rep'} onChange={(v) => setR({ ...r, once: v === 'once' })} options={[['rep', 'Berulang'], ['once', 'Sekali saja']]} />
+      {!r.once && (
+        <div className="every">
+          <span>Tiap</span>
+          <NumInput value={r.every} onChange={(every) => setR({ ...r, every })} min={1} max={r.unit === 'days' ? 730 : 60} aria-label="Berulang tiap berapa" />
+          <Segmented small value={r.unit} onChange={(unit) => setR({ ...r, unit, every: unit === 'days' && Number(r.every || 1) === 1 ? 30 : unit === 'months' && Number(r.every) > 24 ? 1 : r.every })} options={[['days', 'hari'], ['months', 'bulan']]} />
+        </div>
       )}
-      {f.kind === 'installment' && f.frequency === 'monthly' && (
+      {monthly ? (
+        <Field label="Tanggal jatuh tempo (1 sampai 31)"><NumInput value={r.day} onChange={(day) => setR({ ...r, day })} min={1} max={31} /></Field>
+      ) : (
+        <Field label={r.once ? 'Jatuh tempo' : 'Jatuh tempo berikutnya'}><input type="date" value={r.date} onChange={(e) => setR({ ...r, date: e.target.value })} /></Field>
+      )}
+      {!r.once && dues.length > 0 && <small className="muted block dues" role="status">Jatuh tempo: {dues.map((d) => fmtDate(d)).join(', ')}, dan seterusnya</small>}
+      {!r.once && r.unit === 'months' && !loan && monthly && <button type="button" className="link hint-link" onClick={() => setR({ ...r, unit: 'days', every: 30 })}>Pulsa atau paket data? Pakai tiap 30 hari</button>}
+      {f.kind === 'installment' && monthly && (
         <div className="grid2">
-          <Field label="Jumlah cicilan (bulan)"><input type="number" min="1" value={f.count} onChange={(e) => set('count')(Number(e.target.value))} /></Field>
+          <Field label="Jumlah cicilan (bulan)"><NumInput value={f.count} onChange={set('count')} min={1} max={480} /></Field>
           <Field label="Mulai bulan"><input type="month" value={f.startMonth} onChange={set('startMonth')} /></Field>
         </div>
       )}
@@ -315,7 +333,7 @@ export function BillEditor({ bill }) {
       </div>
       <div className="field-label mt8">Ikon</div>
       <div className="emoji-grid">
-        {ICONS.map((i) => <button key={i} className={'emoji' + (f.icon === i ? ' on' : '')} onClick={() => set('icon')(i)}>{i}</button>)}
+        {ICONS.map((i) => <button key={i} className={'emoji' + (f.icon === i ? ' on' : '')} onClick={() => { setIconPicked(true); set('icon')(i); }}>{i}</button>)}
       </div>
       <div className="field-label mt8">Warna</div>
       <ColorPicker value={f.color} onChange={set('color')} colors={PALETTE} />

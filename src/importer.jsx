@@ -48,7 +48,7 @@ export function stateToSheets(state) {
   return {
     Transaksi: [...state.txns].sort((a, b) => (a.date < b.date ? -1 : 1)).map((t) => [t.date, TYPE_OUT[t.type], t.amount, accName(t.accountId), accName(t.toAccountId), catName(t.categoryId), t.note || '']),
     Akun: state.accounts.map((a) => [a.name, a.institution || '', ACC_OUT[a.type], Number(a.opening) || 0, a.limit || '', a.last4 || '', a.currency || 'IDR', a.dueDay || '']),
-    Tagihan: state.bills.map((b) => [b.name, b.amount, b.dueDay, b.frequency === 'yearly' ? 'tahunan' : 'bulanan', catName(b.categoryId), accName(b.accountId), b.kind === 'installment' ? 'cicilan' : b.kind === 'bill' ? 'tagihan' : 'langganan']),
+    Tagihan: state.bills.map((b) => [b.name, b.amount, b.dueDay, b.frequency === 'yearly' ? 'tahunan' : b.frequency === 'once' ? 'sekali ' + b.startDate : b.frequency === 'days' ? `tiap ${b.every} hari dari ${b.startDate}` : b.frequency === 'months' ? `tiap ${b.every} bulan dari ${b.startDate}` : 'bulanan', catName(b.categoryId), accName(b.accountId), b.kind === 'installment' ? 'cicilan' : b.kind === 'bill' ? 'tagihan' : 'langganan']),
     Aset: state.assets.map((x) => [x.name, kindsOf(state)[x.kind]?.label || x.kind, x.value || '', x.grams || '']),
     Target: state.goals.map((g) => [g.name, g.target, (g.contributions || []).reduce((a, c) => a + c.amount, 0), g.deadline || '']),
   };
@@ -183,13 +183,21 @@ export function planImport(state, sheets) {
     txns.push(t);
   }
 
+  // "bulanan", "tahunan", "sekali 2026-12-23", "tiap 30 hari dari 2026-12-23", "tiap 3 bulan"
+  const freqOf = (v) => {
+    const t = String(v || '').toLowerCase(), date = (t.match(/\d{4}-\d{2}-\d{2}/) || [])[0] || todayStr(), m = t.match(/tiap\s+(\d+)\s*(hari|bulan)/);
+    if (/sekali|once/.test(t)) return { frequency: 'once', startDate: date };
+    if (m && m[2] === 'hari') return { frequency: 'days', every: Number(m[1]) || 30, startDate: date };
+    if (m && Number(m[1]) > 1) return { frequency: 'months', every: Number(m[1]), startDate: date };
+    return { frequency: /tahun|year/.test(t) ? 'yearly' : 'monthly' };
+  };
   const bills = [];
   for (const r of sheets.Tagihan || []) {
     const name = String(pick(r, 'nama', 'name')).trim();
     const amount = num(pick(r, 'nominal', 'amount'));
     if (!name || !amount || state.bills.some((b) => b.name.toLowerCase() === name.toLowerCase())) continue;
     const kindRaw = String(pick(r, 'jenis', 'kind')).toLowerCase();
-    bills.push({ id: uid(), name, amount, dueDay: Math.min(31, Math.max(1, Number(pick(r, 'tanggal_jatuh_tempo', 'jatuh_tempo', 'due')) || 1)), frequency: /tahun|year/.test(String(pick(r, 'frekuensi'))) ? 'yearly' : 'monthly', month: new Date().getMonth(), kind: /cicil|install/.test(kindRaw) ? 'installment' : /tagihan|bill/.test(kindRaw) ? 'bill' : 'subscription', categoryId: findCat(pick(r, 'kategori') || 'Tagihan & Utilitas', 'expense'), accountId: pick(r, 'bayar_dari') ? findAcc(pick(r, 'bayar_dari')) : undefined, color: '#3e63dd', icon: '🧾', paid: {} });
+    bills.push({ id: uid(), name, amount, dueDay: Math.min(31, Math.max(1, Number(pick(r, 'tanggal_jatuh_tempo', 'jatuh_tempo', 'due')) || 1)), ...freqOf(pick(r, 'frekuensi')), month: new Date().getMonth(), kind: /cicil|install/.test(kindRaw) ? 'installment' : /tagihan|bill/.test(kindRaw) ? 'bill' : 'subscription', categoryId: findCat(pick(r, 'kategori') || 'Tagihan & Utilitas', 'expense'), accountId: pick(r, 'bayar_dari') ? findAcc(pick(r, 'bayar_dari')) : undefined, color: '#3e63dd', icon: '🧾', paid: {} });
   }
 
   const kinds = kindsOf(state);

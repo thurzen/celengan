@@ -17,13 +17,9 @@ export function WorthTab({ initial }) {
     <div className="screen">
       <div className="top">
         <h1>{view === 'worth' ? 'Kekayaan' : view === 'debts' ? 'Utang' : 'Target'}</h1>
-        <div className="row gap8">
-          <Segmented value={view} onChange={setView} options={[['worth', 'Aset'], ['debts', 'Utang'], ['goals', 'Target']]} small />
-          <button className="icon-btn" onClick={() => nav.sheet(() => (view === 'worth' ? <AssetEditor /> : view === 'debts' ? <DebtEditor /> : <GoalEditor />), { tall: true })} aria-label="Tambah">
-            <Plus size={20} />
-          </button>
-        </div>
+        {view === 'goals' && <button className="icon-btn" onClick={() => nav.sheet(() => <GoalEditor />, { tall: true })} aria-label="Target baru"><Plus size={20} /></button>}
       </div>
+      <Segmented value={view} onChange={setView} options={[['worth', 'Aset'], ['debts', 'Utang'], ['goals', 'Target']]} />
       {view === 'worth' ? <NetWorth /> : view === 'debts' ? <Debts /> : <Goals />}
     </div>
   );

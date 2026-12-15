@@ -194,32 +194,6 @@ export function txnsBetween(state, start, end, type) {
   return state.txns.filter((t) => t.date >= a && t.date <= b && (!type || t.type === type));
 }
 
-export function billPeriodKey(bill, ref = new Date()) {
-  return bill.frequency === 'yearly' ? String(ref.getFullYear()) : monthKey(ref);
-}
-
-export function billDueDate(bill, ref = new Date()) {
-  const y = ref.getFullYear();
-  const m = bill.frequency === 'yearly' ? (bill.month ?? 0) : ref.getMonth();
-  const dim = new Date(y, m + 1, 0).getDate();
-  return new Date(y, m, Math.min(bill.dueDay || 1, dim));
-}
-
-// is this bill active in the period containing `ref`?
-export function billActive(bill, ref = new Date()) {
-  if (bill.frequency === 'yearly') return true;
-  if (bill.kind === 'installment' && bill.startMonth && bill.count) {
-    const idx = installmentIndex(bill, ref);
-    return idx >= 1 && idx <= bill.count;
-  }
-  return true;
-}
-export function installmentIndex(bill, ref = new Date()) {
-  if (!bill.startMonth) return 0;
-  const s = parseD(bill.startMonth + '-01');
-  return (ref.getFullYear() - s.getFullYear()) * 12 + (ref.getMonth() - s.getMonth()) + 1;
-}
-
 // ---------- demo data ----------
 export function demoState() {
   const s = empty();

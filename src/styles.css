@@ -43,7 +43,7 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; background: var(--bg); color: var(--text); }
+html, body { overflow-x: clip; margin: 0; background: var(--bg); color: var(--text); }
 /* a tap on a number should open its detail, not Android's text-selection / Google search bar */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable], .selectable { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
@@ -1349,3 +1349,29 @@ html.sky-run * { transition-property: none; } html.sky-run .sky, html.sky-run .s
 .fuel-more { width: 100%; display: flex; align-items: center; padding: 12px 2px; text-align: left; } .fuel-more svg { transition: transform 0.3s var(--spring); } .fuel-more .turn { transform: rotate(90deg); }
 .veh-chip { display: inline-flex; align-items: center; gap: 8px; } .veh-chip .veh-art { width: 42px; }
 @media (prefers-reduced-motion: reduce) { .spend, .trend svg, .tm-col, .bud-fill, .flow i, .save b, .fore i, .veh-in, .fuel-ticket, .sky-orb, .sky-body, .sky-rays, .sky-shade { animation-duration: 0.01s !important; } .sky *, .ldock * { transition-duration: 0.01s !important; } }
+
+/* dock: every centre is evenly spaced, and the glass drop shares its centre with the round end of the bar */
+.ldock-pill { height: 60px; width: min(100%, 388px); padding: 0 5px; }
+.ldock-btn { width: 50px; height: 60px; flex: none; }
+.ldock-btn svg { display: block; }
+.ldock-lens { width: 50px; height: 50px; left: -25px; margin-top: -25px; }
+.ldock-btn.plus { width: 76px; height: 76px; margin: -8px -13px; box-shadow: 0 0 0 5px var(--bg), 0 12px 28px rgba(0, 0, 0, 0.4); }
+.ldock-bar { box-shadow: var(--glass-shade); }
+.ldock-spec { background: radial-gradient(90% 150% at var(--lx) var(--ly), rgba(255, 255, 255, 0.13), transparent 60%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+[data-theme='light'] .ldock-spec { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), inset 0 -1px 0 rgba(0, 0, 0, 0.05); }
+.ldock.mini .ldock-pill { height: 48px; width: min(100%, 316px); padding: 0 4px; }
+.ldock.mini .ldock-btn { width: 40px; height: 48px; }
+.ldock.mini .ldock-lens { width: 40px; height: 40px; margin-top: -20px; left: -20px; }
+.ldock.mini .ldock-btn.plus { width: 60px; height: 60px; margin: -6px -10px; }
+/* bill schedule */
+.every { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-weight: 600; }
+.every > input { width: 84px; min-width: 0; text-align: center; font-size: 18px; font-weight: 650; padding: 12px 8px; border-radius: 16px; background: var(--surface2); border: 1px solid var(--line); outline-offset: 2px; }
+.every .seg { flex: 1; } .every .seg button { min-height: 42px; }
+.dues { margin-top: 8px; line-height: 1.45; } .hint-link { padding: 10px 0; text-align: left; }
+
+.top h1 { font-size: clamp(25px, 8vw, 32px); min-width: 0; }
+.top > h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: 2px; }
+.ldock-btn.plus { width: 74px; height: 74px; margin: -7px -12px; }
+@media (max-width: 380px) { .hpill { padding: 0 3px; } .hpill .icon-btn.sm { width: 32px; } .hpill b { min-width: 30px; } .hpill-line { margin: 0 2px; } }
+
+.hero .row.baseline { flex-wrap: wrap; row-gap: 6px; }
