@@ -1,5 +1,6 @@
 // "Scan mutasi": pick one or more screenshots of an account history, read every row,
 // review them (tick, category, account), then record them all at once.
+import { Reading } from './scanner.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, RotateCcw, Sparkles, Images, CopyX } from 'lucide-react';
 import { useStore } from './store.jsx';
@@ -107,8 +108,7 @@ function StatementSheet({ images, again }) {
       <SheetHeader title="Scan mutasi" />
       {!rows && !err && (
         <>
-          <div className="st-thumbs">{images.map((src, i) => <div key={i} className="rc-photo scanning"><img src={src} alt={'Screenshot ' + (i + 1)} /><div className="rc-beam" /></div>)}</div>
-          <p className="center muted small row gap8" style={{ justifyContent: 'center' }}><Sparkles size={15} className="accent-text" aria-hidden="true" /> {progress || 'Menyiapkan…'}</p>
+          <Reading images={images} label={progress || 'Menyiapkan…'} />
         </>
       )}
       {err && (

@@ -1,4 +1,5 @@
 // Import e-tickets from images / PDFs (file picker or the phone's Share menu) and route other shared files.
+import { Reading } from './scanner.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Sparkles, Ticket, Receipt, ListChecks, QrCode } from 'lucide-react';
 import { useStore } from './store.jsx';
@@ -99,9 +100,7 @@ function TicketReading({ files }) {
   return (
     <div className="pad">
       <SheetHeader title="Membaca tiket" />
-      {preview && <div className={'rc-photo' + (!err ? ' scanning' : '')}><img src={preview} alt="E-tiket" />{!err && <div className="rc-beam" />}</div>}
-      {!preview && !err && <div className="ticket-reading" aria-hidden="true"><Ticket size={46} /></div>}
-      {!err && <p className="center muted small row gap8" style={{ justifyContent: 'center' }}><Sparkles size={15} className="accent-text" aria-hidden="true" /> {msg}</p>}
+      {!err ? <Reading src={preview} label={msg} /> : preview && <div className="rc-photo"><img src={preview} alt="E-tiket" /></div>}
       {err && <p className="bad-text small center">{err}</p>}
       {!('BarcodeDetector' in window) && !err && <p className="center muted small"><QrCode size={13} aria-hidden="true" /> Browser ini tidak bisa memotong kode QR otomatis. Detail tetap dibaca.</p>}
     </div>

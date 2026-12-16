@@ -10,6 +10,7 @@ import { fuelStats, sortFills, solveFuel, parseDec, completeFuel, odoFrom, FUELS
 import { MODELS, brandsOf, BODIES, VEHICLE_COLORS, bodyOf, VehicleArt } from '../vehicles.jsx';
 import { readReceiptFile } from './Split.jsx';
 import { shrink, scanModeOf, getAiKey } from '../receipt.jsx';
+import { ScanFlow, Reading, WhenGone } from '../scanner.jsx';
 
 const n = (v) => Number(v) || 0;
 const dec = (v, d = 1) => n(v).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: d });
@@ -36,7 +37,9 @@ export function FuelHome() {
   const month = st.rows.filter(({ f }) => diffDays(parseD(f.date), new Date()) < 30);
   const choose = (id) => { setPick(id); localStorage.setItem(LAST, id); };
   const edit = (props) => nav.sheet(() => <FuelEditor vehicleId={v?.id} {...props} />, { tall: true });
-  const [photo, input] = usePhoto((f) => edit({ photo: f }));
+  const scan = (file) => nav.page(() => <FuelScan vehicleId={v?.id} file={file} />);
+  const [gallery, input] = usePhoto(scan);
+  const photo = (camera) => (camera ? scan() : gallery(false));
   const addVehicle = () => nav.sheet(() => <VehicleSheet onDone={choose} />, { tall: true });
   const avg = st.kmL;
   return (
@@ -95,6 +98,16 @@ export function FuelHome() {
         </>
       )}
     </div>
+  );
+}
+
+function FuelScan({ vehicleId, file }) {
+  const { state } = useStore();
+  const nav = useNav();
+  useEffect(() => { if (scanModeOf(state.settings) === 'ocr') import('../ocr.js').then((m) => m.warm()); }, []);
+  return (
+    <ScanFlow title="Struk bensin" file={file} read={(img, say) => readReceiptFile(img, state, say)} good={(r) => !!(r.fuel && (r.fuel.liters || r.fuel.total || r.fuel.product))} badHint="Struk SPBU belum terbaca. Coba lebih dekat, lurus, dan terang."
+      onDone={(out, url, { again }) => nav.sheet(() => <WhenGone fn={again}><FuelEditor vehicleId={vehicleId} scanned={{ out, url }} done={() => nav.back(2)} /></WhenGone>, { tall: true })} />
   );
 }
 
@@ -208,7 +221,7 @@ function pickFuel(x) {
 }
 
 // ---------- one fill: photo → ticket → km → save ----------
-export function FuelEditor({ fill, seed, vehicleId, photo }) {
+export function FuelEditor({ fill, seed, vehicleId, photo, scanned, done }) {
   const { state, dispatch } = useStore();
   const nav = useNav();
   const vehicles = state.vehicles || [];
@@ -217,10 +230,10 @@ export function FuelEditor({ fill, seed, vehicleId, photo }) {
   const linked = fill?.txnId && state.txns.find((t) => t.id === fill.txnId);
   const start = vehicles.find((x) => x.id === (fill?.vehicleId || vehicleId || localStorage.getItem(LAST))) || vehicles[0];
   const lastFill = sortFills(fuel.filter((x) => x.vehicleId === start?.id)).at(-1);
-  const [f, setF] = useState(() => fill || { id: uid(), vehicleId: start?.id || '', date: todayStr(), liters: 0, price: 0, total: 0, odo: 0, full: true, missed: false, product: photo || seed ? '' : lastFill?.product || '', station: '', createdAt: Date.now(), ...pickFuel(seed) });
+  const [f, setF] = useState(() => fill || { id: uid(), vehicleId: start?.id || '', date: todayStr(), liters: 0, price: 0, total: 0, odo: 0, full: true, missed: false, product: photo || seed || scanned ? '' : lastFill?.product || '', station: '', createdAt: Date.now(), ...pickFuel(seed) });
   const [litersTxt, setLitersTxt] = useState(numTxt(f.liters));
   const [order, setOrder] = useState(() => (f.liters && f.price ? ['total', 'price', 'liters'] : []));
-  const [manual, setManual] = useState(!photo && !(f.liters && f.total && !fill));
+  const [manual, setManual] = useState(!photo && !scanned && !(f.liters && f.total && !fill));
   const [more, setMore] = useState(!!fill);
   const [record, setRecord] = useState(fill ? !!linked : true);
   const [accountId, setAccountId] = useState(linked?.accountId || seed?.accountId || localStorage.getItem('celengan.lastAcc') || accounts[0]?.id);
@@ -242,13 +255,14 @@ export function FuelEditor({ fill, seed, vehicleId, photo }) {
     setF(r);
   };
 
-  const readPhoto = async (img, useMode) => {
+  const readPhoto = async (img, useMode, ready) => {
     lastPhoto.current = img;
-    setBusy('Menyiapkan foto…'); setNote('');
-    setShot((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(img); });
+    if (!ready) setBusy('Menyiapkan foto…');
+    setNote('');
+    setShot((u) => { if (u?.startsWith('blob:')) URL.revokeObjectURL(u); return typeof img === 'string' ? img : URL.createObjectURL(img); });
     try {
       const st = useMode ? { ...state, settings: { ...state.settings, scanMode: useMode } } : state;
-      const out = await readReceiptFile(img, st, setBusy);
+      const out = ready || await readReceiptFile(img, st, setBusy);
       const got = completeFuel(pickFuel({ ...out.fuel, ron: out.fuel?.ron || ronOf(out.fuel?.product) }), fuel);
       const ok = out.date && out.date <= todayStr() && diffDays(parseD(out.date), new Date()) < 400;
       setF((x) => ({ ...x, ...got, priceFrom: undefined, date: ok ? out.date : x.date }));
@@ -266,8 +280,9 @@ export function FuelEditor({ fill, seed, vehicleId, photo }) {
       setNote('Struk tidak terbaca: ' + (err?.message || err));
     } finally { setBusy(''); }
   };
-  useEffect(() => { if (photo) readPhoto(photo); }, []);
-  const [openPhoto, photoInput] = usePhoto((img) => readPhoto(img));
+  useEffect(() => { if (scanned) readPhoto(scanned.url, null, scanned.out); else if (photo) readPhoto(photo); }, []);
+  const [pickPhoto, photoInput] = usePhoto((img) => readPhoto(img));
+  const openPhoto = (camera) => (camera && scanned ? nav.close() : pickPhoto(camera)); // back to the scanner underneath
 
   const [odoBusy, setOdoBusy] = useState(false);
   const readOdo = async (img) => {
@@ -300,7 +315,7 @@ export function FuelEditor({ fill, seed, vehicleId, photo }) {
     } else if (linked) patch.txns = state.txns.filter((x) => x.id !== linked.id);
     dispatch({ type: 'set', patch });
     localStorage.setItem(LAST, vid);
-    nav.close();
+    (done || nav.close)();
     toast(here?.seg ? `Tersimpan: ${dec(here.seg.kmL)} km/L` : 'Tersimpan');
   };
   const del = () => {
@@ -316,10 +331,7 @@ export function FuelEditor({ fill, seed, vehicleId, photo }) {
       <SheetHeader title={fill ? 'Ubah isi bensin' : 'Isi bensin'} />
       {photoInput}{odoInput}
       {busy ? (
-        <div className="receipt">
-          <div className="rc-photo scanning">{shot && <img src={shot} alt="Foto struk" />}<div className="rc-beam" /></div>
-          <p className="center muted small" role="status">{busy}</p>
-        </div>
+        <Reading src={shot} label={busy} />
       ) : (
         <>
           {!manual && (

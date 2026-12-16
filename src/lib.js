@@ -158,7 +158,7 @@ export function nextDayOfMonth(day, from = new Date()) {
 // ---------- bank SMS / notification parser ----------
 const CAT_HINTS = [
   [/(alfa|indomaret|superindo|hypermart|transmart|lotte|giant|hero|toko|mart|tokopedia|shopee|lazada|blibli|tiktok ?shop)/i, 'belanja'],
-  [/(gofood|grabfood|shopeefood|resto|cafe|coffee|kopi|starbucks|mcd|kfc|burger|pizza|bakso|warung|makan|janji jiwa|fore|chatime|mixue)/i, 'makan'],
+  [/(gofood|grabfood|shopeefood|resto|cafe|coffee|kopi|starbucks|mcd|kfc|burger|pizza|bakso|warung|makan|sate|soto|nasi|mie |seafood|bakery|roti|martabak|dapur|rumah makan|janji jiwa|fore|chatime|mixue)/i, 'makan'],
   [/(gojek|goride|grab|maxim|bluebird|krl|mrt|transjakarta|kai|tol|parkir|shell|pertamina|spbu|bensin|vivo|bp )/i, 'transport'],
   [/(pln|listrik|pdam|air|telkom|indihome|biznet|firstmedia|myrepublic|pulsa|paket data|token)/i, 'tagihan'],
   [/(netflix|spotify|youtube|disney|vidio|apple|google|steam|playstation|xbox|nintendo|canva|chatgpt|openai|claude|anthropic)/i, 'hiburan'],

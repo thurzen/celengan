@@ -8,6 +8,7 @@ import { fmt, fmtDate, todayStr, uid } from '../lib.js';
 import { Row, Tip } from '../details.jsx';
 import { ME, splitBill, quickSplit, lineOf, chargesFromText, guessCharges, CHARGE_LINE } from '../splitmath.js';
 import { shrink, scanModeOf, getAiKey } from '../receipt.jsx';
+import { ScanFlow } from '../scanner.jsx';
 
 const n = (v) => Number(v) || 0;
 const pctTxt = (v) => String(v).replace('.', ',') + '%';
@@ -95,9 +96,13 @@ export function SplitHome() {
 
 // ---------- receipt → items ----------
 export async function readReceiptFile(file, state, onMsg) {
-  const image = await shrink(file, 1600);
+  const image = typeof file === 'string' ? file : await shrink(file, 1600); // a data URL is used as it is
   const mode = scanModeOf(state.settings);
-  if (mode === 'ai') { onMsg('Membaca struk…'); const { readReceipt } = await import('../receipt-ai.js'); return readReceipt(state, image, getAiKey()); }
+  if (mode === 'ai') {
+    onMsg('Claude sedang membaca…');
+    const { readReceipt, friendlyError } = await import('../receipt-ai.js');
+    try { return await readReceipt(state, image, getAiKey()); } catch (e) { throw new Error(friendlyError(e)); }
+  }
   if (mode === 'google') {
     onMsg('Google sedang membaca struk…');
     const [{ googleOcr }, { parseReceiptText }] = await Promise.all([import('../sheets.jsx'), import('../ocr.js')]);
@@ -131,8 +136,6 @@ export function SplitEditor({ split, seed }) {
   const nav = useNav();
   const [b, setB] = useState(() => split ? JSON.parse(JSON.stringify(split)) : blankSplit(seed || {}));
   const [name, setName] = useState('');
-  const [busy, setBusy] = useState('');
-  const file = useRef(null);
   const r = useMemo(() => splitBill(b), [b]);
   const set = (k) => (v) => setB((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
   const recent = useMemo(() => {
@@ -162,21 +165,15 @@ export function SplitEditor({ split, seed }) {
   };
   const addItem = () => setB((x) => ({ ...x, items: [...x.items, { id: uid(), name: '', qty: 1, price: 0, who: [] }] }));
 
-  const onFile = async (e) => {
-    const f = e.target.files?.[0];
-    e.target.value = '';
-    if (!f) return;
-    setBusy('Menyiapkan…');
-    try {
-      const out = await readReceiptFile(f, state, setBusy);
-      const got = splitFromReceipt(out);
-      if (!got.items.length) { toast('Item di struk tidak terbaca. Isi manual dulu ya.'); return; }
-      setB((x) => ({ ...x, ...got, title: x.title || got.title, date: got.date || x.date, items: [...x.items.filter((i) => i.name || n(i.price)), ...got.items], mode: 'items' }));
-      toast(`${got.items.length} item terbaca${got.service || got.tax ? ', service/pajak ikut terisi' : ''}. Cek lagi ya.`);
-    } catch (err) {
-      toast('Struk tidak terbaca: ' + (err?.message || err));
-    } finally { setBusy(''); }
-  };
+  const scanBill = () => nav.page(() => (
+    <ScanFlow title="Scan struk split bill" read={(img, say) => readReceiptFile(img, state, say)} good={(o) => splitFromReceipt(o).items.length > 0} badHint="Daftar item belum terbaca. Coba lebih dekat dan terang."
+      onDone={(out) => {
+        const got = splitFromReceipt(out);
+        setB((x) => ({ ...x, ...got, title: x.title || got.title, date: got.date || x.date, items: [...x.items.filter((i) => i.name || n(i.price)), ...got.items], mode: 'items' }));
+        nav.close();
+        toast(`${got.items.length} item terbaca${got.service || got.tax ? ', service/pajak ikut terisi' : ''}. Cek lagi ya.`);
+      }} />
+  ));
 
   const save = () => {
     if (b.people.length < 2) return toast('Tambahkan minimal satu teman');
@@ -190,8 +187,7 @@ export function SplitEditor({ split, seed }) {
 
   return (
     <div className="screen split-ed">
-      <PageHeader title={split ? 'Ubah split bill' : 'Split bill baru'} right={b.mode === 'items' ? <button className="icon-btn" onClick={() => file.current?.click()} aria-label="Scan struk"><ScanLine size={19} /></button> : null} />
-      <input ref={file} type="file" accept="image/*" hidden onChange={onFile} />
+      <PageHeader title={split ? 'Ubah split bill' : 'Split bill baru'} right={b.mode === 'items' ? <button className="icon-btn" onClick={scanBill} aria-label="Scan struk"><ScanLine size={19} /></button> : null} />
       <Field label="Nama acara / tempat"><input value={b.title} onChange={set('title')} placeholder="Makan malam di …" /></Field>
       <Field label="Tanggal"><input type="date" value={b.date} onChange={set('date')} /></Field>
 
@@ -217,7 +213,6 @@ export function SplitEditor({ split, seed }) {
         <Field label="Total tagihan" hint="Kalau total di struk sudah termasuk service dan pajak, biarkan service dan pajak 0%."><MoneyInput value={b.amount} onChange={set('amount')} /></Field>
       ) : (
         <>
-          {busy && <div className="card split-busy" role="status"><ScanLine size={18} aria-hidden="true" /> {busy}</div>}
           <div className="split-items">
             {b.items.map((it, k) => (
               <div key={it.id} className="card split-it">
@@ -239,7 +234,7 @@ export function SplitEditor({ split, seed }) {
           </div>
           <div className="row gap8 mt8">
             <button className="btn ghost grow" onClick={addItem}><Plus size={16} /> Tambah item</button>
-            <button className="btn ghost grow" onClick={() => file.current?.click()} disabled={!!busy}><ScanLine size={16} /> Scan struk</button>
+            <button className="btn ghost grow" onClick={scanBill}><ScanLine size={16} /> Scan struk</button>
           </div>
           {b.items.length === 0 && <small className="muted block mt8">Item yang dipesan bareng (misalnya es teh teko) biarkan "Semua": dibagi rata ke semua orang.</small>}
         </>

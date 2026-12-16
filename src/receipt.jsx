@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Images, Sparkles, KeyRound, Check, Pencil, RotateCcw, ExternalLink, Users, Fuel } from 'lucide-react';
 import { useStore } from './store.jsx';
+import { ScanFlow, Reading, WhenGone } from './scanner.jsx';
 import { useNav, SheetHeader, Field, toast, CatIcon, PageHeader } from './ui.jsx';
 import { fmt, todayStr, uid } from './lib.js';
 import { designById } from './designs.js';
@@ -39,36 +40,43 @@ export function useReceiptCapture() {
   const nav = useNav();
   const { s } = useStore();
   const input = useRef(null);
-  const pending = useRef(false);
   const open = (gallery = false) => {
     if (s.scanMode === 'ai' && !getAiKey()) {
       nav.sheet(() => <AiSetup onDone={() => setTimeout(() => open(gallery), 450)} />, { tall: true });
       return;
     }
-    const el = input.current;
-    if (!el) return;
-    if (gallery) el.removeAttribute('capture');
-    else el.setAttribute('capture', 'environment');
-    pending.current = true;
-    el.click();
+    if (gallery) input.current?.click(); else nav.page(() => <ReceiptScan />);
   };
-  const onFile = async (e) => {
+  const onFile = (e) => {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
-    try {
-      const url = await shrink(f, 1568); // long side 1568 px keeps text legible at low cost
-      nav.sheet(() => <ReceiptSheet image={url} retake={() => open(false)} />, { tall: true });
-    } catch {
-      toast('Foto tidak bisa dibuka');
-    }
+    nav.page(() => <ReceiptScan file={f} />);
   };
-  const el = <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />;
+  const el = <input ref={input} type="file" accept="image/*" hidden onChange={onFile} />;
   return { open, input: el };
 }
 
+const FUEL_OK = (r) => !!(r.fuel && r.fuel.liters && r.fuel.total && r.fuel.checked !== false);
+
+// camera (or a picked photo) → result sheet over the frozen picture. Closing the sheet brings the camera back.
+export function ReceiptScan({ file }) {
+  const { state } = useStore();
+  const nav = useNav();
+  useEffect(() => { if (scanModeOf(state.settings) === 'ocr') import('./ocr.js').then((m) => m.warm()); }, []);
+  const read = async (img, say) => (await import('./screens/Split.jsx')).readReceiptFile(img, state, say);
+  const onDone = async (r, url, { again }) => {
+    const done = () => nav.back(2);
+    if (FUEL_OK(r)) {
+      const { FuelEditor } = await import('./screens/Fuel.jsx'); // a gas station receipt belongs in the fuel log
+      nav.sheet(() => <WhenGone fn={again}><FuelEditor scanned={{ out: r, url }} done={done} /></WhenGone>, { tall: true });
+    } else nav.sheet(() => <WhenGone fn={again}><ReceiptSheet image={url} first={r} done={done} retake={() => {}} /></WhenGone>, { tall: true });
+  };
+  return <ScanFlow file={file} read={read} good={(r) => r.is_receipt !== false && r.total > 0} badHint="Ini belum terbaca sebagai struk. Coba lebih dekat, lurus, dan terang." onDone={onDone} />;
+}
+
 // ---------- result sheet ----------
-function ReceiptSheet({ image, retake }) {
+function ReceiptSheet({ image, retake, first, done }) {
   const store = useStore();
   const { state, upsert, cat, acc } = store;
   const nav = useNav();
@@ -78,6 +86,12 @@ function ReceiptSheet({ image, retake }) {
   const [progress, setProgress] = useState('');
   const [accountId, setAccountId] = useState(null);
   const [categoryId, setCategoryId] = useState(null);
+  const apply = (out) => {
+    setR(out);
+    setCategoryId(out.category_id);
+    const guess = state.accounts.find((a) => a.id === out.account_id);
+    setAccountId(guess?.id || localStorage.getItem('celengan.lastAcc') || state.accounts[0]?.id);
+  };
   const run = async (useMode = mode) => {
     setErr(''); setR(null); setMode(useMode); setProgress('');
     try {
@@ -97,7 +111,7 @@ function ReceiptSheet({ image, retake }) {
         });
       }
       // a gas station receipt goes straight to the fuel log: everything is filled, only the odometer is left
-      if (out.fuel && out.fuel.liters && out.fuel.total && out.fuel.checked !== false) {
+      if (FUEL_OK(out)) {
         const { FuelEditor } = await import('./screens/Fuel.jsx');
         const known = state.accounts.some((a) => a.id === out.account_id);
         const seed = { ...out.fuel, date: /^\d{4}-\d{2}-\d{2}$/.test(out.date) && out.date <= todayStr() ? out.date : todayStr(), accountId: known ? out.account_id : undefined };
@@ -106,10 +120,7 @@ function ReceiptSheet({ image, retake }) {
         toast('Struk bensin terbaca');
         return;
       }
-      setR(out);
-      setCategoryId(out.category_id);
-      const guess = state.accounts.find((a) => a.id === out.account_id);
-      setAccountId(guess?.id || localStorage.getItem('celengan.lastAcc') || state.accounts[0]?.id);
+      apply(out);
       navigator.vibrate?.([10, 40, 10]);
     } catch (e) {
       if (useMode === 'ai') {
@@ -119,7 +130,7 @@ function ReceiptSheet({ image, retake }) {
       else setErr(navigator.onLine ? 'Pembaca teks gagal: ' + (e?.message || e) : 'Pertama kali perlu internet untuk mengunduh pembaca teks.');
     }
   };
-  useEffect(() => { run(); }, []);
+  useEffect(() => { if (first) apply(first); else run(); }, []);
   const accounts = state.accounts.filter((a) => !a.archived);
   const cats = state.categories.filter((c) => c.type === 'expense');
   const txn = () => ({
@@ -137,17 +148,13 @@ function ReceiptSheet({ image, retake }) {
   const save = () => {
     upsert('txns', txn());
     localStorage.setItem('celengan.lastAcc', accountId);
-    nav.close();
+    (done || nav.close)();
     toast('Tercatat ' + fmt(r.total));
   };
   return (
     <div className="pad receipt">
       <SheetHeader title="Scan struk" />
-      <div className={'rc-photo' + (!r && !err ? ' scanning' : '')}>
-        <img src={image} alt="Struk" />
-        {!r && !err && <div className="rc-beam" />}
-      </div>
-      {!r && !err && <p className="center muted small row gap8" style={{ justifyContent: 'center' }}><Sparkles size={15} className="accent-text" /> {mode === 'ai' ? 'Claude sedang membaca struk…' : progress || 'Membaca struk di HP…'}</p>}
+      {!r && !err ? <Reading src={image} label={mode === 'ai' ? 'Claude sedang membaca struk…' : progress || 'Membaca struk…'} /> : !first && <div className="rc-photo"><img src={image} alt="Struk" /></div>}
       {err && (
         <>
           <p className="bad-text small center">{err}</p>
@@ -207,7 +214,7 @@ function ReceiptSheet({ image, retake }) {
           <div className="row gap8 mt8">
             <button className="btn ghost grow" onClick={async () => {
               const t = txn();
-              nav.close();
+              (done || nav.close)();
               const { AddTxn } = await import('./screens/Txn.jsx');
               setTimeout(() => nav.sheet(() => <AddTxn initial={{ ...t, id: undefined }} />, { tall: true }), 420);
             }}><Pencil size={16} /> Ubah</button>
@@ -225,7 +232,7 @@ function ReceiptSheet({ image, retake }) {
             <button className="btn ghost wide mt8" onClick={async () => {
               const { SplitEditor, splitFromReceipt } = await import('./screens/Split.jsx');
               const seed = splitFromReceipt(r);
-              nav.close();
+              (done || nav.close)();
               setTimeout(() => nav.page(() => <SplitEditor seed={seed} />), 380);
             }}><Users size={16} /> Split bill struk ini</button>
           )}

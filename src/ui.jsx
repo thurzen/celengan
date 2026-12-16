@@ -70,6 +70,9 @@ export function NavProvider({ children }) {
   const close = useCallback(() => {
     if (depth.current > 0) history.back();
   }, []);
+  const back = useCallback((n) => {
+    if (depth.current > 0) history.go(-Math.min(n, depth.current));
+  }, []);
   const closeAll = useCallback(() => {
     if (depth.current > 0) history.go(-depth.current);
   }, []);
@@ -78,6 +81,7 @@ export function NavProvider({ children }) {
     sheet: (render, opts) => push('sheet', render, opts),
     close,
     closeAll,
+    back,
   };
 
   return (
