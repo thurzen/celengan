@@ -1,3 +1,4 @@
+import { coins } from '../delight.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, ChevronLeft, ChevronRight, CalendarDays, List, Pencil, Trash2, Check, Undo2, Info, X, ChevronDown } from 'lucide-react';
 import { useStore, toMain } from '../store.jsx';
@@ -241,13 +242,14 @@ function PaySheet({ x: { b, due, key } }) {
   const [edit, setEdit] = useState(false);
   const [log, setLog] = useState(true);
   const [accountId, setAccountId] = useState(b.accountId || accounts[0]?.id || '');
-  const done = useRef(false);
+  const done = useRef(false), okRef = useRef(null);
   const ok = () => {
     if (done.current) return;
-    if (log && !amount) return toast('Isi nominalnya');
+    if (log && !amount) return toast('Isi nominalnya dulu');
     done.current = true;
     dispatch({ type: 'payBill', bill: b, period: key, accountId: log ? accountId : null, amount, date: ymd(new Date()) });
     navigator.vibrate?.([10, 40, 14]);
+    coins(okRef.current);
     nav.close();
     toast(`${b.name} lunas ✓`);
   };
@@ -259,7 +261,7 @@ function PaySheet({ x: { b, due, key } }) {
       {edit ? <MoneyInput value={amount} onChange={setAmount} cur={b.currency} /> : <button className="pay-amt" onClick={() => setEdit(true)}><Money v={amount} cur={b.currency} /><small>Beda bulan ini? Ketuk untuk mengubah</small></button>}
       {log && <div className="acc-pick">{accounts.map((a) => <button key={a.id} className={'acc-chip' + (a.id === accountId ? ' on' : '')} onClick={() => setAccountId(a.id)}><span className="acc-dot" style={{ background: designById(a.design).bg }} />{a.name}</button>)}</div>}
       <label className="toggle-row"><span>{b.kind === 'receivable' ? 'Catat sebagai pemasukan' : 'Catat sebagai pengeluaran'}</span><input type="checkbox" checked={log} onChange={(e) => setLog(e.target.checked)} /></label>
-      <div className="pay-btns"><button className="pay-no" onClick={nav.close} aria-label="Batal"><X size={24} /></button><button className="pay-ok" onClick={ok} aria-label="Tandai lunas"><Check size={28} strokeWidth={2.8} /></button></div>
+      <div className="pay-btns"><button className="pay-no" onClick={nav.close} aria-label="Batal"><X size={24} /></button><button className="pay-ok" ref={okRef} onClick={ok} aria-label="Tandai lunas"><Check size={28} strokeWidth={2.8} /></button></div>
     </div>
   );
 }

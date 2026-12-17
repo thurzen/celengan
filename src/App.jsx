@@ -1,3 +1,4 @@
+import { Peek } from './delight.jsx';
 import { PassesTab, PassEditor } from './screens/Passes.jsx';
 import { LiquidDock } from './dock.jsx';
 import { SearchFab } from './search.jsx';
@@ -152,6 +153,7 @@ export default function App() {
         {tab === 'passes' && <PassesTab key={sub || 'p'} initial={sub} />}
       </main>
       <Chrome tab={tab} go={go} onAdd={() => nav.sheet(() => <AddTxn />, { tall: true })} />
+      <Peek />
       <Toaster />
     </>
   );

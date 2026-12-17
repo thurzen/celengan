@@ -476,7 +476,7 @@ button.card:active, .bill:active, .goal:active, .mini-goal:active, .due-card:act
 
 /* card opens by flying out of the stack instead of sliding */
 .page.fly { animation: fade 320ms var(--ease-out); }
-.page.fly > .screen > :not(.detail-card):not(.page-head) { animation: riseIn 560ms var(--ease-out) both; animation-delay: 120ms; }
+.page.fly > .screen > :not([data-card]):not(.page-head) { animation: riseIn 560ms var(--ease-out) both; animation-delay: 120ms; }
 .detail-card { position: relative; z-index: 2; }
 .bank-h { font-size: 12.5px; font-weight: 650; color: var(--muted); margin: 10px 0 6px; letter-spacing: 0.02em; }
 .design-opt.bank { flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 8px 9px; text-align: left; }
@@ -965,10 +965,10 @@ html[data-layer='sheet'] .sfab:not(.open) { opacity: 0; pointer-events: none; }
 .sfab-veil.show { opacity: 1; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .sfab, .sfab-results { transition: none; animation: none; } }
 
-/* card page: the list stays put underneath (only dimmed) so the card can fly back onto its tile */
-html[data-fly='1'] .app { transform: none; }
+/* card page: the list stays put underneath so the card can fly back onto its tile */
+html[data-fly='1'] .app { transform: none; filter: none; }
 .page.fly-back { animation: none; background: transparent; box-shadow: none; transition: background var(--dur) var(--ease-ios); }
-.page.fly-back > .screen > :not(.detail-card) { animation: none; opacity: 0; transition: opacity 0.18s ease; }
+.page.fly-back > .screen > :not([data-card]) { animation: none; opacity: 0; transition: opacity 0.18s ease; }
 .page.fly-back .detail-card .flip-inner { transform: none !important; }
 @media (prefers-reduced-motion: reduce) { .page.fly-back .detail-card { transition: none !important; } }
 /* hidden menus must never catch taps (the shell rule above re-enables pointer events on its children) */
@@ -1537,3 +1537,90 @@ html.sky-run * { transition-property: none; } html.sky-run .sky, html.sky-run .s
 .page:has(.scan) { padding: 0; overflow: hidden; background: #000; } body:has(.scan) .sfab { display: none; }
 .scan.done .sc-still > img { opacity: 0.45; } .scan.done .sc-words { opacity: 0; }
 .rc-photo { position: relative; border-radius: 18px; overflow: hidden; max-height: 34vh; background: #000; display: grid; place-items: center; } .rc-photo img { width: 100%; max-height: 34vh; object-fit: contain; display: block; }
+
+/* ---------- 5.2: cards that go back in the stack, small rewards ---------- */
+.page.fly > .screen > .pass-full { animation: none; position: relative; z-index: 2; }
+.page[data-pull] { animation: none; box-shadow: none; }
+.page[data-pull] > .screen > * { animation: none !important; }
+.page.fly-back { background: transparent !important; }
+.page.fly-back > .screen > :not([data-card]) { animation: none !important; opacity: 0 !important; transition: opacity 0.18s ease !important; }
+.page.fly-back > .screen > [data-card] { opacity: 1; }
+.pass-full { touch-action: pan-y; }
+/* light runs over the card once it has landed on its page */
+.page.fly .cardv-sheen { overflow: hidden; border-radius: inherit; }
+.page.fly .cardv-sheen::after { content: ''; position: absolute; inset: -30% auto -30% 0; width: 34%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent); transform: translateX(-160%) rotate(14deg); animation: glint 0.9s 0.42s var(--ease-out) both; }
+@keyframes glint { to { transform: translateX(420%) rotate(14deg); } }
+
+.fx { position: fixed; inset: 0; z-index: 120; pointer-events: none; overflow: hidden; perspective: 700px; }
+.fx-coin { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle, #ffd75e 0 48%, #eaa91f 52% 58%, #ffcd45 62%); box-shadow: inset 0 0 0 1px #c98a12; }
+.fx-hop { position: absolute; font-size: 18px; line-height: 1; will-change: transform; }
+
+/* toast: a drop that opens into a note, and leaves the way it came */
+.toast { display: flex; align-items: center; justify-content: center; gap: 8px; width: max-content; animation: toastDrop 0.62s var(--spring-soft) both; }
+.toast > span:last-child { animation: fade 0.3s 0.16s both; }
+.toast.out { animation: toastGone 0.26s cubic-bezier(0.5, 0, 0.9, 0.5) both; }
+@keyframes toastDrop { 0% { transform: translate(-50%, -170%) scale(0.4); clip-path: inset(0 calc(50% - 22px) round 99px); } 45% { clip-path: inset(0 calc(50% - 22px) round 99px); } 99% { clip-path: inset(0 0 round 99px); } 100% { transform: translate(-50%, 0); clip-path: none; } }
+@keyframes toastGone { from { transform: translate(-50%, 0); } to { transform: translate(-50%, -170%) scale(0.7); opacity: 0; } }
+.toast-ic { width: 20px; height: 20px; flex: none; font-size: 18px; line-height: 20px; text-align: center; }
+svg.toast-ic { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.toast.ok svg circle { fill: var(--pos); stroke: none; animation: okPop 0.5s 0.2s var(--spring) both; transform-origin: center; }
+.toast.ok svg path { stroke: #06210f; stroke-width: 2.2; stroke-dasharray: 16; animation: okDraw 0.32s 0.42s ease-out both; }
+[data-theme='light'] .toast.ok svg path { stroke: #fff; }
+@keyframes okPop { from { transform: scale(0); } }
+@keyframes okDraw { from { stroke-dashoffset: 16; } to { stroke-dashoffset: 0; } }
+.toast.bin .lid { transform-origin: 16px 5.5px; animation: lid 0.6s 0.24s var(--ease-out) both; }
+@keyframes lid { 0% { transform: rotate(0); } 35% { transform: rotate(38deg) translateY(-2px); } 75% { transform: rotate(-4deg); } 100% { transform: none; } }
+.toast.bad > span:last-child { animation: fade 0.3s 0.16s both, shakeX 0.42s 0.4s ease; }
+
+/* amount being typed */
+.digits { display: inline-flex; }
+.digits i { font-style: normal; display: inline-block; animation: digitIn 0.36s var(--spring) backwards; }
+.digits .sep { animation: fade 0.2s; }
+@keyframes digitIn { from { transform: translateY(0.5em) scale(0.7); opacity: 0; } }
+
+/* choices */
+.seg.glide { position: relative; }
+.seg-thumb { position: absolute; left: 0; top: 3px; bottom: 3px; border-radius: 11px; background: var(--surface); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); transition: transform 0.5s var(--spring-soft), width 0.5s var(--spring-soft); pointer-events: none; }
+.seg.glide button { position: relative; z-index: 1; }
+.seg.glide button.on { background: none; box-shadow: none; }
+.chip.on { animation: choose 0.42s var(--ease-out); }
+@keyframes choose { 30% { transform: scale(1.07, 0.92); } 65% { transform: scale(0.98, 1.03); } }
+.cat-pill.on span, .kind.on span, .kind.on svg { display: inline-block; animation: jump 0.56s var(--ease-out); }
+@keyframes jump { 18% { transform: scale(1.22, 0.74); } 45% { transform: translateY(-9px) scale(0.92, 1.14) rotate(-8deg); } 70% { transform: scale(1.1, 0.9); } }
+.acc-chip.on .acc-dot { animation: okPop 0.45s var(--spring); }
+.toggle-row input::after { transition: transform 0.42s var(--spring), width 0.18s; }
+.toggle-row input:active::after { width: 27px; }
+.toggle-row input:checked:active::after { transform: translateX(15px); }
+
+/* the eye blinks, and the amounts close and open with it */
+.blink { display: grid; animation: blinkEye 0.34s ease-out; }
+@keyframes blinkEye { 0% { transform: scaleY(0.1); } 55% { transform: scaleY(1.16); } }
+.veil .money { animation: unveil 0.46s var(--ease-out); }
+@keyframes unveil { from { opacity: 0; } }
+
+/* icons answer the finger */
+.icon-btn svg { transition: transform 0.5s var(--spring); }
+.icon-btn:active .lucide-pencil { transform: rotate(-18deg) translate(-1px, 1px); }
+.icon-btn:active .lucide-plus, .icon-btn:active .lucide-x { transform: rotate(90deg); }
+.icon-btn:active .lucide-trash2, .icon-btn:active .lucide-trash-2 { transform: rotate(12deg); }
+.icon-btn:active .lucide-chevron-left { transform: translateX(-4px); }
+.icon-btn:active .lucide-chevron-right { transform: translateX(4px); }
+
+.bar-fill { animation: fillIn 0.8s var(--spring-soft) backwards; transform-origin: left; }
+@keyframes fillIn { from { transform: scaleX(0); } }
+.empty-ico { animation: plop 0.8s var(--ease-out) backwards; }
+@keyframes plop { 0% { transform: translateY(-46px); opacity: 0; } 42% { transform: none; opacity: 1; } 52% { transform: scale(1.18, 0.78); } 72% { transform: translateY(-9px) scale(0.95, 1.07); } 88% { transform: scale(1.05, 0.95); } }
+
+/* the wallet that peeks in when you pull a main screen past its top */
+.peek { position: fixed; left: 50%; top: env(safe-area-inset-top); z-index: 24; transform: translate(-50%, -120px); pointer-events: none; --up: 0; }
+.peek svg { display: block; overflow: visible; }
+.pk-coin { transform: translateY(calc((1 - var(--up)) * 24px)); transition: transform 0.3s var(--spring); }
+.peek.look .pk-eyes { animation: lookAround 1.9s ease-in-out infinite; }
+@keyframes lookAround { 0%, 12% { transform: none; } 22%, 42% { transform: translateX(-3px); } 54%, 74% { transform: translateX(3px); } 84%, 100% { transform: none; } }
+.pk-eyes circle { transform-box: fill-box; transform-origin: center; }
+.peek.look .pk-eyes circle { animation: eyeBlink 1.9s infinite; }
+@keyframes eyeBlink { 0%, 44%, 52%, 100% { transform: none; } 48% { transform: scaleY(0.1); } }
+.pk-bag { transform-origin: 36px 60px; }
+.peek.gulp .pk-bag { animation: gulp 0.5s var(--ease-out); }
+@keyframes gulp { 25% { transform: scale(1.12, 0.84); } 55% { transform: scale(0.95, 1.08); } }
+@media (prefers-reduced-motion: reduce) { .page.fly .cardv-sheen::after, .peek, .fx { display: none; } }

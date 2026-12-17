@@ -4,6 +4,7 @@ import { useStore } from '../store.jsx';
 import { useNav, Segmented, Keypad, evalExpr, CatIcon, Money, PageHeader, Confirm, toast, Empty, Chips } from '../ui.jsx';
 import { fmt, todayStr, uid, parseBankText, fmtDayHeader, CURRENCIES } from '../lib.js';
 import { ruleFor } from '../manage.jsx';
+import { Digits, coins, hopToToast } from '../delight.jsx';
 import { designById } from '../designs.js';
 
 // ---------- row ----------
@@ -158,10 +159,14 @@ export function AddTxn({ initial = {}, shared, onSaved }) {
     if (shared) applyParsed(shared);
   }, []);
 
-  const saved = useRef(false);
+  const saved = useRef(false), numRef = useRef(null), saveRef = useRef(null);
   const save = () => {
     if (saved.current) return;
-    if (!amount) return toast('Masukkan nominal dulu');
+    if (!amount) {
+      numRef.current?.animate([{ transform: 'none' }, { transform: 'translateX(-9px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], { duration: 360 });
+      navigator.vibrate?.([6, 40, 6]);
+      return toast('Masukkan nominal dulu');
+    }
     if (!accountId) return toast('Tambahkan kartu/akun dulu di tab Kartu');
     if (type === 'transfer' && (!toAccountId || toAccountId === accountId)) return toast('Pilih akun tujuan yang berbeda');
     const item = {
@@ -180,8 +185,11 @@ export function AddTxn({ initial = {}, shared, onSaved }) {
     onSaved?.(item);
     localStorage.setItem('celengan.lastAcc', accountId);
     navigator.vibrate?.(15);
+    const icon = initial.id ? null : type === 'transfer' ? '↔️' : store.cat(item.categoryId)?.icon;
     nav.close();
-    toast(initial.id ? 'Transaksi diperbarui' : 'Tercatat ' + fmt(amount, { cur }));
+    toast(initial.id ? 'Transaksi diperbarui' : 'Tercatat ' + fmt(amount, { cur }), icon);
+    if (icon) hopToToast(icon, numRef.current?.closest('.add').querySelector('.cat-pill.on span') || numRef.current);
+    if (type === 'income' && !initial.id) coins(saveRef.current);
     // moved to another category: offer a rule for next time
     const n = note.trim().toLowerCase();
     if (initial.id && initial.categoryId && item.categoryId && initial.categoryId !== item.categoryId && n.length >= 3 && !(state.rules || []).some((r) => r.match === n)) {
@@ -265,9 +273,9 @@ export function AddTxn({ initial = {}, shared, onSaved }) {
         </div>
       )}
 
-      <div className={'add-amount ' + type}>
+      <div className={'add-amount ' + type} ref={numRef}>
         <span className="cur">{CURRENCIES[cur]?.symbol || cur}</span>
-        <span className="num">{amount ? amount.toLocaleString('id-ID') : '0'}</span>
+        <span className="num"><Digits text={amount ? amount.toLocaleString('id-ID') : '0'} /></span>
         <span className="caret" />
       </div>
       {calc && hasOp && <div className="add-expr">{digits.replace(/\d+/g, (x) => Number(x).toLocaleString('id-ID')).replace(/-/g, ' − ').replace(/([+×÷])/g, ' $1 ')} = {amount.toLocaleString('id-ID')}</div>}
@@ -307,7 +315,7 @@ export function AddTxn({ initial = {}, shared, onSaved }) {
       </div>
 
       <Keypad onKey={onKey} calc={calc} />
-      <button className="btn primary wide big" onClick={save}>
+      <button className="btn primary wide big" ref={saveRef} onClick={save}>
         {initial.id ? 'Simpan perubahan' : 'Simpan'}
       </button>
     </div>

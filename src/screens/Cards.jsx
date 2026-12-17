@@ -4,6 +4,7 @@ import { useStore, ACCOUNT_TYPES, toMain } from '../store.jsx';
 import { useNav, setFlyFrom, useFlyIn, CardVisual, Money, Progress, PageHeader, SheetHeader, Field, MoneyInput, Segmented, Chips, Confirm, toast, Empty, HideToggle } from '../ui.jsx';
 import { fmt, nextDayOfMonth, diffDays, MONTHS_LONG, ymd, fileToDataURL, uid, CURRENCIES, fmtDate, pct, cycleRange } from '../lib.js';
 import { DESIGNS, BANK_DESIGNS, ART_DESIGNS, GALLERY, designById } from '../designs.js';
+import { useCardDrag } from '../cardDrag.js';
 import { PhotoButtons } from '../photo.jsx';
 import { askPin } from '../pin.jsx';
 import { encryptText, decryptText, formatCardNumber } from '../secure.js';
@@ -119,7 +120,7 @@ export function CardsTab() {
             );
             const inPill = !!(a.photo || designById(a.design).full);
             return (
-              <button key={a.id} data-id={a.id} className="stack-item" style={{ zIndex: i, '--i': i }} onClick={(e) => { setFlyFrom(e.currentTarget.querySelector('.cardv')); nav.page(() => <CardDetail id={a.id} />, { fly: true }); }}>
+              <button key={a.id} data-tile={a.id} className="stack-item" style={{ zIndex: i, '--i': i }} onClick={(e) => { setFlyFrom(e.currentTarget.querySelector('.cardv')); nav.page(() => <CardDetail id={a.id} />, { fly: true }); }}>
                 <CardVisual
                   account={a}
                   badge={inPill ? due : null}
@@ -137,7 +138,8 @@ export function CardsTab() {
   );
 }
 
-// One card per page. Swipe the card left for the card above it in the list, right for the one below.
+// One card per page. Swipe the card left for the card above it in the list, right for the one below,
+// pull it down to put it back in the stack.
 export function CardDetail({ id }) {
   const { state, acc, bal, s } = useStore();
   const nav = useNav();
@@ -148,31 +150,19 @@ export function CardDetail({ id }) {
   const flyRef = useFlyIn();
   const order = state.accounts.filter((x) => !x.archived);
   const idx = order.findIndex((x) => x.id === cid);
-  const touch = useRef(null);
-  const swiped = useRef(false);
+  const goRef = useRef(null);
+  useCardDrag(flyRef, { close: nav.close, canStep: (n) => !!order[idx + n], onStep: (n, dir) => goRef.current(n, dir) });
   if (!a) return <div className="screen"><PageHeader title="Akun dihapus" /></div>;
 
-  const go = (step) => {
+  const go = (step, dir) => {
     const next = order[idx + step];
     if (!next) { navigator.vibrate?.([6, 40, 6]); setSlide(step < 0 ? 'bump-l' : 'bump-r'); setTimeout(() => setSlide(''), 260); return; }
     navigator.vibrate?.(8);
-    setSlide(step < 0 ? 'from-l' : 'from-r');
+    setSlide(dir || (step < 0 ? 'from-l' : 'from-r'));
     setCid(next.id);
     setTimeout(() => setSlide(''), 380);
   };
-  const onStart = (e) => { const p = e.touches?.[0] || e; touch.current = { x: p.clientX, y: p.clientY, moved: false }; };
-  const onEnd = (e) => {
-    const t = touch.current; touch.current = null;
-    if (!t) return;
-    const p = e.changedTouches?.[0] || e;
-    const dx = p.clientX - t.x, dy = p.clientY - t.y;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      e.preventDefault?.();
-      swiped.current = true;
-      setTimeout(() => (swiped.current = false), 300);
-      go(dx < 0 ? -1 : 1); // swipe left = card above, swipe right = card below
-    }
-  };
+  goRef.current = go;
 
   const now = new Date();
   const m = new Date(now.getFullYear(), now.getMonth() + off, 1);
@@ -201,14 +191,9 @@ export function CardDetail({ id }) {
         }
       />
       <div
-        data-id={cid}
+        data-card={cid}
         className={'detail-card swipe ' + slide}
         ref={flyRef}
-        onTouchStart={onStart}
-        onTouchEnd={onEnd}
-        onPointerDown={(e) => e.pointerType === 'mouse' && onStart(e)}
-        onPointerUp={(e) => e.pointerType === 'mouse' && onEnd(e)}
-        onClickCapture={(e) => { if (swiped.current) { e.stopPropagation(); e.preventDefault(); } }}
       >
         <FlipCard key={cid} a={a} lock={state.security?.lock} />
       </div>

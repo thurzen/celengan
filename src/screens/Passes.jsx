@@ -1,5 +1,7 @@
 // Tickets & passes wallet: boarding passes, train tickets, events, cinema, passport, member cards.
 // Stacked like a phone wallet; each pass opens full size with its code ready to scan.
+import { setFlyFrom, useFlyIn } from '../ui.jsx';
+import { useCardDrag } from '../cardDrag.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Plane, TrainFront, Ticket, Clapperboard, BookUser, IdCard, Pencil, Trash2, Maximize2, Eye, EyeOff, Info, BedDouble, CalendarPlus, MapPin, FileImage, FileUp, Sparkles } from 'lucide-react';
 import { useStore } from '../store.jsx';
@@ -199,7 +201,7 @@ export function PassesTab({ initial }) {
         <>
           <div className="pass-stack">
             {upcoming.map((p, i) => (
-              <button key={p.id} className={'pass-item' + (i === 0 ? ' front' : ' under')} style={{ '--i': i }} onClick={() => nav.page(() => <PassDetail id={p.id} />)} aria-label={(p.title || PASS_KINDS[p.kind]?.label) + ', buka'}>
+              <button key={p.id} data-tile={p.id} className={'pass-item' + (i === 0 ? ' front' : ' under')} style={{ '--i': i }} onClick={(e) => { setFlyFrom(e.currentTarget.firstElementChild); nav.page(() => <PassDetail id={p.id} />, { fly: true }); }} aria-label={(p.title || PASS_KINDS[p.kind]?.label) + ', buka'}>
                 <Face p={p} compact={i > 0} />
               </button>
             ))}
@@ -209,7 +211,7 @@ export function PassesTab({ initial }) {
               <div className="section-title">Sudah lewat</div>
               <div className="pass-stack past">
                 {past.map((p, i) => (
-                  <button key={p.id} className="pass-item under" style={{ '--i': i }} onClick={() => nav.page(() => <PassDetail id={p.id} />)}>
+                  <button key={p.id} data-tile={p.id} className="pass-item under" style={{ '--i': i }} onClick={(e) => { setFlyFrom(e.currentTarget.firstElementChild); nav.page(() => <PassDetail id={p.id} />, { fly: true }); }}>
                     <Face p={p} compact />
                   </button>
                 ))}
@@ -230,13 +232,15 @@ export function PassDetail({ id }) {
   const info = useInfo();
   const p = (state.passes || []).find((x) => x.id === id);
   const [showNo, setShowNo] = useState(false);
+  const flyRef = useFlyIn();
+  useCardDrag(flyRef, { close: nav.close });
   if (!p) return <div className="screen"><PageHeader title="Tiket dihapus" /></div>;
   const k = PASS_KINDS[p.kind] || PASS_KINDS.event;
   const m = monthsLeft(p);
   return (
     <div className="screen">
       <PageHeader title={p.title || k.label} sub={k.label} right={<button className="icon-btn" onClick={() => nav.sheet(() => <PassEditor pass={p} />, { tall: true })} aria-label="Ubah"><Pencil size={18} /></button>} />
-      <div className="pass-full"><Face p={p} /></div>
+      <div className="pass-full" ref={flyRef} data-card={p.id}><Face p={p} /></div>
       {startOf(p) && milestonesFor(p).length > 0 && <Timeline p={p} />}
       {hasCode(p) && (
         <button className="btn ghost wide" onClick={() => nav.sheet(() => <div className="pad code-sheet"><SheetHeader title="Tunjukkan ke petugas" /><Code p={p} big /><small className="muted center block mt12">Naikkan kecerahan layar supaya mudah dipindai.</small></div>)}>

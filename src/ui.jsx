@@ -3,6 +3,7 @@ import { X, ChevronLeft, Delete, Wifi, Eye, EyeOff, Check, Wallet as WalletIcon,
 import { fmt, uid, clamp } from './lib.js';
 import { useStore, ACCOUNT_TYPES } from './store.jsx';
 import { designById } from './designs.js';
+import { flyHome } from './cardDrag.js';
 
 // ---------- navigation stack (pages & sheets), wired to the Android back gesture ----------
 const NavCtx = createContext(null);
@@ -110,7 +111,8 @@ function Page({ children, closing, under, fly, onClose }) {
   const [back, setBack] = useState(false);
   // a card page closes by shrinking the card back into its place in the stack
   useLayoutEffect(() => {
-    if (closing && fly && ref.current && !ref.current.style.transform) setBack(flyBack(ref.current));
+    const el = ref.current;
+    if (closing && el && (fly || el.dataset.pull === 'go') && !el.style.transform) setBack(flyHome(el));
   }, [closing]);
   const onDown = (ev) => {
     if (ev.clientX > 28 || closing) return;
@@ -165,6 +167,9 @@ function Sheet({ children, closing, tall, onClose }) {
     if (!d.moving) return;
     d.dy = Math.max(0, dy);
     ref.current.style.transform = `translateY(${d.dy}px)`;
+    const veil = ref.current.previousElementSibling;
+    veil.style.transition = 'none';
+    veil.style.opacity = Math.max(0.1, 1 - d.dy / ref.current.offsetHeight);
   };
   const onUp = () => {
     const d = drag.current;
@@ -172,11 +177,13 @@ function Sheet({ children, closing, tall, onClose }) {
     if (!d?.moving) return;
     const el = ref.current;
     el.style.transition = '';
+    const veil = el.previousElementSibling;
+    veil.style.transition = 'opacity .3s';
     const v = d.dy / Math.max(1, Date.now() - d.t);
     if (d.dy > el.offsetHeight * 0.28 || v > 0.6) {
       el.style.transform = 'translateY(100%)';
       onClose();
-    } else el.style.transform = '';
+    } else { el.style.transform = ''; veil.style.opacity = ''; }
   };
   return (
     <div className={'sheet-wrap' + (closing ? ' out' : '')}>
@@ -231,36 +238,32 @@ export function useFlyIn() {
   return ref;
 }
 
-// reverse of useFlyIn: move the page's card onto its tile in the stack underneath
-function flyBack(page) {
-  const card = page.querySelector('.detail-card[data-id]');
-  const tile = card && document.querySelector(`.stack-item[data-id="${card.dataset.id}"] .cardv`);
-  if (!card || !tile) return false;
-  const from = card.querySelector('.cardv')?.getBoundingClientRect() || card.getBoundingClientRect();
-  const to = tile.getBoundingClientRect();
-  if (!to.width || to.bottom < 0 || to.top > window.innerHeight) return false;
-  const holder = tile.closest('.stack-item');
-  holder.style.visibility = 'hidden';
-  setTimeout(() => (holder.style.visibility = ''), DUR + 20);
-  card.style.transformOrigin = 'top left';
-  card.style.transition = `transform ${DUR}ms var(--ease-spring)`;
-  card.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})`;
-  return true;
-}
-
 // ---------- toast ----------
 let toastSet = null;
+// what the message says decides the little icon: a check draws itself, a bin shuts its lid, a problem shakes
+const toneOf = (m) => (/gagal|dulu|tidak |belum|kurang|ditolak|berbeda/i.test(m) ? 'bad' : /dihapus/i.test(m) ? 'bin' : /✓|tersimpan|tercatat|ditambahkan|diperbarui|disalin|dipulihkan|lunas|berhasil|selesai/i.test(m) ? 'ok' : '');
 export function Toaster() {
   const [t, setT] = useState(null);
   toastSet = setT;
   useEffect(() => {
     if (!t) return;
-    const h = setTimeout(() => setT(null), 2200);
+    const same = (next) => setT((x) => (x?.k === t.k ? next(x) : x));
+    const h = t.out ? setTimeout(() => same(() => null), 260) : setTimeout(() => same((x) => ({ ...x, out: true })), 2300);
     return () => clearTimeout(h);
   }, [t]);
-  return t ? <div className="toast" key={t.k}>{t.msg}</div> : null;
+  if (!t) return null;
+  const msg = typeof t.msg === 'string' ? t.msg : null;
+  const tone = t.icon ? 'pic' : msg ? toneOf(msg) : '';
+  return (
+    <div className={'toast ' + tone + (t.out ? ' out' : '')} key={t.k} role="status">
+      {t.icon && <span className="toast-ic" aria-hidden="true">{t.icon}</span>}
+      {tone === 'ok' && <svg className="toast-ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.5" /><path d="M5.8 10.4l2.9 2.9 5.6-6" /></svg>}
+      {tone === 'bin' && <svg className="toast-ic" viewBox="0 0 20 20" aria-hidden="true"><path className="lid" d="M3.5 5.5h13M8 5.2V3.4h4v1.8" /><path d="M5 8l.8 9h8.4L15 8" /></svg>}
+      <span>{msg ? msg.replace(/\s*✓/, '') : t.msg}</span>
+    </div>
+  );
 }
-export const toast = (msg) => toastSet?.({ msg, k: Math.random() });
+export const toast = (msg, icon) => toastSet?.({ msg, icon, k: Math.random() });
 
 // ---------- layout bits ----------
 export function PageHeader({ title, sub, right, onBack }) {
@@ -330,9 +333,16 @@ export function Money({ v: target, cur, compact, sign, className = '', style, co
 
 export function HideToggle() {
   const { s, setSettings } = useStore();
+  const flip = () => {
+    const c = document.documentElement.classList;
+    c.remove('veil'); void document.documentElement.offsetWidth; c.add('veil');
+    setTimeout(() => c.remove('veil'), 520);
+    navigator.vibrate?.(6);
+    setSettings({ hide: !s.hide });
+  };
   return (
-    <button className="icon-btn ghost sm" onClick={() => setSettings({ hide: !s.hide })} aria-label={s.hide ? 'Tampilkan nominal' : 'Sembunyikan nominal'}>
-      {s.hide ? <EyeOff size={17} /> : <Eye size={17} />}
+    <button className="icon-btn ghost sm" onClick={flip} aria-label={s.hide ? 'Tampilkan nominal' : 'Sembunyikan nominal'}>
+      <span className="blink" key={String(!!s.hide)}>{s.hide ? <EyeOff size={17} /> : <Eye size={17} />}</span>
     </button>
   );
 }
@@ -346,8 +356,27 @@ export function CatIcon({ cat, size = 40 }) {
 }
 
 export function Segmented({ value, onChange, options, small }) {
+  const ref = useRef(null);
+  // one thumb glides to the chosen button instead of each button lighting up
+  const place = (still) => {
+    const thumb = ref.current?.firstElementChild, b = ref.current?.querySelector('button.on');
+    if (!thumb) return;
+    if (still) thumb.style.transition = 'none';
+    thumb.style.opacity = b ? 1 : 0;
+    if (b) { thumb.style.width = b.offsetWidth + 'px'; thumb.style.transform = `translateX(${b.offsetLeft}px)`; }
+    if (still) { void thumb.offsetWidth; thumb.style.transition = ''; }
+  };
+  const shown = useRef(false);
+  useLayoutEffect(() => { place(!shown.current); shown.current = true; }, [value, options.length]);
+  useEffect(() => {
+    let w = ref.current.offsetWidth;
+    const ro = new ResizeObserver(() => { const n = ref.current?.offsetWidth; if (n !== w) { w = n; place(true); } });
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <div className={'seg' + (small ? ' sm' : '')}>
+    <div className={'seg glide' + (small ? ' sm' : '')} ref={ref}>
+      <i className="seg-thumb" aria-hidden="true" />
       {options.map(([v, label]) => (
         <button key={v} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
           {label}
@@ -358,8 +387,13 @@ export function Segmented({ value, onChange, options, small }) {
 }
 
 export function Chips({ value, onChange, options }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current, b = el?.querySelector('.on');
+    if (b && el.scrollWidth > el.clientWidth) el.scrollTo({ left: b.offsetLeft - el.offsetLeft - (el.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
+  }, [value]);
   return (
-    <div className="chips">
+    <div className="chips" ref={ref}>
       {options.map(([v, label]) => (
         <button key={v} className={'chip' + (v === value ? ' on' : '')} onClick={() => onChange(v)}>
           {label}
