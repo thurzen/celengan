@@ -584,10 +584,10 @@ export function AccountEditor({ account, preset = 'bank' }) {
             {f.photo && <button className="link mt8" onClick={() => setF((x) => ({ ...x, photo: null }))}>Hapus foto, pakai desain</button>}
           </div>
           <div className="search">
-            <input placeholder="Cari bank: BCA, Mandiri, Amex…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input placeholder={f.type === 'ewallet' ? 'Cari e-wallet: GoPay, OVO…' : f.type === 'credit' ? 'Cari kartu kredit: BCA, Amex…' : 'Cari bank: BCA, Mandiri…'} value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           {Object.entries(
-            GALLERY.filter((d) => !q || (d.bank + ' ' + d.name).toLowerCase().includes(q.toLowerCase())).reduce((g, d) => ((g[d.bank] ||= []).push(d), g), {}),
+            GALLERY.filter((d) => d.type === f.type && (!q || (d.bank + ' ' + d.name).toLowerCase().includes(q.toLowerCase()))).reduce((g, d) => ((g[d.bank] ||= []).push(d), g), {}),
           ).map(([bank, list]) => (
             <div key={bank}>
               <div className="bank-h">{bank}</div>

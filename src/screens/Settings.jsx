@@ -24,7 +24,7 @@ import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 import { checkAndUpdate, currentVersion, cmpVersion } from '../updater.js';
 
-export const VERSION = '5.2';
+export const VERSION = '5.3';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -323,6 +323,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['5.3', ['Saat menambah akun, galeri kartu hanya menampilkan kartu sesuai jenisnya: e-wallet saja untuk E-Wallet, kartu kredit saja untuk Kredit, kartu debit saja untuk Debit']],
   ['5.2', ['Tarik kartu yang terbuka ke bawah untuk mengembalikannya ke tumpukan: kartu mengikuti jari, tumpukannya membuka, lalu kartu lain menutup di atasnya. Tiket juga bisa', 'Geser kartu ke samping sekarang mengikuti jari', 'Ikon kategori melompat ke pesan di atas saat transaksi tersimpan, dan koin berhamburan saat tagihan lunas atau uang masuk', 'Tarik layar utama ke bawah, ada yang mengintip', 'Angka yang diketik, pilihan, sakelar, dan pesan kecil bergerak lebih halus']],
   ['5.1', ['Scan struk baru: kamera langsung di dalam Celengan, garis pindai pelangi, dan kata-kata di struk menyala saat terbaca', 'Cahaya warna-warni mengalir di tepi layar selama struk dibaca, lalu hasilnya naik dari bawah', 'Tutup hasilnya untuk langsung memindai struk berikutnya. Ada senter dan pilihan dari galeri', 'Dipakai juga untuk struk bensin dan split bill. E-tiket dan mutasi rekening mendapat animasi yang sama']],
   ['5.0', ['Kalender tagihan kini berisi logo tiap tagihan di tanggalnya, dengan +1 kalau lebih dari satu dan centang kalau sudah lunas. Geser ke samping untuk ganti bulan', 'Kartu tagihan terbuka di tempat: jatuh tempo, jadwal, rekening, lalu Tandai lunas dengan layar konfirmasi baru', 'Logo merek otomatis dari nama tagihan (Netflix, Spotify, Telkomsel, PLN, BPJS, dan puluhan lainnya), tetap bisa diganti emoji', 'Statistik: tombol atur untuk mencari, mengurutkan, dan mengelompokkan transaksi. Pilih kategori di cincin untuk menyaring daftarnya', 'Kekayaan: tiap kelompok aset bisa dibuka di tempat', 'Gerakan di seluruh halaman ini lebih halus dan seragam']],
