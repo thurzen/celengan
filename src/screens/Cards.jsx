@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Lock, Eye, EyeOff, Copy, Plus, Pencil, ChevronLeft, ChevronRight, ImagePlus, Trash2, Archive, Receipt, CreditCard, Info, ArrowLeftRight } from 'lucide-react';
+import { Lock, Eye, EyeOff, Copy, Plus, Pencil, ChevronLeft, ChevronRight, ImagePlus, Trash2, Archive, Receipt, CreditCard, Info, ArrowLeftRight, Camera } from 'lucide-react';
 import { useStore, ACCOUNT_TYPES, toMain } from '../store.jsx';
 import { useNav, setFlyFrom, useFlyIn, CardVisual, Money, Progress, PageHeader, SheetHeader, Field, MoneyInput, Segmented, Chips, Confirm, toast, Empty, HideToggle } from '../ui.jsx';
 import { fmt, nextDayOfMonth, diffDays, MONTHS_LONG, ymd, fileToDataURL, uid, CURRENCIES, fmtDate, pct, cycleRange } from '../lib.js';
-import { DESIGNS, BANK_DESIGNS, ART_DESIGNS, GALLERY, designById } from '../designs.js';
+import { DESIGNS, BANK_DESIGNS, ART_DESIGNS, GALLERY, CASH_DESIGNS, designById } from '../designs.js';
 import { useCardDrag } from '../cardDrag.js';
 import { PhotoButtons } from '../photo.jsx';
 import { askPin } from '../pin.jsx';
 import { encryptText, decryptText, formatCardNumber } from '../secure.js';
+import { parseCardText } from '../cardread.js';
 import { TxnGroups, AddTxn } from './Txn.jsx';
 
 const FILTERS = [['all', 'Semua'], ['bank', 'Bank'], ['credit', 'Kredit'], ['ewallet', 'E-Wallet'], ['cash', 'Tunai']];
@@ -455,8 +456,43 @@ export function AccountEditor({ account, preset = 'bank' }) {
     account || { name: '', institution: '', type: preset, last4: '', design: DESIGNS[(state.accounts.length * 3) % DESIGNS.length].id, currency: s.currency, limit: 0, statementDay: 20, dueDay: 5, opening: 0 },
   );
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
-  const [dtab, setDtab] = useState(account && ![...GALLERY, ...BANK_DESIGNS].some((d) => d.id === account.design) ? 'own' : 'bank');
-  const [q, setQ] = useState('');
+  const [showPhoto, setShowPhoto] = useState(false);
+  const [fill, setFill] = useState('manual');
+  const [reading, setReading] = useState('');
+  const isGallery = (id) => [...GALLERY, ...BANK_DESIGNS].some((d) => d.id === id);
+  // small cards for the chosen kind: real card art first, then Celengan's own designs (cash gets its own palette)
+  const strip = f.type === 'cash' ? CASH_DESIGNS : [...GALLERY.filter((d) => d.type === f.type), ...DESIGNS];
+  const changeType = (type) =>
+    setF((x) => {
+      const keep = type === 'cash' ? CASH_DESIGNS.some((d) => d.id === x.design) : !isGallery(x.design) ? !CASH_DESIGNS.some((d) => d.id === x.design) : designById(x.design).type === type;
+      const design = keep ? x.design : type === 'cash' ? CASH_DESIGNS[0].id : DESIGNS[(state.accounts.length * 3) % DESIGNS.length].id;
+      return { ...x, type, design, photo: type === 'cash' ? null : x.photo, last4: type === 'bank' || type === 'credit' ? x.last4 : '', institution: type === 'cash' ? '' : isGallery(x.design) && !keep ? '' : x.institution };
+    });
+  const pickDesign = (d) =>
+    setF((x) => d.bank
+      ? { ...x, design: d.id, photo: null, institution: d.bank, name: x.name && ![...GALLERY, ...BANK_DESIGNS].some((b) => b.name === x.name || b.bank + ' ' + b.name === x.name) ? x.name : d.type === 'ewallet' ? d.name : d.bank + ' ' + d.name }
+      : { ...x, design: d.id, photo: null });
+  const readCard = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      setReading('Membaca kartu…');
+      const url = await fileToDataURL(file, 1400);
+      const { ocrText } = await import('../ocr.js');
+      const text = await ocrText(url, (m) => m.status === 'recognizing text' && setReading('Membaca kartu… ' + Math.round((m.progress || 0) * 100) + '%'));
+      const got = parseCardText(text, f.type);
+      setF((x) => ({ ...x, ...(got.institution && { institution: got.institution }), ...(got.name && !x.name && { name: got.name }), ...(got.last4 && (x.type === 'bank' || x.type === 'credit') && { last4: got.last4 }), ...(got.design && !x.photo && { design: got.design }) }));
+      if (got.number && lock) setNum(formatCardNumber(got.number));
+      const n = [got.institution, got.last4].filter(Boolean).length;
+      toast(n ? 'Terisi dari foto, cek lagi ya' : 'Belum terbaca, isi manual saja');
+      if (n) setFill('manual');
+    } catch {
+      toast('Gagal membaca foto');
+    } finally {
+      setReading('');
+    }
+  };
   const curBal = editing ? bal[account.id] || 0 : 0;
   // what the user types: current balance (or current credit used)
   const [current, setCurrent] = useState(editing ? (f.type === 'credit' ? Math.max(0, -curBal) : curBal) : 0);
@@ -475,7 +511,7 @@ export function AccountEditor({ account, preset = 'bank' }) {
       secret = await encryptText(key, JSON.stringify({ number: digits, exp: exp.trim() }));
       await new Promise((r) => setTimeout(r, 420));
     }
-    const item = { ...f, secret, last4: digits ? digits.slice(-4) : f.last4, name: f.name.trim() || f.institution.trim(), institution: f.institution.trim() };
+    const item = { ...f, secret, name: f.name.trim() || f.institution.trim(), institution: f.institution.trim() || (f.type === 'cash' ? 'Tunai' : ''), last4: f.type === 'bank' || f.type === 'credit' ? (digits ? digits.slice(-4) : f.last4) : '' };
     if (editing) {
       // shift opening balance so the computed balance equals what the user typed
       const target = f.type === 'credit' ? -current : current;
@@ -512,17 +548,71 @@ export function AccountEditor({ account, preset = 'bank' }) {
       <div className="preview-card">
         <CardVisual account={{ ...f, name: f.name || 'Nama akun', institution: f.institution }} balanceText={fmt(current, { cur: f.currency, compact: true })} />
       </div>
-      <Segmented value={f.type} onChange={set('type')} options={Object.entries(ACCOUNT_TYPES).map(([k, v]) => [k, v.short])} />
-      <div className="grid2">
-        <Field label="Bank / penyedia">
-          <input value={f.institution} onChange={set('institution')} placeholder={f.type === 'ewallet' ? 'GoPay, OVO, DANA…' : f.type === 'cash' ? 'Tunai' : 'BCA, Mandiri…'} />
-        </Field>
-        <Field label="Nama">
-          <input value={f.name} onChange={set('name')} placeholder="Tabungan utama" />
-        </Field>
+      <div className="field-label mt12">Jenis</div>
+      <Segmented value={f.type} onChange={changeType} options={Object.entries(ACCOUNT_TYPES).map(([k, v]) => [k, v.short])} />
+
+      <div className="row between mt12">
+        <div className="field-label">{f.type === 'cash' ? 'Desain' : 'Pilih kartu'}</div>
+        {f.type !== 'cash' && <small className="muted">geser →</small>}
       </div>
-      <div className="grid2">
+      <div className="card-strip">
         {f.type !== 'cash' && (
+          <button className={'design-opt photo' + (f.photo || showPhoto ? ' on' : '')} onClick={() => setShowPhoto((v) => !v)} aria-label="Foto kartu sendiri">
+            {f.photo ? <img src={f.photo} alt="" /> : <ImagePlus size={18} />}
+            <span>{f.photo ? 'Fotomu' : 'Foto kartu'}</span>
+          </button>
+        )}
+        {strip.map((d) => (
+          <button
+            key={d.id}
+            className={'design-opt' + (d.bank ? ' bank' : '') + (d.full ? ' art' : '') + (!f.photo && f.design === d.id ? ' on' : '')}
+            style={{ background: d.bg, color: d.fg }}
+            aria-label={(d.bank ? d.bank + ' ' : '') + d.name}
+            onClick={() => pickDesign(d)}
+          >
+            {d.full ? <span className="art-name">{d.name}</span> : d.bank ? <><b>{d.bank}</b><span>{d.name}</span></> : <span>{d.name}</span>}
+          </button>
+        ))}
+      </div>
+      {showPhoto && f.type !== 'cash' && (
+        <div className="subcard">
+          <div className="strong">Kartumu belum ada?</div>
+          <small className="muted block" style={{ marginBottom: 8 }}>Foto kartumu, atau cari gambarnya online lalu salin & tempel di sini.</small>
+          <PhotoButtons query={[f.institution, f.name].filter(Boolean).join(' ')} onPhoto={(url) => { setF((x) => ({ ...x, photo: url })); setShowPhoto(false); }} />
+          {f.photo && <button className="link mt8" onClick={() => setF((x) => ({ ...x, photo: null }))}>Hapus foto, pakai desain</button>}
+        </div>
+      )}
+
+      <div className="row between mt16">
+        <div className="field-label">Informasi</div>
+        {f.type !== 'cash' && <Segmented value={fill} onChange={setFill} options={[['manual', 'Manual'], ['photo', 'Dari foto']]} small />}
+      </div>
+      {fill === 'photo' && f.type !== 'cash' && (
+        <label className="subcard row gap8" style={{ cursor: 'pointer', marginTop: 0 }}>
+          <Camera size={18} />
+          <div className="grow">
+            <div className="strong">{reading || 'Foto bagian depan kartu'}</div>
+            <small className="muted">Bank, nama, dan 4 digit terakhir diisi otomatis. Dibaca di HP, tidak dikirim ke mana pun.</small>
+          </div>
+          <input type="file" accept="image/*" capture="environment" hidden onChange={readCard} disabled={!!reading} />
+        </label>
+      )}
+      {f.type === 'cash' ? (
+        <Field label="Nama">
+          <input value={f.name} onChange={set('name')} placeholder="Dompet" />
+        </Field>
+      ) : (
+        <div className="grid2">
+          <Field label={f.type === 'ewallet' ? 'Penyedia' : 'Bank'}>
+            <input value={f.institution} onChange={set('institution')} placeholder={f.type === 'ewallet' ? 'GoPay, OVO, DANA…' : 'BCA, Mandiri…'} />
+          </Field>
+          <Field label={f.type === 'ewallet' ? 'Nama' : 'Nama kartu'}>
+            <input value={f.name} onChange={set('name')} placeholder={f.type === 'ewallet' ? 'GoPay' : f.type === 'credit' ? 'BCA Kredit' : 'BCA Debit'} />
+          </Field>
+        </div>
+      )}
+      <div className="grid2">
+        {(f.type === 'bank' || f.type === 'credit') && (
           <Field label="4 digit terakhir" hint="Untuk mengenali SMS bank">
             <input inputMode="numeric" maxLength={4} value={f.last4 || ''} onChange={(e) => set('last4')(e.target.value.replace(/\D/g, ''))} placeholder="1234" />
           </Field>
@@ -571,55 +661,6 @@ export function AccountEditor({ account, preset = 'bank' }) {
           )}
         </div>
       )}
-      <div className="row between mt12">
-        <div className="field-label">Desain kartu</div>
-        <Segmented value={dtab} onChange={setDtab} options={[['bank', 'Kartu bank'], ['own', 'Desain Celengan']]} small />
-      </div>
-      {dtab === 'bank' && (
-        <>
-          <div className="subcard" style={{ marginTop: 0 }}>
-            <div className="strong">Pakai kartu aslimu</div>
-            <small className="muted block" style={{ marginBottom: 8 }}>Foto kartumu, atau cari gambar kartunya online lalu salin & tempel di sini.</small>
-            <PhotoButtons query={[f.institution, f.name].filter(Boolean).join(' ')} onPhoto={(url) => setF((x) => ({ ...x, photo: url }))} />
-            {f.photo && <button className="link mt8" onClick={() => setF((x) => ({ ...x, photo: null }))}>Hapus foto, pakai desain</button>}
-          </div>
-          <div className="search">
-            <input placeholder={f.type === 'ewallet' ? 'Cari e-wallet: GoPay, OVO…' : f.type === 'credit' ? 'Cari kartu kredit: BCA, Amex…' : 'Cari bank: BCA, Mandiri…'} value={q} onChange={(e) => setQ(e.target.value)} />
-          </div>
-          {Object.entries(
-            GALLERY.filter((d) => d.type === f.type && (!q || (d.bank + ' ' + d.name).toLowerCase().includes(q.toLowerCase()))).reduce((g, d) => ((g[d.bank] ||= []).push(d), g), {}),
-          ).map(([bank, list]) => (
-            <div key={bank}>
-              <div className="bank-h">{bank}</div>
-              <div className="design-grid">
-                {list.map((d) => (
-                  <button
-                    key={d.id}
-                    className={'design-opt bank' + (d.full ? ' art' : '') + (!f.photo && f.design === d.id ? ' on' : '')}
-                    style={{ background: d.bg, color: d.fg }}
-                    aria-label={d.bank + ' ' + d.name}
-                    onClick={() => setF((x) => ({ ...x, design: d.id, photo: null, institution: d.bank, name: x.name && ![...GALLERY, ...BANK_DESIGNS].some((b) => b.name === x.name) ? x.name : d.name, type: editing ? x.type : d.type }))}
-                  >
-                    {d.full ? <span className="art-name">{d.name}</span> : <><b>{d.bank}</b><span>{d.name}</span></>}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </>
-      )}
-      {dtab === 'own' && <div className="design-grid">
-        <label className={'design-opt photo' + (f.photo ? ' on' : '')}>
-          {f.photo ? <img src={f.photo} alt="" /> : <ImagePlus size={20} />}
-          <span>Foto sendiri</span>
-          <input type="file" accept="image/*" hidden onChange={pickPhoto} />
-        </label>
-        {DESIGNS.map((d) => (
-          <button key={d.id} className={'design-opt' + (!f.photo && f.design === d.id ? ' on' : '')} style={{ background: d.bg, color: d.fg }} onClick={() => setF((x) => ({ ...x, design: d.id, photo: null }))}>
-            <span>{d.name}</span>
-          </button>
-        ))}
-      </div>}
 
       <button className="btn primary wide big mt16" onClick={save}>Simpan</button>
       {editing && (

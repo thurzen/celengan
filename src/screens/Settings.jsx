@@ -24,7 +24,7 @@ import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 import { checkAndUpdate, currentVersion, cmpVersion } from '../updater.js';
 
-export const VERSION = '5.3';
+export const VERSION = '5.4';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -323,6 +323,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['5.4', ['Tambah kartu lebih ringkas: pilih jenis, geser deretan kartu kecil, lalu isi informasinya', 'Isi informasi kartu dari foto: bank, nama kartu, dan 4 digit terakhir terbaca otomatis di HP', 'E-wallet tanpa 4 digit terakhir, tunai cukup nama saja', 'Desain baru untuk tunai: Mint, Koral, Lilac, Samudra, Mentari, Malam, Sage, Mono']],
   ['5.3', ['Saat menambah akun, galeri kartu hanya menampilkan kartu sesuai jenisnya: e-wallet saja untuk E-Wallet, kartu kredit saja untuk Kredit, kartu debit saja untuk Debit']],
   ['5.2', ['Tarik kartu yang terbuka ke bawah untuk mengembalikannya ke tumpukan: kartu mengikuti jari, tumpukannya membuka, lalu kartu lain menutup di atasnya. Tiket juga bisa', 'Geser kartu ke samping sekarang mengikuti jari', 'Ikon kategori melompat ke pesan di atas saat transaksi tersimpan, dan koin berhamburan saat tagihan lunas atau uang masuk', 'Tarik layar utama ke bawah, ada yang mengintip', 'Angka yang diketik, pilihan, sakelar, dan pesan kecil bergerak lebih halus']],
   ['5.1', ['Scan struk baru: kamera langsung di dalam Celengan, garis pindai pelangi, dan kata-kata di struk menyala saat terbaca', 'Cahaya warna-warni mengalir di tepi layar selama struk dibaca, lalu hasilnya naik dari bawah', 'Tutup hasilnya untuk langsung memindai struk berikutnya. Ada senter dan pilihan dari galeri', 'Dipakai juga untuk struk bensin dan split bill. E-tiket dan mutasi rekening mendapat animasi yang sama']],
