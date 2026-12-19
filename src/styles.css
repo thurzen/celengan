@@ -1624,3 +1624,8 @@ svg.toast-ic { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linec
 .peek.gulp .pk-bag { animation: gulp 0.5s var(--ease-out); }
 @keyframes gulp { 25% { transform: scale(1.12, 0.84); } 55% { transform: scale(0.95, 1.08); } }
 @media (prefers-reduced-motion: reduce) { .page.fly .cardv-sheen::after, .peek, .fx { display: none; } }
+
+/* account editor: one swipeable row of small cards */
+.card-strip { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 8px; margin: 0 -2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.card-strip::-webkit-scrollbar { display: none; }
+.card-strip .design-opt { flex: 0 0 104px; scroll-snap-align: start; }

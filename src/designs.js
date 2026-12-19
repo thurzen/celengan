@@ -36,7 +36,20 @@ export const DESIGNS = [
   { id: 'anggur', name: 'Anggur', fg: '#fbefff', bg: `${guilloche('#f3d6ff', 0.1)}, linear-gradient(140deg, #3b0a45, #6d1a7e 60%, #9b2fae)` },
 ];
 
-export const designById = (id) => [...ART_DESIGNS, ...BANK_ART, ...DESIGNS].find((d) => d.id === id) || DESIGNS[0];
+// Cash wallets: soft mesh gradients, no bank marks
+const mesh = (a, b, c, d) => `radial-gradient(70% 90% at 0% 0%, ${a} 0%, transparent 60%), radial-gradient(80% 100% at 100% 100%, ${c} 0%, transparent 62%), radial-gradient(60% 70% at 100% 0%, ${b} 0%, transparent 55%), linear-gradient(135deg, ${d}, ${d})`;
+export const CASH_DESIGNS = [
+  { id: 'cash-mint', name: 'Mint', fg: '#06281c', bg: mesh('#b8ffd9', '#7af0c4', '#2fd39a', '#dffbea') },
+  { id: 'cash-coral', name: 'Koral', fg: '#3a0d08', bg: mesh('#ffd2b8', '#ff9a8a', '#ff5f6d', '#ffe6da') },
+  { id: 'cash-lilac', name: 'Lilac', fg: '#24103f', bg: mesh('#efe0ff', '#c7a6ff', '#8b6cff', '#f3ecff') },
+  { id: 'cash-ocean', name: 'Samudra', fg: '#eaf6ff', bg: mesh('#5fd4ff', '#3f7bff', '#1b2fa8', '#122a6b') },
+  { id: 'cash-sun', name: 'Mentari', fg: '#3a2200', bg: mesh('#fff3a8', '#ffd24a', '#ff9f1c', '#fff5cf') },
+  { id: 'cash-night', name: 'Malam', fg: '#f1edff', bg: mesh('#7a5af8', '#ff5fa2', '#1f1147', '#0e0b1f') },
+  { id: 'cash-sage', name: 'Sage', fg: '#16261b', bg: mesh('#e3efd9', '#b9d4a3', '#7fa77a', '#eef4e8') },
+  { id: 'cash-mono', name: 'Mono', fg: '#f5f5f7', bg: `${grid('#ffffff', 0.05)}, ${mesh('#4a4d55', '#2a2c31', '#111214', '#1b1c20')}` },
+];
+
+export const designById = (id) => [...ART_DESIGNS, ...BANK_ART, ...DESIGNS, ...CASH_DESIGNS].find((d) => d.id === id) || DESIGNS[0];
 export { ART_DESIGNS };
 
 // tile colour for list rows / bills
