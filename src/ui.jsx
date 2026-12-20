@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { X, ChevronLeft, Delete, Wifi, Eye, EyeOff, Check, Wallet as WalletIcon, Banknote } from 'lucide-react';
 import { fmt, uid, clamp } from './lib.js';
-import { useStore, ACCOUNT_TYPES } from './store.jsx';
+import { useStore, ACCOUNT_TYPES, takeUndo } from './store.jsx';
 import { designById } from './designs.js';
 import { flyHome } from './cardDrag.js';
+import { drag, spring, SPRING, project, rubber } from './spring.js';
 
 // ---------- navigation stack (pages & sheets), wired to the Android back gesture ----------
 const NavCtx = createContext(null);
@@ -61,6 +62,9 @@ export function NavProvider({ children }) {
     h.dataset.layer = top ? top.kind : '';
     h.dataset.fly = top?.fly ? '1' : '';
     h.style.setProperty('--sy', window.scrollY + 'px');
+    h.style.setProperty('--drag', '0');
+    // everything under the top layer is out of reach for taps, focus and screen readers
+    document.querySelector('.app')?.toggleAttribute('inert', !!top);
   }, [top?.key]);
 
   const push = useCallback((kind, render, opts = {}) => {
@@ -91,11 +95,11 @@ export function NavProvider({ children }) {
       {stack.map((e, i) => {
         const under = open.length && open[open.length - 1] !== e && !e.closing && open.indexOf(e) < open.length - 1;
         return e.kind === 'page' ? (
-          <Page key={e.key} closing={e.closing} under={under} fly={e.fly} onClose={close}>
+          <Page key={e.key} closing={e.closing} under={under} fly={e.fly} onClose={close} inert={under || e.closing}>
             {e.render()}
           </Page>
         ) : (
-          <Sheet key={e.key} closing={e.closing} tall={e.tall} onClose={close}>
+          <Sheet key={e.key} closing={e.closing} tall={e.tall} onClose={close} inert={under || e.closing}>
             {e.render()}
           </Sheet>
         );
@@ -104,96 +108,119 @@ export function NavProvider({ children }) {
   );
 }
 
-// Page with iOS edge-swipe to go back
-function Page({ children, closing, under, fly, onClose }) {
+// How far a drag has dismissed the top layer (0..1): the screen underneath rises back with it
+const depthTo = (p, live) => {
+  const h = document.documentElement;
+  h.style.setProperty('--drag', String(clamp(p, 0, 1)));
+  h.classList.toggle('dragging', !!live);
+};
+
+// Page with iOS edge-swipe to go back: 1:1 with the finger, flick or half-way to leave, catchable
+function Page({ children, closing, under, fly, onClose, inert }) {
   const ref = useRef(null);
-  const drag = useRef(null);
   const [back, setBack] = useState(false);
+  const anim = useRef(null);
   // a card page closes by shrinking the card back into its place in the stack
   useLayoutEffect(() => {
     const el = ref.current;
     if (closing && el && (fly || el.dataset.pull === 'go') && !el.style.transform) setBack(flyHome(el));
   }, [closing]);
-  const onDown = (ev) => {
-    if (ev.clientX > 28 || closing) return;
-    drag.current = { x: ev.clientX, dx: 0 };
-    ref.current.style.transition = 'none';
-  };
-  const onMove = (ev) => {
-    if (!drag.current) return;
-    const dx = Math.max(0, ev.clientX - drag.current.x);
-    drag.current.dx = dx;
-    ref.current.style.transform = `translateX(${dx}px)`;
-  };
-  const onUp = () => {
-    if (!drag.current) return;
-    const { dx } = drag.current;
-    drag.current = null;
+  useEffect(() => {
     const el = ref.current;
-    el.style.transition = '';
-    if (dx > window.innerWidth * 0.3) {
-      el.style.transform = 'translateX(100%)';
-      onClose();
-    } else el.style.transform = '';
-  };
+    let base = 0;
+    const set = (x) => { el.style.transform = x ? `translateX(${x}px)` : ''; depthTo(x / innerWidth, true); };
+    return drag(el, {
+      axis: 'x',
+      onDown: (g) => {
+        g.edge = g.start - el.getBoundingClientRect().left < 24;
+        if (anim.current && !anim.current.done && !el.dataset.gone) { base = anim.current.stop().value; g.edge = true; } else base = 0;
+      },
+      canStart: (d, g) => g.edge && d > 0 && !el.classList.contains('out'),
+      move: (d) => { el.style.animation = 'none'; set(Math.max(0, base + d)); },
+      end: ({ delta, velocity }) => {
+        const x = Math.max(0, base + delta), w = innerWidth;
+        const leave = x + project(velocity, 0.99) > w * 0.5 || velocity > 900;
+        anim.current = spring({ from: x, to: leave ? w : 0, velocity, token: SPRING.release, onUpdate: set,
+          onDone: () => { depthTo(leave ? 1 : 0, false); if (!leave) el.style.animation = ''; } });
+        if (leave) { el.dataset.gone = '1'; onClose(); }
+      },
+    });
+  }, []);
   return (
     <div
       ref={ref}
       className={'page' + (fly ? ' fly' : '') + (closing ? (back ? ' out fly-back' : ' out') : '') + (under ? ' under' : '')}
-      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+      inert={inert ? '' : undefined}
     >
       {children}
     </div>
   );
 }
 
-// Bottom sheet with drag-to-dismiss from the grip / when scrolled to top
-function Sheet({ children, closing, tall, onClose }) {
+// Bottom sheet: drag down from the grip, or anywhere once its content is scrolled to the top.
+// Follows the finger 1:1, rubber-bands upward, leaves on a flick or past half its height, catchable.
+const NO_DRAG = 'input,textarea,select,.keypad,.chips,.cat-scroll,.acc-pick,.hscroll,.crop,.range,.pinpad,.quick-row,.design-strip,[data-nodrag]';
+function Sheet({ children, closing, tall, onClose, inert }) {
   const ref = useRef(null);
-  const drag = useRef(null);
-  const onDown = (ev) => {
+  const anim = useRef(null);
+  const last = useRef(null);
+  // dialog: focus moves in, Tab stays inside, Escape closes, focus returns where it was
+  useEffect(() => {
     const el = ref.current;
-    const fromGrip = ev.clientY - el.getBoundingClientRect().top < 44;
-    if (closing || (!fromGrip && el.scrollTop > 0)) return;
-    if (ev.target.closest('input,textarea,select,.keypad,.chips,.cat-scroll,.acc-pick,.hscroll,.crop,.range,.pinpad')) return;
-    drag.current = { y: ev.clientY, dy: 0, t: Date.now(), grip: fromGrip };
-  };
-  const onMove = (ev) => {
-    const d = drag.current;
-    if (!d) return;
-    const dy = ev.clientY - d.y;
-    if (dy < 0 && !d.moving) return;
-    if (!d.moving && dy > 6) { d.moving = true; ref.current.style.transition = 'none'; }
-    if (!d.moving) return;
-    d.dy = Math.max(0, dy);
-    ref.current.style.transform = `translateY(${d.dy}px)`;
-    const veil = ref.current.previousElementSibling;
-    veil.style.transition = 'none';
-    veil.style.opacity = Math.max(0.1, 1 - d.dy / ref.current.offsetHeight);
-  };
-  const onUp = () => {
-    const d = drag.current;
-    drag.current = null;
-    if (!d?.moving) return;
-    const el = ref.current;
-    el.style.transition = '';
-    const veil = el.previousElementSibling;
-    veil.style.transition = 'opacity .3s';
-    const v = d.dy / Math.max(1, Date.now() - d.t);
-    if (d.dy > el.offsetHeight * 0.28 || v > 0.6) {
-      el.style.transform = 'translateY(100%)';
-      onClose();
-    } else { el.style.transform = ''; veil.style.opacity = ''; }
-  };
+    last.current = document.activeElement;
+    const first = el.querySelector('[autofocus]') || el;
+    first.focus({ preventScroll: true });
+    const key = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); onClose(); return; }
+      if (e.key !== 'Tab') return;
+      const f = [...el.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent);
+      if (!f.length) return;
+      const [a, z] = [f[0], f[f.length - 1]];
+      if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+      else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    };
+    el.addEventListener('keydown', key);
+    return () => { el.removeEventListener('keydown', key); try { last.current?.focus?.({ preventScroll: true }); } catch {} };
+  }, []);
+  useEffect(() => {
+    const el = ref.current, veil = el.previousElementSibling;
+    let base = 0;
+    const set = (y, live = true) => {
+      const h = el.offsetHeight || 1;
+      el.style.transform = y ? `translateY(${y}px)` : '';
+      veil.style.opacity = String(clamp(1 - y / h, 0, 1));
+      depthTo(y / h, live);
+    };
+    return drag(el, {
+      onDown: (g) => {
+        g.grip = g.start - el.getBoundingClientRect().top < 44;
+        if (anim.current && !anim.current.done) { base = anim.current.stop().value; g.caught = true; } else base = 0;
+      },
+      canStart: (d, g) => {
+        if (el.closest('.out')) return false;
+        if (g.caught) return true;
+        if (!g.grip && (el.scrollTop > 0 || g.target?.closest?.(NO_DRAG))) return false;
+        return d > 0;
+      },
+      move: (d) => {
+        el.style.animation = 'none'; veil.style.animation = 'none';
+        const y = base + d;
+        set(y < 0 ? rubber(y, el.offsetHeight) : y);
+      },
+      end: ({ delta, velocity }) => {
+        const h = el.offsetHeight, y = Math.max(0, base + delta);
+        const leave = y + project(velocity, 0.99) > h * 0.5 || velocity > 900;
+        anim.current = spring({ from: base + delta, to: leave ? h : 0, velocity, token: leave ? SPRING.sheet : SPRING.release,
+          onUpdate: (v) => set(Math.max(v, base + delta < 0 ? v : 0)), onDone: () => { depthTo(leave ? 1 : 0, false); if (!leave) { el.style.transform = ''; veil.style.opacity = ''; } } });
+        if (leave) { el.closest('.sheet-wrap').dataset.gone = '1'; onClose(); }
+      },
+    });
+  }, []);
   return (
-    <div className={'sheet-wrap' + (closing ? ' out' : '')}>
-      <div className="sheet-backdrop" onClick={onClose} />
-      <div
-        ref={ref}
-        className={'sheet' + (tall ? ' tall' : '')}
-        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-      >
-        <div className="sheet-grip" />
+    <div className={'sheet-wrap' + (closing ? ' out' : '')} inert={inert ? '' : undefined}>
+      <div className="sheet-backdrop" onClick={onClose} aria-hidden="true" />
+      <div ref={ref} className={'sheet' + (tall ? ' tall' : '')} role="dialog" aria-modal="true" tabIndex={-1}>
+        <button className="sheet-grip" aria-label="Tutup" onClick={onClose} />
         {children}
       </div>
     </div>
@@ -248,7 +275,7 @@ export function Toaster() {
   useEffect(() => {
     if (!t) return;
     const same = (next) => setT((x) => (x?.k === t.k ? next(x) : x));
-    const h = t.out ? setTimeout(() => same(() => null), 260) : setTimeout(() => same((x) => ({ ...x, out: true })), 2300);
+    const h = t.out ? setTimeout(() => same(() => null), 260) : setTimeout(() => same((x) => ({ ...x, out: true })), t.undo ? 5000 : 2300);
     return () => clearTimeout(h);
   }, [t]);
   if (!t) return null;
@@ -260,10 +287,17 @@ export function Toaster() {
       {tone === 'ok' && <svg className="toast-ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.5" /><path d="M5.8 10.4l2.9 2.9 5.6-6" /></svg>}
       {tone === 'bin' && <svg className="toast-ic" viewBox="0 0 20 20" aria-hidden="true"><path className="lid" d="M3.5 5.5h13M8 5.2V3.4h4v1.8" /><path d="M5 8l.8 9h8.4L15 8" /></svg>}
       <span>{msg ? msg.replace(/\s*✓/, '') : t.msg}</span>
+      {t.undo && !t.done && (
+        <button className="toast-undo" onClick={() => { t.undo(); navigator.vibrate?.(8); setT({ msg: 'Dipulihkan', k: Math.random() }); }}>Urungkan</button>
+      )}
     </div>
   );
 }
-export const toast = (msg, icon) => toastSet?.({ msg, icon, k: Math.random() });
+// a "… dihapus" message right after a deletion gets an Urungkan button and stays a little longer
+export const toast = (msg, icon) => {
+  const undo = typeof msg === 'string' && /dihapus/i.test(msg) ? takeUndo() : null;
+  toastSet?.({ msg, icon, undo, k: Math.random() });
+};
 
 // ---------- layout bits ----------
 export function PageHeader({ title, sub, right, onBack }) {
@@ -319,14 +353,30 @@ export function useCountUp(target, ms = 650) {
   return v;
 }
 
+// Money never clips: when the figure is wider than its space it shrinks a little, then switches to
+// the short form (Rp12,3 M). Tapping a shortened figure shows the full value.
+const FIT = [1, 0.88, 0.76];
 export function Money({ v: target, cur, compact, sign, className = '', style, color, animate }) {
   const { s } = useStore();
   const counted = useCountUp(target);
   const v = animate ? Math.round(counted) : target;
   const cls = color ? (v > 0 ? 'pos' : v < 0 ? 'neg' : '') : '';
+  const ref = useRef(null);
+  const [lvl, setLvl] = useState(0);
+  const c = cur || s.currency;
+  useEffect(() => setLvl(0), [target, c, s.hide, compact]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || lvl >= FIT.length || animate && counted !== target) return;
+    if (el.scrollWidth > el.clientWidth + 1) setLvl(lvl + 1);
+  });
+  const short = !compact && lvl >= FIT.length;
+  const full = fmt(target, { cur: c, sign });
   return (
-    <span className={`money ${cls} ${className}`} style={style}>
-      {fmt(v, { cur: cur || s.currency, compact, sign, hide: s.hide })}
+    <span ref={ref} className={`money ${cls} ${className}`} title={short ? full : undefined}
+      style={lvl && !short ? { ...style, fontSize: FIT[lvl] + 'em' } : style}
+      onClick={short ? (e) => { e.stopPropagation(); toast(full); } : undefined} role={short ? 'button' : undefined} aria-label={short ? full : undefined}>
+      {fmt(v, { cur: c, compact: compact || short, sign, hide: s.hide })}
     </span>
   );
 }
@@ -375,10 +425,10 @@ export function Segmented({ value, onChange, options, small }) {
     return () => ro.disconnect();
   }, []);
   return (
-    <div className={'seg glide' + (small ? ' sm' : '')} ref={ref}>
+    <div className={'seg glide' + (small ? ' sm' : '')} ref={ref} role="radiogroup">
       <i className="seg-thumb" aria-hidden="true" />
       {options.map(([v, label]) => (
-        <button key={v} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
+        <button key={v} className={v === value ? 'on' : ''} onClick={() => onChange(v)} role="radio" aria-checked={v === value}>
           {label}
         </button>
       ))}
@@ -393,9 +443,9 @@ export function Chips({ value, onChange, options }) {
     if (b && el.scrollWidth > el.clientWidth) el.scrollTo({ left: b.offsetLeft - el.offsetLeft - (el.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
   }, [value]);
   return (
-    <div className="chips" ref={ref}>
+    <div className="chips" ref={ref} role="radiogroup">
       {options.map(([v, label]) => (
-        <button key={v} className={'chip' + (v === value ? ' on' : '')} onClick={() => onChange(v)}>
+        <button key={v} className={'chip' + (v === value ? ' on' : '')} onClick={() => onChange(v)} role="radio" aria-checked={v === value}>
           {label}
         </button>
       ))}
@@ -611,10 +661,12 @@ export function evalExpr(expr) {
   return Math.round(o2.reduce((acc, op, i) => (op === '+' ? acc + n2[i + 1] : acc - n2[i + 1]), n2[0]));
 }
 
-export function Keypad({ onKey, calc }) {
+export function Keypad({ onKey, calc, decimal }) {
+  // currencies with cents get a comma where Rupiah has 000
+  const z = decimal ? ',' : '000';
   const keys = calc
-    ? ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '000', '0', 'del', '+']
-    : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'del'];
+    ? ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', z, '0', 'del', '+']
+    : ['1', '2', '3', '4', '5', '6', '7', '8', '9', z, '0', 'del'];
   return (
     <div className={'keypad' + (calc ? ' calc' : '')}>
       {keys.map((k) => (
@@ -625,7 +677,7 @@ export function Keypad({ onKey, calc }) {
             navigator.vibrate?.(8);
             onKey(k);
           }}
-          aria-label={k === 'del' ? 'Hapus' : k}
+          aria-label={k === 'del' ? 'Hapus angka' : k === ',' ? 'Koma' : k}
         >
           {k === 'del' ? <Delete size={22} /> : k}
         </button>
@@ -720,6 +772,18 @@ export function CardVisual({ account, compact, balanceText, badge }) {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// A tip shown once, in place, where it helps (replaces the first-run slideshow). Dismissed for good.
+export function Hint({ id, children }) {
+  const { s, setSettings } = useStore();
+  if (s.hints?.[id]) return null;
+  return (
+    <div className="hint" role="note">
+      <span className="grow">{children}</span>
+      <button className="hint-x" aria-label="Mengerti" onClick={() => setSettings({ hints: { ...(s.hints || {}), [id]: 1 } })}>Mengerti</button>
     </div>
   );
 }

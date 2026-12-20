@@ -4,6 +4,7 @@ import { snapshot, dailySnapshot } from './safety.jsx';
 import { uid, todayStr, ymd, addDays, monthKey, parseD, addMonths, fmtPrefs } from './lib.js';
 
 import { storageKey } from './profiles.js';
+import { safeSet } from './persist.js';
 const KEY = storageKey();
 
 export const DEFAULT_CATEGORIES = [
@@ -316,6 +317,36 @@ function mulberry(a) {
   };
 }
 
+// ---------- undo ----------
+// The last deletion, kept long enough for the toast's "Urungkan" (5 s plus a margin).
+// Several dispatches in the same moment (delete a payment and its transaction) count as one.
+let undoable = null;
+const UNDO_MS = 6500;
+export const takeUndo = () => {
+  const u = undoable;
+  return u && Date.now() - u.at < UNDO_MS ? () => { if (undoable === u) undoable = null; u.restore(); } : null;
+};
+// put back what was removed without touching anything added since
+export function restoreRemoved(prev, cur, touched = new Set()) {
+  const out = { ...cur };
+  for (const k of Object.keys(prev)) {
+    const a = prev[k], b = cur[k];
+    if (!Array.isArray(a) || !Array.isArray(b)) continue;
+    const ids = new Set(b.map((x) => x?.id));
+    const gone = a.filter((x) => x && x.id != null && !ids.has(x.id));
+    // items edited in place (a payment removed from a debt) go back to how they were
+    const before = new Map(a.map((x) => [x?.id, x]));
+    let list = b.map((x) => (x && touched.has(k + ':' + x.id) ? before.get(x.id) || x : x));
+    if (gone.length) {
+      const pos = new Map(a.map((x, i) => [x?.id, i]));
+      const at = (x) => pos.get(x?.id) ?? Infinity;
+      list = [...list, ...gone].map((x, i) => [x, i]).sort((p, q) => at(p[0]) - at(q[0]) || p[1] - q[1]).map((p) => p[0]);
+    }
+    out[k] = list;
+  }
+  return out;
+}
+
 // ---------- context ----------
 const Ctx = createContext(null);
 
@@ -323,23 +354,41 @@ export function StoreProvider({ children }) {
   const [state, rawDispatch] = useReducer(reducer, null, load);
   const latest = useRef(state);
   latest.current = state;
-  // keep a copy on the phone before anything replaces the data
+  // Each change is written to the phone before it is shown. If the phone is full the change is
+  // not applied and dispatch returns false, so no screen can say "saved" when it was not.
   const dispatch = useCallback((a) => {
-    if (a.type === 'replace') snapshot(KEY, latest.current, 'sebelum diganti');
-    rawDispatch(a);
+    const prev = latest.current;
+    if (a.type === 'replace') snapshot(KEY, prev, 'sebelum diganti');
+    const next = reducer(prev, a);
+    if (next === prev) return true;
+    if (!safeSet(KEY, JSON.stringify(next), { critical: true })) return false;
+    // anything that takes items away can be taken back for a few seconds (the toast offers "Urungkan")
+    const shorter = (o, n) => o && n && Object.entries(n).some(([k, v]) => Array.isArray(v) && Array.isArray(o[k]) && v.length < o[k].length);
+    const shrinks = a.type === 'remove' || (a.type === 'set' && shorter(prev, a.patch))
+      || (a.type === 'upsert' && shorter((prev[a.coll] || []).find((x) => x.id === a.item?.id), a.item)); // a payment or deposit taken out of a record
+    const now = Date.now();
+    if (a.type !== 'replace' && (shrinks || (undoable && now - undoable.at < 60))) {
+      const u = undoable && now - undoable.at < 60 ? undoable : { prev, at: now, touched: new Set() };
+      if (a.type === 'upsert' && a.item?.id) u.touched.add(a.coll + ':' + a.item.id);
+      u.at = now;
+      u.restore = () => rawDispatchSafe(restoreRemoved(u.prev, latest.current, u.touched));
+      undoable = u;
+    }
+    latest.current = next;
+    rawDispatch({ type: 'replace', state: next });
+    return true;
   }, []);
+  const rawDispatchSafe = (st) => {
+    if (!safeSet(KEY, JSON.stringify(st), { critical: true })) return false;
+    latest.current = st;
+    rawDispatch({ type: 'replace', state: st });
+    return true;
+  };
 
   const bal = useMemo(() => computeBalances(state), [state.accounts, state.txns]);
   const worth = useMemo(() => computeWorth(state, bal), [state, bal]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(state));
-    } catch {
-      // storage full: keep going in memory, the data health page explains how to free space
-    }
-    dailySnapshot(KEY, state);
-  }, [state]);
+  useEffect(() => { dailySnapshot(KEY, state); }, [state]);
 
   // record this month's net worth snapshot
   useEffect(() => {

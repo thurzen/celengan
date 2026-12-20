@@ -23,18 +23,11 @@ export async function latestVersion() {
   return { version: (await r.json()).version };
 }
 
-async function applyWeb() {
-  const reg = await navigator.serviceWorker?.getRegistration();
-  if (reg) {
-    // fetch the new worker; it activates itself (skipWaiting + clients.claim), then the page reloads onto it
-    const changed = new Promise((res) => {
-      navigator.serviceWorker.addEventListener('controllerchange', res, { once: true });
-      setTimeout(res, 4000);
-    });
-    await reg.update().catch(() => {});
-    await changed;
-  }
-  location.reload();
+// web: fetch the newest build and switch to it (the waiting service worker takes over, then reload)
+export async function applyWeb() {
+  const { checkNow, applyUpdate } = await import('./swclient.js');
+  await checkNow();
+  applyUpdate();
 }
 
 // returns { status: 'latest' | 'updating' | 'downloading', version }
