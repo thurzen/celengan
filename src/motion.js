@@ -7,7 +7,7 @@
 import { useLayoutEffect, useRef } from 'react';
 
 export const STAGGER = 35;
-export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const softSpring = () => getComputedStyle(document.documentElement).getPropertyValue('--spring-soft').trim() || 'ease-out';
 
 // bring a card that just opened clear of the dock
