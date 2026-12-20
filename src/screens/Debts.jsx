@@ -132,7 +132,7 @@ function DebtDetail({ id }) {
               <div key={p.id} className="cat-row">
                 <div className="grow"><div className="strong">{fmtDate(p.date, true)}</div><small className="muted">{p.note || (p.txnId ? 'tercatat di transaksi' : '')}</small></div>
                 <b className="pos"><Money v={p.amount} /></b>
-                <button className="icon-btn sm ghost" aria-label="Batalkan pembayaran ini" onClick={() => nav.sheet(() => <Confirm title="Batalkan pembayaran ini?" body={p.txnId ? 'Transaksinya juga akan dihapus.' : 'Catatan pembayaran dihapus.'} yes="Batalkan" danger onYes={() => { upsert('debts', { id: x.id, payments: x.payments.filter((q) => q.id !== p.id) }); if (p.txnId) remove('txns', p.txnId); nav.close(); toast('Dibatalkan'); }} />)}><Undo2 size={15} /></button>
+                <button className="icon-btn sm ghost" aria-label="Batalkan pembayaran ini" onClick={() => (() => { if (p.txnId) remove('txns', p.txnId); upsert('debts', { id: x.id, payments: x.payments.filter((q) => q.id !== p.id) }); toast('Pembayaran dihapus'); })()}><Undo2 size={15} /></button>
               </div>
             ))}
           </div>
@@ -245,7 +245,7 @@ export function DebtEditor({ debt, dir = 'owe' }) {
       <Field label="Jaminan"><input value={f.collateral} onChange={set('collateral')} placeholder="BPKB motor, sertifikat, tanpa jaminan…" /></Field>
       <Field label="Catatan"><textarea rows={2} value={f.note} onChange={set('note')} placeholder="Keperluan, nomor kontrak, perjanjian…" /></Field>
       <button className="btn primary wide big mt12" onClick={save}>Simpan</button>
-      {debt && <button className="btn ghost wide mt8" onClick={() => nav.sheet(() => <Confirm title="Hapus catatan ini?" body="Riwayat pembayarannya ikut terhapus. Transaksi yang sudah tercatat tetap ada." yes="Hapus" danger onYes={() => { remove('debts', debt.id); nav.closeAll(); toast('Dihapus'); }} />)}><Trash2 size={16} /> Hapus</button>}
+      {debt && <button className="btn ghost wide mt8" onClick={() => (() => { remove('debts', debt.id); nav.closeAll(); toast('Dihapus'); })()}><Trash2 size={16} /> Hapus</button>}
     </div>
   );
 }

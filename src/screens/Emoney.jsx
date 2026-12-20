@@ -319,7 +319,7 @@ export function EmoneyEditor({ card }) {
       {!card && <Field label="Saldo sekarang"><MoneyInput value={f.opening} onChange={(v) => setF((x) => ({ ...x, opening: v }))} /></Field>}
       <Field label="Ingatkan kalau saldo di bawah"><MoneyInput value={f.low} onChange={(v) => setF((x) => ({ ...x, low: v }))} /></Field>
       <button className="btn primary wide big mt12" onClick={save}>Simpan</button>
-      {card && <button className="btn ghost wide mt8" onClick={() => nav.sheet(() => <Confirm title="Hapus kartu e-money ini?" body="Kartu dan semua riwayatnya dihapus dari Celengan." yes="Hapus" danger onYes={() => { remove('emoney', card.id); nav.closeAll(); toast('Kartu dihapus'); }} />)}><Trash2 size={16} /> Hapus kartu</button>}
+      {card && <button className="btn ghost wide mt8" onClick={() => (() => { remove('emoney', card.id); nav.closeAll(); toast('Kartu dihapus'); })()}><Trash2 size={16} /> Hapus kartu</button>}
     </div>
   );
 }
