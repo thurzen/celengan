@@ -1,4 +1,4 @@
-import { coins } from '../delight.jsx';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, ChevronLeft, ChevronRight, CalendarDays, List, Pencil, Trash2, Check, Undo2, Info, X, ChevronDown } from 'lucide-react';
 import { useStore, toMain } from '../store.jsx';
@@ -10,6 +10,8 @@ import { BillInsights } from '../insights.jsx';
 import { BillIcon, brandOf } from '../brands.jsx';
 import { useFlip, reveal } from '../motion.js';
 import { useInfo, BillsDetail } from '../details.jsx';
+import { SearchButton } from '../search.jsx';
+import { drag, spring, SPRING, project } from '../spring.js';
 
 export const BILL_KINDS = [['subscription', 'Langganan', '🔁'], ['bill', 'Tagihan', '🧾'], ['installment', 'Cicilan', '📆'], ['mortgage', 'KPR', '🏠'], ['borrowed', 'Utang', '🤲'], ['receivable', 'Piutang', '🤝']];
 
@@ -66,6 +68,8 @@ export function BillsTab() {
       <div className="top">
         <h1>Tagihan</h1>
         <div className="hpill glass">
+          <SearchButton />
+          <i className="hpill-line" />
           <button className="icon-btn ghost sm" onClick={() => shift(-1)} aria-label="Bulan sebelumnya"><ChevronLeft size={17} /></button>
           <b>{MONTHS[ref.getMonth()]}{ref.getFullYear() !== now.getFullYear() ? ' ' + String(ref.getFullYear()).slice(2) : ''}</b>
           <button className="icon-btn ghost sm" onClick={() => shift(1)} aria-label="Bulan berikutnya"><ChevronRight size={17} /></button>
@@ -147,15 +151,30 @@ function BillCalendar({ ref_, items, day, setDay, dir, shift }) {
   const cells = Array.from({ length: Math.ceil((lead + dim) / 7) * 7 }, (_, i) => new Date(y, m, i - lead + 1));
   const byDay = useMemo(() => { const g = {}; for (const x of items) if (x.due.getMonth() === m && x.due.getFullYear() === y) (g[x.due.getDate()] ||= []).push(x); return g; }, [items, m, y]);
   const today = ymd(new Date());
-  const touch = useRef(null);
-  const end = (e) => {
-    const t = touch.current; touch.current = null;
-    if (!t) return;
-    const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y;
-    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) shift(dx < 0 ? 1 : -1);
-  };
+  // the month follows the finger 1:1; a flick or half a width turns the page, otherwise it springs back
+  const box = useRef(null), anim = useRef(null), shiftRef = useRef(shift);
+  shiftRef.current = shift;
+  useEffect(() => {
+    const el = box.current;
+    let base = 0;
+    const grid = () => el.querySelector('.cal-month');
+    const set = (x) => { const g = grid(); if (g) { g.style.animation = 'none'; g.style.transform = x ? `translateX(${x}px)` : ''; g.style.opacity = String(1 - Math.min(0.6, Math.abs(x) / el.offsetWidth)); } };
+    return drag(el, {
+      axis: 'x',
+      onDown: () => { base = anim.current && !anim.current.done ? anim.current.stop().value : 0; },
+      move: (d) => set(base + d),
+      end: ({ delta, velocity }) => {
+        const x = base + delta, w = el.offsetWidth, land = x + project(velocity, 0.99);
+        if (Math.abs(land) > w * 0.3) {
+          const dir = land < 0 ? 1 : -1;
+          anim.current = spring({ from: x, to: -dir * w * 0.6, velocity, token: SPRING.calendar, onUpdate: set });
+          setTimeout(() => { anim.current?.stop(); shiftRef.current(dir); requestAnimationFrame(() => { const g = grid(); if (g) { g.style.transform = ''; g.style.opacity = ''; g.style.animation = ''; } }); }, 120);
+        } else anim.current = spring({ from: x, to: 0, velocity, token: SPRING.calendar, onUpdate: set, onDone: () => set(0) });
+      },
+    });
+  }, []);
   return (
-    <div className="card cal" onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })} onTouchEnd={end}>
+    <div className="card cal" ref={box}>
       <b className="cal-title">{MONTHS_LONG[m]} {y}</b>
       <div className="cal-grid" aria-hidden="true">{['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => <span key={d} className="cal-h">{d}</span>)}</div>
       <div className={'cal-grid cal-month' + (dir > 0 ? ' next' : dir < 0 ? ' prev' : '')} key={`${y}-${m}`}>
@@ -225,7 +244,7 @@ function BillCard({ id, i, x, open, toggle }) {
               ? <button className="bill-main" onClick={() => { dispatch({ type: 'unpayBill', billId: b.id, period: key }); toast('Status lunas dibatalkan'); }}><Undo2 size={17} /> Batalkan lunas</button>
               : <button className="bill-main" onClick={() => nav.sheet(() => <PaySheet x={x} />)}><Check size={18} /> Tandai lunas</button>}
             <button className="bill-round" onClick={() => nav.sheet(() => <BillEditor bill={b} />, { tall: true })} aria-label={'Ubah ' + b.name}><Pencil size={18} /></button>
-            <button className="bill-round" onClick={() => nav.sheet(() => <Confirm title={`Hapus ${b.name}?`} body="Tagihan ini dan pengulangannya akan dihapus. Transaksi yang sudah tercatat tetap ada." onYes={() => { dispatch({ type: 'remove', coll: 'bills', id: b.id }); toast('Tagihan dihapus'); }} />)} aria-label={'Hapus ' + b.name}><Trash2 size={18} /></button>
+            <button className="bill-round" onClick={() => (() => { dispatch({ type: 'remove', coll: 'bills', id: b.id }); toast('Tagihan dihapus'); })()} aria-label={'Hapus ' + b.name}><Trash2 size={18} /></button>
           </div>
         </div>
       )}
@@ -249,7 +268,7 @@ function PaySheet({ x: { b, due, key } }) {
     done.current = true;
     dispatch({ type: 'payBill', bill: b, period: key, accountId: log ? accountId : null, amount, date: ymd(new Date()) });
     navigator.vibrate?.([10, 40, 14]);
-    coins(okRef.current);
+
     nav.close();
     toast(`${b.name} lunas ✓`);
   };
@@ -337,9 +356,7 @@ function BillSheet({ billId, due, periodKey }) {
         <button
           className="btn ghost danger grow"
           onClick={() =>
-            nav.sheet(() => (
-              <Confirm title="Hapus tagihan?" body="Tagihan ini dan pengulangannya akan dihapus. Transaksi yang sudah tercatat tetap ada." onYes={() => { dispatch({ type: 'remove', coll: 'bills', id: b.id }); nav.close(); toast('Tagihan dihapus'); }} />
-            ))
+            (() => { dispatch({ type: 'remove', coll: 'bills', id: b.id }); nav.close(); toast('Tagihan dihapus'); })()
           }
         >
           <Trash2 size={16} /> Hapus
