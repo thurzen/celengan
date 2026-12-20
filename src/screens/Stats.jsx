@@ -6,6 +6,7 @@ import { periodRange, rangeLabel, cycleRange, addDays, ymd, diffDays, clamp, fmt
 import { TxnGroups } from './Txn.jsx';
 import { Overview } from '../overview.jsx';
 import { HistoryMenu, HistoryList } from '../history.jsx';
+import { SearchButton } from '../search.jsx';
 
 export function StatsTab() {
   const [view, setView] = useState('overview');
@@ -14,8 +15,8 @@ export function StatsTab() {
   return (
     <div className="screen">
       <div className="top">
-        <h1>{{ overview: 'Ringkasan', spend: 'Pengeluaran', budget: 'Anggaran' }[view]}</h1>
-        {view === 'spend' && <HistoryMenu h={h} set={set} />}
+        <h1>Pengeluaran</h1>
+        <div className="row gap8">{view === 'spend' && <HistoryMenu h={h} set={set} />}<SearchButton /></div>
       </div>
       <Segmented value={view} onChange={setView} options={[['overview', 'Ringkasan'], ['spend', 'Statistik'], ['budget', 'Anggaran']]} />
       {view === 'overview' ? <Overview /> : view === 'spend' ? <Spending h={h} set={set} /> : <Budget />}
@@ -299,7 +300,7 @@ function Budget() {
           <div className="kv mt12">
             <div><span>Anggaran</span><Money v={totalBudget} /></div>
             <div><span>Terpakai</span><Money v={spentBudgeted} /></div>
-            {isCurrent && <div><span>Aman dibelanjakan</span><b><Money v={Math.max(0, left) / daysLeft} /> <small className="muted">/ hari</small></b></div>}
+            {isCurrent && <div><span>Aman dibelanjakan</span><b className="per-day"><Money v={Math.max(0, left) / daysLeft} compact /><small className="muted nowrap">&nbsp;/ hari</small></b></div>}
             {spentAll > spentBudgeted && <div><span>Di luar anggaran</span><Money v={spentAll - spentBudgeted} /></div>}
           </div>
         </div>

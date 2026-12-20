@@ -96,7 +96,7 @@ export function SplitHome() {
 
 // ---------- receipt → items ----------
 export async function readReceiptFile(file, state, onMsg) {
-  const image = typeof file === 'string' ? file : await shrink(file, 1600); // a data URL is used as it is
+  const image = typeof file === 'string' ? file : await shrink(file, 3200); // a data URL is used as it is
   const mode = scanModeOf(state.settings);
   if (mode === 'ai') {
     onMsg('Claude sedang membaca…');
@@ -381,7 +381,7 @@ export function SplitDetail({ id }) {
       <button className="btn ghost wide mt8" onClick={() => nav.sheet(() => <RecordMine b={b} amount={me?.pay || 0} />)} disabled={!!b.txnId || !(me?.pay > 0)}>
         {b.txnId ? <><Check size={16} /> Bagianku sudah dicatat</> : <><ReceiptText size={16} /> Catat bagianku sebagai pengeluaran</>}
       </button>
-      <button className="btn ghost wide mt8" onClick={() => nav.sheet(() => <Confirm title="Hapus split bill ini?" body={b.txnId ? 'Transaksi bagianmu yang sudah dicatat tetap ada.' : 'Rincian dan status bayar ikut terhapus.'} yes="Hapus" danger onYes={() => { remove('splits', b.id); nav.closeAll(); toast('Dihapus'); }} />)}><Trash2 size={16} /> Hapus</button>
+      <button className="btn ghost wide mt8" onClick={() => (() => { remove('splits', b.id); nav.closeAll(); toast('Dihapus'); })()}><Trash2 size={16} /> Hapus</button>
     </div>
   );
 }
