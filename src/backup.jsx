@@ -135,8 +135,8 @@ export function BackupReminder() {
     <div className="card remind">
       <Cloud size={22} />
       <div className="grow">
-        <div className="strong">{last ? `Sudah ${Math.floor((Date.now() - last) / DAY)} hari belum backup` : 'Datamu belum pernah di-backup'}</div>
-        <small className="muted">Simpan salinan terenkripsi ke Drive / OneDrive biar aman kalau HP hilang.</small>
+        <div className="strong">{last ? `Backup terakhir ${Math.floor((Date.now() - last) / DAY)} hari lalu` : 'Datamu hanya ada di HP ini'}</div>
+        <small className="muted">Simpan salinan terenkripsi ke Drive atau file, supaya aman kalau HP hilang atau browser dibersihkan.</small>
         <div className="row gap8 mt8">
           <button className="btn primary sm" onClick={() => (state.settings.drive?.enabled ? nav.page(() => <BackupPage />) : shareBackup(nav, state, setSettings))}>Backup sekarang</button>
           <button className="btn ghost sm" onClick={() => { sessionStorage.setItem('celengan.remindHide', '1'); setHidden(true); }}>Nanti</button>

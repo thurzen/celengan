@@ -13,7 +13,8 @@ import { useReceiptCapture } from './receipt.jsx';
 import { useSheetsAutoPush } from './sheets.jsx';
 import { useStore, demoState } from './store.jsx';
 import { useNav, Toaster, toast } from './ui.jsx';
-import { Settings } from './screens/Settings.jsx';
+import { AppStatus } from './status.jsx';
+import { Settings, VERSION } from './screens/Settings.jsx';
 import { AccountEditor, CardDetail } from './screens/Cards.jsx';
 import { BillEditor } from './screens/Bills.jsx';
 import { AssetEditor } from './screens/Worth.jsx';
@@ -34,11 +35,11 @@ import { useDailyMarket } from './market.js';
 import { applyAccent } from './appearance.jsx';
 import { useBillReminders } from './notify.jsx';
 import { installTranslator } from './i18n.jsx';
-import { Tour } from './tour.jsx';
 import { enterDemo, exitDemo } from './demo.jsx';
 import { RecoverCard } from './safety.jsx';
 import { useWidgetSync, useNativeActions, InboxPage, takeNativeShared } from './native.jsx';
 import { storageKey, activeProfileId } from './profiles.js';
+import { safeSet } from './persist.js';
 
 const TABS = ['home', 'cards', 'stats', 'bills', 'worth', 'passes'];
 
@@ -66,9 +67,7 @@ export default function App() {
     else if (a === 'sharefiles') takeNativeShared().then((files) => files.length && nav.sheet(() => <ShareChooser files={files} onReceipt={(f) => receiptFromFile(nav, f)} onStatement={(fs) => statementFromFiles(nav, fs)} />));
   });
   useEffect(() => { installTranslator(s.lang); }, [s.lang]);
-  useEffect(() => {
-    if (state.onboarded && !s.tourDone && !locked) setTimeout(() => nav.sheet(() => <Tour onDone={() => setSettings({ tourDone: true })} />, { tall: true }), 600);
-  }, [state.onboarded, locked]);
+  // no slideshow on first open: hints appear in place, once, where they are useful (see Hint in ui.jsx)
 
   // theme
   useEffect(() => {
@@ -77,7 +76,7 @@ export default function App() {
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       applyAccent(s.accent, dark);
       document.documentElement.dataset.colorAmounts = s.colorAmounts === false ? 'off' : 'on';
-      document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#000000' : '#f7f7f5');
+      document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.removeAttribute('media'); m.setAttribute('content', dark ? '#000000' : '#f7f7f5'); });
     };
     apply();
     const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -90,6 +89,7 @@ export default function App() {
   const here = useRef({ tab, sub });
   here.current = { tab, sub };
   const trail = useRef([]);
+  const scrolls = useRef({});
   const show = (t, sb, y = 0) => {
     setDir(TABS.indexOf(t) >= TABS.indexOf(here.current.tab) ? 'from-right' : 'from-left');
     setTab(t);
@@ -98,9 +98,10 @@ export default function App() {
   };
   const go = (t, sb = null) => {
     const cur = here.current;
-    navigator.vibrate?.(6);
     if (t !== cur.tab || sb !== cur.sub) trail.current = [...trail.current, { ...cur, y: window.scrollY }].slice(-20);
-    show(t, sb);
+    // each tab comes back where it was left
+    scrolls.current[cur.tab + (cur.sub || '')] = window.scrollY;
+    show(t, sb, scrolls.current[t + (sb || '')] || 0);
   };
   useEffect(() => {
     const onBack = () => {
@@ -155,6 +156,7 @@ export default function App() {
       <Chrome tab={tab} go={go} onAdd={() => nav.sheet(() => <AddTxn />, { tall: true })} />
       <Peek />
       <Toaster />
+      <AppStatus version={VERSION} />
     </>
   );
 }
@@ -231,7 +233,7 @@ function Onboarding() {
   // sample data opens in its own profile; your (still empty) profile is waiting when you leave
   const demo = () => {
     const st = ready();
-    localStorage.setItem(storageKey(), JSON.stringify(st));
+    safeSet(storageKey(), JSON.stringify(st));
     enterDemo(st);
   };
   return (
@@ -262,6 +264,7 @@ function Onboarding() {
         Coba demo dulu
       </button>
       <Toaster />
+      <AppStatus version={VERSION} />
     </div>
   );
 }

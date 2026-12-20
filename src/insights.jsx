@@ -7,6 +7,9 @@ import { toast } from './ui.jsx';
 import { fmt, fmtDate, monthKey, parseD, uid } from './lib.js';
 import { PALETTE } from './designs.js';
 
+// food, groceries, shopping, fuel and transport repeat but are not bills
+const NOT_BILL_CATS = new Set(['makan', 'belanja', 'fashion', 'transport', 'hiburan-jajan', 'sosial', 'lainnya']);
+const NOT_BILL_WORDS = /\b(indomaret|alfamart|alfamidi|gofood|grabfood|shopeefood|kopi|coffee|starbucks|kfc|mcd|resto|warung|bakso|sate|mie|nasi|ayam|pertamina|spbu|shell|bensin|parkir|gojek|goride|grab|krl|mrt|tokopedia|shopee|lazada|supermarket|hypermart|superindo|transmart)\b/;
 const key = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
 
 export function recurringCandidates(state) {
@@ -20,6 +23,7 @@ export function recurringCandidates(state) {
     if (t.billId || parseD(t.date) < since) continue;
     const k = key(t.note);
     if (k.length < 3 || billNames.has(k) || dismissed.has(k)) continue;
+    if (NOT_BILL_CATS.has(t.categoryId) || NOT_BILL_WORDS.test(k)) continue;
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(t);
   }
@@ -29,10 +33,13 @@ export function recurringCandidates(state) {
     if (months.size < 3) continue;
     const amounts = list.map((t) => t.amount).sort((a, b) => a - b);
     const median = amounts[Math.floor(amounts.length / 2)];
-    // repeats about once a month with a steady amount
-    const steady = list.filter((t) => Math.abs(t.amount - median) <= median * 0.12);
-    if (steady.length < 3 || list.length > months.size * 2) continue;
+    // once a month, the same amount (within 5%) and about the same day (within 4 days)
+    const steady = list.filter((t) => Math.abs(t.amount - median) <= median * 0.05);
+    if (steady.length < 3 || list.length > months.size * 1.25 || steady.length < list.length * 0.8) continue;
     const days = steady.map((t) => Number(t.date.slice(8, 10))).sort((a, b) => a - b);
+    const midDay = days[Math.floor(days.length / 2)];
+    const near = (d) => Math.min(Math.abs(d - midDay), 31 - Math.abs(d - midDay)) <= 4;
+    if (days.filter(near).length < days.length * 0.8) continue;
     out.push({ key: k, name: steady[steady.length - 1].note, amount: median, months: months.size, dueDay: days[Math.floor(days.length / 2)], categoryId: steady[0].categoryId || 'lainnya', accountId: steady[steady.length - 1].accountId });
   }
   return out.sort((a, b) => b.months - a.months).slice(0, 3);
