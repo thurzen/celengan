@@ -99,7 +99,7 @@ function CatEditor({ cat, type }) {
       <ColorPicker value={f.color} onChange={(c) => setF({ ...f, color: c })} colors={CAT_COLORS} />
       <button className="btn primary wide big mt16" onClick={() => { if (!f.name.trim()) return toast('Nama belum diisi'); upsert('categories', { ...f, id: f.id || uid(), name: f.name.trim() }); nav.close(); }}>Simpan</button>
       {cat && (
-        <button className="btn ghost danger wide mt8" onClick={() => nav.sheet(() => <Confirm title="Hapus kategori?" body={used ? 'Transaksi dengan kategori ini akan menjadi “Tanpa kategori”.' : 'Kategori akan dihapus.'} onYes={() => { dispatch({ type: 'remove', coll: 'categories', id: cat.id }); nav.close(); }} />)}>
+        <button className="btn ghost danger wide mt8" onClick={() => (() => { dispatch({ type: 'remove', coll: 'categories', id: cat.id }); nav.close(); toast('Kategori dihapus'); })()}>
           <Trash2 size={16} /> Hapus
         </button>
       )}

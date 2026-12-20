@@ -9,6 +9,7 @@ import { fmt, cycleRange, diffDays, todayStr } from './lib.js';
 import { guessCapture, captureTxn, captureTwin, learnFrom } from './capture.js';
 import { activeProfile } from './profiles.js';
 import { billsForMonth } from './screens/Bills.jsx';
+import { safeSet } from './persist.js';
 
 export const isNative = Capacitor.isNativePlatform();
 export const Native = isNative ? registerPlugin('CelenganNative') : null;
@@ -34,7 +35,7 @@ export function useCaptures() {
 }
 
 const removeCaptures = async (ids) => {
-  if (DEV_QUEUE) { localStorage.setItem('celengan.devCaptures', JSON.stringify(JSON.parse(localStorage.getItem('celengan.devCaptures') || '[]').filter((c) => !ids.includes(c.id)))); return; }
+  if (DEV_QUEUE) { safeSet('celengan.devCaptures', JSON.stringify(JSON.parse(localStorage.getItem('celengan.devCaptures') || '[]').filter((c) => !ids.includes(c.id)))); return; }
   return Native.removeCaptures({ ids });
 };
 
@@ -334,8 +335,8 @@ export function useApkUpdate() {
             if (r.ok) {
               const rel = await r.json();
               u = { version: String(rel.tag_name || '').replace(/^v/, ''), url: rel.html_url || RELEASES };
-              localStorage.setItem('celengan.updCheck', String(Date.now()));
-              localStorage.setItem('celengan.upd', JSON.stringify(u));
+              safeSet('celengan.updCheck', String(Date.now()));
+              safeSet('celengan.upd', JSON.stringify(u));
             }
           } catch {} // offline: use the cached answer
         }
@@ -347,7 +348,7 @@ export function useApkUpdate() {
     document.addEventListener('visibilitychange', onShow);
     return () => { alive = false; document.removeEventListener('visibilitychange', onShow); };
   }, []);
-  const hide = () => { localStorage.setItem('celengan.updHide', upd?.version || ''); setHidden(upd?.version); };
+  const hide = () => { safeSet('celengan.updHide', upd?.version || ''); setHidden(upd?.version); };
   return { upd, shown: !!upd && upd.version !== hidden, hide }; // hidden on Beranda, still marked on the gear and in Pengaturan
 }
 export const bannerFor = (u, installed, hidden) => (u?.version && installed && cmp(u.version, installed) > 0 && u.version !== hidden ? u : null);
