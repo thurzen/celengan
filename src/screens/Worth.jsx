@@ -9,6 +9,8 @@ import { PALETTE } from '../designs.js';
 import { refreshMarket } from '../market.js';
 import { useInfo, WorthDetail, GoalsDetail } from '../details.jsx';
 import { Debts, DebtEditor } from './Debts.jsx';
+import { SearchButton } from '../search.jsx';
+import { coins } from '../delight.jsx';
 
 const COINS = [['btc', 'Bitcoin'], ['eth', 'Ethereum'], ['bnb', 'BNB'], ['sol', 'Solana'], ['xrp', 'XRP'], ['usdt', 'Tether'], ['usdc', 'USD Coin'], ['doge', 'Dogecoin'], ['ada', 'Cardano'], ['trx', 'TRON'], ['ton', 'Toncoin'], ['avax', 'Avalanche'], ['dot', 'Polkadot'], ['link', 'Chainlink'], ['matic', 'Polygon'], ['ltc', 'Litecoin'], ['shib', 'Shiba Inu'], ['pepe', 'Pepe']];
 
@@ -18,8 +20,8 @@ export function WorthTab({ initial }) {
   return (
     <div className="screen">
       <div className="top">
-        <h1>{view === 'worth' ? 'Kekayaan' : view === 'debts' ? 'Utang' : 'Target'}</h1>
-        {view === 'goals' && <button className="icon-btn" onClick={() => nav.sheet(() => <GoalEditor />, { tall: true })} aria-label="Target baru"><Plus size={20} /></button>}
+        <h1>{view === 'worth' ? 'Aset' : view === 'debts' ? 'Utang' : 'Target'}</h1>
+        <div className="row gap8"><SearchButton />{view === 'goals' && <button className="icon-btn" onClick={() => nav.sheet(() => <GoalEditor />, { tall: true })} aria-label="Target baru"><Plus size={20} /></button>}</div>
       </div>
       <Segmented value={view} onChange={setView} options={[['worth', 'Aset'], ['debts', 'Utang'], ['goals', 'Target']]} />
       {view === 'worth' ? <NetWorth /> : view === 'debts' ? <Debts /> : <Goals />}
@@ -262,7 +264,7 @@ export function AssetEditor({ asset, kind = 'investment' }) {
       {f.kind === 'gold' && f.grams > 0 && <p className="muted small">Nilai: {fmt(f.grams * gold)}</p>}
       <button className="btn primary wide big mt16" onClick={save}>Simpan</button>
       {asset && (
-        <button className="btn ghost danger wide mt8" onClick={() => nav.sheet(() => <Confirm title="Hapus?" body={`${asset.name} akan dihapus.`} onYes={() => { remove('assets', asset.id); nav.close(); }} />)}>
+        <button className="btn ghost danger wide mt8" onClick={() => (() => { remove('assets', asset.id); nav.close(); toast('Aset dihapus'); })()}>
           <Trash2 size={16} /> Hapus
         </button>
       )}
@@ -353,7 +355,7 @@ function GoalDetail({ id }) {
               <small className="muted">{fmtDate(c.date, true)}{c.note ? ' · ' + c.note : ''}</small>
             </div>
             <Money v={c.amount} sign color />
-            <button className="icon-btn sm ghost" aria-label="Hapus" onClick={() => upsert('goals', { id: g.id, contributions: g.contributions.filter((x) => x.id !== c.id) })}>
+            <button className="icon-btn sm ghost" aria-label="Hapus setoran" onClick={() => { upsert('goals', { id: g.id, contributions: g.contributions.filter((x) => x.id !== c.id) }); toast('Setoran dihapus'); }}>
               <Trash2 size={15} />
             </button>
           </div>
@@ -381,9 +383,13 @@ function TopUp({ goal, withdraw }) {
         className="btn primary wide big mt16"
         onClick={() => {
           if (!v) return toast('Nominal belum diisi');
-          upsert('goals', { id: goal.id, contributions: [...(goal.contributions || []), { id: uid(), date: todayStr(), amount: withdraw ? -v : v, note }] });
+          const before = goalSaved(goal), after = before + (withdraw ? -v : v);
+          if (!upsert('goals', { id: goal.id, contributions: [...(goal.contributions || []), { id: uid(), date: todayStr(), amount: withdraw ? -v : v, note }] })) return;
+          // the one celebration in the app: a goal crossing its target
+          const reached = !withdraw && before < goal.target && after >= goal.target;
+          if (reached) coins(document.activeElement, 7);
           nav.close();
-          toast(withdraw ? 'Penarikan dicatat' : 'Setoran dicatat 🎉');
+          toast(withdraw ? 'Penarikan dicatat' : reached ? 'Target tercapai ✓' : 'Setoran dicatat ✓', reached ? goal.icon || '🎯' : undefined);
         }}
       >
         Simpan
@@ -426,7 +432,7 @@ export function GoalEditor({ goal }) {
         Simpan
       </button>
       {goal && (
-        <button className="btn ghost danger wide mt8" onClick={() => nav.sheet(() => <Confirm title="Hapus target?" body="Riwayat setoran juga akan terhapus." onYes={() => { dispatch({ type: 'remove', coll: 'goals', id: goal.id }); nav.close(); setTimeout(() => nav.close(), 300); }} />)}>
+        <button className="btn ghost danger wide mt8" onClick={() => (() => { dispatch({ type: 'remove', coll: 'goals', id: goal.id }); nav.close(); toast('Target dihapus'); })()}>
           <Trash2 size={16} /> Hapus target
         </button>
       )}
