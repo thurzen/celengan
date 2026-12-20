@@ -2,6 +2,7 @@ import { FlaskConical } from 'lucide-react';
 import { useStore, isDemo, leaveDemoState, demoState } from './store.jsx';
 import { useNav, Confirm, toast } from './ui.jsx';
 import { activeProfileId, listProfiles, saveProfiles, keyFor, switchProfile } from './profiles.js';
+import { safeSet } from './persist.js';
 
 // Sample data lives in its own hidden profile ("demo"), so the real data is never touched.
 // Leaving it goes back to the profile you came from, exactly as you left it.
@@ -13,9 +14,9 @@ export function enterDemo(state) {
   const d = demoState();
   d.security = state.security;
   d.settings = { ...d.settings, theme: s.theme, accent: s.accent, lang: s.lang, tourDone: true };
-  localStorage.setItem(keyFor('demo'), JSON.stringify(d));
+  safeSet(keyFor('demo'), JSON.stringify(d));
   if (!listProfiles().some((p) => p.id === 'demo')) saveProfiles([...listProfiles(), { id: 'demo', name: 'Contoh', kind: 'other' }]);
-  localStorage.setItem(FROM, activeProfileId());
+  safeSet(FROM, activeProfileId());
   switchProfile('demo');
 }
 

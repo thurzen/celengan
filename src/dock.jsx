@@ -2,7 +2,8 @@
 // The glass bends what is behind its rim (SVG displacement as a backdrop filter), its highlight follows the
 // phone's tilt, and a glass drop slides between buttons on a spring: it stretches with speed and can be dragged.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Wallet, CreditCard, Plus, Ticket, House, Briefcase, CalendarClock, ShoppingCart, ArrowUpDown, ScanLine, Image as ImageIcon, X, ListChecks, FileUp, HandCoins, Users, Mic, Fuel } from 'lucide-react';
+import { params, SPRING } from './spring.js';
+import { Wallet, CreditCard, Plus, Ticket, House, Briefcase, CalendarClock, ShoppingCart, ArrowUpDown, ScanLine, Image as ImageIcon, X, ListChecks, FileUp, HandCoins, Users, Mic, Fuel, MoreHorizontal } from 'lucide-react';
 
 const MONEY = [
   ['worth', 'Aset', Briefcase],
@@ -88,7 +89,8 @@ function useSpringLens(lensRef) {
     const s = st.current;
     const now = performance.now();
     const dt = Math.max(0.001, Math.min(0.032, (now - s.last) / 1000)); s.last = now;
-    const k = s.drag ? 900 : 340, c = s.drag ? 52 : 19; // stiffer while the finger holds it
+    const { omega, zeta } = params(SPRING.tab);
+    const k = s.drag ? 900 : omega * omega, c = s.drag ? 60 : 2 * zeta * omega; // stiffer while the finger holds it
     const a = -k * (s.x - s.target) - c * s.v;
     s.v += a * dt; s.x += s.v * dt;
     paint();
@@ -167,21 +169,22 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
   // the drop follows the active button (and the pill resizing)
   useLayoutEffect(() => { if (active >= 0) set(centerOf(active), st.current.x == null); }, [active, size.w, mini]);
 
-  // the icon squashes, jumps and lands; the bar ripples away from the finger
-  const hop = (i) => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const el = slots.current[i]?.firstElementChild;
-    if (i !== PLUS) el?.animate([{ transform: 'none' }, { transform: 'translateY(2px) scale(1.2, .72)', offset: 0.16 }, { transform: 'translateY(-11px) scale(.9, 1.14)', offset: 0.42 }, { transform: 'translateY(0) scale(1.13, .86)', offset: 0.64 }, { transform: 'translateY(-3px) scale(.98, 1.03)', offset: 0.82 }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.3,.1,.3,1)' });
-    else slots.current[i].animate([{ scale: '1' }, { scale: '1.12 .88', offset: 0.22 }, { scale: '.93 1.08', offset: 0.5 }, { scale: '1.03 .98', offset: 0.75 }, { scale: '1' }], { duration: 560, easing: 'ease-out' });
-    const bar = pill.current?.querySelector('.ldock-bar');
-    if (bar) { bar.style.transformOrigin = centerOf(i) + 'px 50%'; bar.animate([{ transform: 'none' }, { transform: 'scale(1.018, .9)', offset: 0.25 }, { transform: 'scale(.995, 1.05)', offset: 0.6 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' }); }
-  };
+  // long-press on + opens the full add menu (the add sheet has a visible "Lainnya" button for the same)
+  const longT = useRef(0), longFired = useRef(false);
+  const pressPlus = (e) => { if (e.button > 0) return; longFired.current = false; clearTimeout(longT.current); longT.current = setTimeout(() => { longFired.current = true; navigator.vibrate?.(10); setMenu('add'); }, 450); };
+  const releasePlus = () => clearTimeout(longT.current);
+  useEffect(() => {
+    const open = () => setMenu('add');
+    window.addEventListener('celengan:add-menu', open);
+    return () => window.removeEventListener('celengan:add-menu', open);
+  }, []);
+  const [more, setMore] = useState(false);
+  useEffect(() => { if (menu !== 'add') setMore(false); }, [menu]);
 
   const tap = (i) => {
-    navigator.vibrate?.(7);
-    hop(i);
+    if (longFired.current) { longFired.current = false; return; }
     if (i === CASH) return setMenu((m) => (m === 'money' ? null : 'money'));
-    if (i === PLUS) return setMenu((m) => (m === 'add' ? null : 'add'));
+    if (i === PLUS) { if (menu === 'add') return setMenu(null); setMenu(null); return onAdd(); }
     setMenu(null);
     if (i === CARDS) return tab === 'cards' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go('cards');
     if (i === TICKETS) return go('passes');
@@ -220,16 +223,14 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
   };
 
   const pick = (fn) => () => { setMenu(null); navigator.vibrate?.(6); setTimeout(fn, 140); };
-  const addItems = [
-    ['Catat transaksi', ArrowUpDown, onAdd],
-    ['Catat pakai suara', Mic, onVoice],
-    ['Scan struk', ScanLine, () => scan.open(false)],
-    ['Struk dari galeri', ImageIcon, () => scan.open(true)],
+  // six common actions in two groups; everything else waits under "Lainnya"
+  const addGroups = [
+    ['Catat', [['Scan struk', ScanLine, () => scan.open(false)], ['Struk dari galeri', ImageIcon, () => scan.open(true)], ['Catat pakai suara', Mic, onVoice]]],
+    ['Tambah', [['Kartu', CreditCard, onAddCard], ['Tagihan', CalendarClock, () => sheetAdd('bill')], ['Split bill', Users, onSplit]]],
+  ];
+  const moreItems = [
     ['Catatan bensin', Fuel, onFuel],
-    ['Split bill', Users, onSplit],
     ['Scan mutasi rekening', ListChecks, onStatement],
-    ['Tambah kartu', CreditCard, onAddCard],
-    ['Tambah tagihan', CalendarClock, () => sheetAdd('bill')],
     ['Tambah aset', Briefcase, () => sheetAdd('asset')],
     ['Catat utang / piutang', HandCoins, () => sheetAdd('debt')],
     ['Impor e-tiket (gambar/PDF)', FileUp, onImportTicket],
@@ -238,9 +239,9 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
   const BTN = [
     [House, 'Beranda'],
     [CreditCard, 'Kartu'],
-    [Plus, 'Tambah'],
-    [Wallet, 'Dompet: ' + (MONEY.find((m) => m[0] === tab)?.[1].toLowerCase() || 'aset, tagihan, pengeluaran')],
-    [Ticket, 'Tiket dan paspor'],
+    [Plus, 'Catat transaksi (tahan untuk menu)'],
+    [Wallet, 'Uang: aset, tagihan, pengeluaran, utang'],
+    [Ticket, 'Tiket'],
   ];
 
   const p0 = pill.current;
@@ -264,12 +265,28 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
             </button>
           ))}
         </div>
-        <div className={'glass gmenu ldock-menu' + (menu === 'add' ? ' show' : '')} role="menu">
-          {addItems.map(([l, Icon, fn], i) => (
-            <button key={l} className="gmenu-row" style={{ '--i': i }} onClick={pick(fn)} role="menuitem">
-              <Icon size={20} strokeWidth={2} aria-hidden="true" /><span>{l}</span>
-            </button>
-          ))}
+        <div className={'glass gmenu ldock-menu' + (menu === 'add' ? ' show' : '')} role="menu" aria-label="Tambah">
+          {menu === 'add' && <>
+            <button className="gmenu-row lead" onClick={pick(onAdd)} role="menuitem"><ArrowUpDown size={20} strokeWidth={2} aria-hidden="true" /><span>Catat transaksi</span></button>
+            {addGroups.map(([g, items]) => (
+              <div key={g} className="gmenu-group" role="group" aria-label={g}>
+                <div className="gmenu-h">{g}</div>
+                {items.map(([l, Icon, fn]) => (
+                  <button key={l} className="gmenu-row" onClick={pick(fn)} role="menuitem"><Icon size={20} strokeWidth={2} aria-hidden="true" /><span>{l}</span></button>
+                ))}
+              </div>
+            ))}
+            {more ? (
+              <div className="gmenu-group" role="group" aria-label="Lainnya">
+                <div className="gmenu-h">Lainnya</div>
+                {moreItems.map(([l, Icon, fn]) => (
+                  <button key={l} className="gmenu-row" onClick={pick(fn)} role="menuitem"><Icon size={20} strokeWidth={2} aria-hidden="true" /><span>{l}</span></button>
+                ))}
+              </div>
+            ) : (
+              <button className="gmenu-row more" onClick={() => setMore(true)} aria-expanded="false"><MoreHorizontal size={20} aria-hidden="true" /><span>Lainnya</span></button>
+            )}
+          </>}
         </div>
         <div className="ldock-pill" ref={pill} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClickCapture={(e) => { if (justDragged.current) { e.stopPropagation(); e.preventDefault(); } }}>
           <span className="ldock-bar" aria-hidden="true"><span className="ldock-refract" /><span className="ldock-spec" /></span>
@@ -279,12 +296,15 @@ export function LiquidDock({ tab, go, onAdd, onAddCard, scan, onStatement, onImp
               key={i}
               ref={(el) => (slots.current[i] = el)}
               className={'ldock-btn' + (i === active ? ' on' : '') + (i === PLUS ? ' plus' : '') + ((i === CASH && menu === 'money') || (i === PLUS && menu === 'add') ? ' open' : '')}
+              aria-current={i === active && i !== PLUS ? 'page' : undefined}
               onClick={() => tap(i)}
-              onContextMenu={i === PLUS ? (e) => { e.preventDefault(); setMenu(null); onAdd(); } : undefined}
+              onPointerDown={i === PLUS ? pressPlus : undefined} onPointerUp={i === PLUS ? releasePlus : undefined} onPointerLeave={i === PLUS ? releasePlus : undefined} onPointerCancel={i === PLUS ? releasePlus : undefined}
+              onContextMenu={i === PLUS ? (e) => { e.preventDefault(); clearTimeout(longT.current); longFired.current = true; setMenu('add'); } : undefined}
               aria-label={label}
               aria-expanded={i === CASH ? menu === 'money' : i === PLUS ? menu === 'add' : undefined}
             >
               {i === CASH && menu === 'money' ? <X size={21} strokeWidth={2.3} aria-hidden="true" /> : <Icon size={i === PLUS ? 30 : 21} strokeWidth={i === PLUS ? 2.3 : 2.1} aria-hidden="true" />}
+              {i !== PLUS && <span className="ldock-label" aria-hidden="true">{['Beranda', 'Kartu', '', 'Uang', 'Tiket'][i]}</span>}
             </button>
           ))}
         </div>
