@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Lock, Eye, EyeOff, Copy, Plus, Pencil, ChevronLeft, ChevronRight, ImagePlus, Trash2, Archive, Receipt, CreditCard, Info, ArrowLeftRight, Camera } from 'lucide-react';
 import { useStore, ACCOUNT_TYPES, toMain } from '../store.jsx';
-import { useNav, setFlyFrom, useFlyIn, CardVisual, Money, Progress, PageHeader, SheetHeader, Field, MoneyInput, Segmented, Chips, Confirm, toast, Empty, HideToggle } from '../ui.jsx';
+import { useNav, setFlyFrom, useFlyIn, CardVisual, Money, Progress, PageHeader, SheetHeader, Field, MoneyInput, Segmented, Chips, Confirm, toast, Empty, HideToggle, Hint } from '../ui.jsx';
 import { fmt, nextDayOfMonth, diffDays, MONTHS_LONG, ymd, fileToDataURL, uid, CURRENCIES, fmtDate, pct, cycleRange } from '../lib.js';
 import { DESIGNS, BANK_DESIGNS, ART_DESIGNS, GALLERY, CASH_DESIGNS, designById } from '../designs.js';
 import { useCardDrag } from '../cardDrag.js';
@@ -10,6 +10,7 @@ import { askPin } from '../pin.jsx';
 import { encryptText, decryptText, formatCardNumber } from '../secure.js';
 import { parseCardText } from '../cardread.js';
 import { TxnGroups, AddTxn } from './Txn.jsx';
+import { SearchButton } from '../search.jsx';
 
 const FILTERS = [['all', 'Semua'], ['bank', 'Bank'], ['credit', 'Kredit'], ['ewallet', 'E-Wallet'], ['cash', 'Tunai']];
 
@@ -56,11 +57,13 @@ export function CardsTab() {
       <div className="top">
         <h1>Kartu</h1>
         <div className="hpill glass">
+          <SearchButton />
           <HideToggle />
           <button className="icon-btn ghost" onClick={() => nav.sheet(() => <AccountEditor />, { tall: true })} aria-label="Tambah kartu"><Plus size={20} /></button>
         </div>
       </div>
       <Chips value={filter} onChange={setFilter} options={FILTERS} />
+      <Hint id="cards-open">Ketuk kartu untuk melihat riwayatnya. Di dalam, geser ke samping untuk kartu berikutnya dan tarik ke bawah untuk menutup.</Hint>
 
       {list.length > 0 && (
         <div className="card hero">
@@ -461,12 +464,17 @@ export function AccountEditor({ account, preset = 'bank' }) {
   const [reading, setReading] = useState('');
   const isGallery = (id) => [...GALLERY, ...BANK_DESIGNS].some((d) => d.id === id);
   // small cards for the chosen kind: real card art first, then Celengan's own designs (cash gets its own palette)
-  const strip = f.type === 'cash' ? CASH_DESIGNS : [...GALLERY.filter((d) => d.type === f.type), ...DESIGNS];
+  const strip = f.type === 'cash' ? CASH_DESIGNS : GALLERY.filter((d) => d.type === f.type);
+  // every card of this kind, grouped by bank, in a grid that wraps to the screen
+  const seeAll = () => nav.sheet(() => (
+    <AllCards type={f.type} current={f.photo ? null : f.design} onPick={(d) => { pickDesign(d); nav.close(); }} onPhoto={() => { nav.close(); setTimeout(() => setShowPhoto(true), 300); }} />
+  ), { tall: true });
   const changeType = (type) =>
     setF((x) => {
       const keep = type === 'cash' ? CASH_DESIGNS.some((d) => d.id === x.design) : !isGallery(x.design) ? !CASH_DESIGNS.some((d) => d.id === x.design) : designById(x.design).type === type;
       const design = keep ? x.design : type === 'cash' ? CASH_DESIGNS[0].id : DESIGNS[(state.accounts.length * 3) % DESIGNS.length].id;
-      return { ...x, type, design, photo: type === 'cash' ? null : x.photo, last4: type === 'bank' || type === 'credit' ? x.last4 : '', institution: type === 'cash' ? '' : isGallery(x.design) && !keep ? '' : x.institution };
+      const auto = isGallery(x.design) && !keep; // bank and name were filled in by the card that no longer fits
+      return { ...x, type, design, photo: type === 'cash' ? null : x.photo, last4: type === 'bank' || type === 'credit' ? x.last4 : '', institution: type === 'cash' || auto ? '' : x.institution, name: auto || (type === 'cash' && isGallery(x.design)) ? '' : x.name };
     });
   const pickDesign = (d) =>
     setF((x) => d.bank
@@ -553,26 +561,20 @@ export function AccountEditor({ account, preset = 'bank' }) {
 
       <div className="row between mt12">
         <div className="field-label">{f.type === 'cash' ? 'Desain' : 'Pilih kartu'}</div>
-        {f.type !== 'cash' && <small className="muted">geser →</small>}
+        {f.type !== 'cash' && <button className="see-all" onClick={seeAll}>Lihat semua</button>}
       </div>
       <div className="card-strip">
+        {strip.map((d) => <Tile key={d.id} d={d} on={!f.photo && f.design === d.id} onPick={pickDesign} />)}
         {f.type !== 'cash' && (
-          <button className={'design-opt photo' + (f.photo || showPhoto ? ' on' : '')} onClick={() => setShowPhoto((v) => !v)} aria-label="Foto kartu sendiri">
-            {f.photo ? <img src={f.photo} alt="" /> : <ImagePlus size={18} />}
-            <span>{f.photo ? 'Fotomu' : 'Foto kartu'}</span>
-          </button>
+          <>
+            <button className={'design-opt more' + (f.photo ? ' photo on' : '')} onClick={() => setShowPhoto((v) => !v)} aria-label="Belum ada? Tambah foto kartu">
+              {f.photo ? <img src={f.photo} alt="" /> : <ImagePlus size={18} />}
+              {!f.photo && <><b>Belum ada?</b><span>Tambah foto</span></>}
+            </button>
+            <span className="strip-sep" />
+            {DESIGNS.map((d) => <Tile key={d.id} d={d} on={!f.photo && f.design === d.id} onPick={pickDesign} />)}
+          </>
         )}
-        {strip.map((d) => (
-          <button
-            key={d.id}
-            className={'design-opt' + (d.bank ? ' bank' : '') + (d.full ? ' art' : '') + (!f.photo && f.design === d.id ? ' on' : '')}
-            style={{ background: d.bg, color: d.fg }}
-            aria-label={(d.bank ? d.bank + ' ' : '') + d.name}
-            onClick={() => pickDesign(d)}
-          >
-            {d.full ? <span className="art-name">{d.name}</span> : d.bank ? <><b>{d.bank}</b><span>{d.name}</span></> : <span>{d.name}</span>}
-          </button>
-        ))}
       </div>
       {showPhoto && f.type !== 'cash' && (
         <div className="subcard">
@@ -677,7 +679,7 @@ export function AccountEditor({ account, preset = 'bank' }) {
           </button>
           <button
             className="btn ghost danger grow"
-            onClick={() =>
+            onClick={() => !used ? (dispatch({ type: 'set', patch: { accounts: state.accounts.filter((x) => x.id !== account.id) } }), nav.close(), toast('Akun dihapus')) :
               nav.sheet(() => (
                 <Confirm
                   title="Hapus akun ini?"
@@ -776,6 +778,46 @@ function FlipCard({ a, lock }) {
             <span>{canReveal ? (shown ? 'Ketuk untuk tutup' : 'Ketuk untuk lihat nomor') : 'Nomor belum disimpan'}</span>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function Tile({ d, on, onPick }) {
+  return (
+    <button
+      className={'design-opt' + (d.bank ? ' bank' : '') + (d.full ? ' art' : '') + (on ? ' on' : '')}
+      style={{ background: d.bg, color: d.fg }}
+      aria-label={(d.bank ? d.bank + ' ' : '') + d.name}
+      onClick={() => onPick(d)}
+    >
+      {d.full ? <span className="art-name">{d.name}</span> : d.bank ? <><b>{d.bank}</b><span>{d.name}</span></> : <span>{d.name}</span>}
+    </button>
+  );
+}
+
+function AllCards({ type, current, onPick, onPhoto }) {
+  const [q, setQ] = useState('');
+  const list = GALLERY.filter((d) => d.type === type && (!q || (d.bank + ' ' + d.name).toLowerCase().includes(q.toLowerCase())));
+  const groups = Object.entries(list.reduce((g, d) => ((g[d.bank] ||= []).push(d), g), {}));
+  return (
+    <div className="pad all-cards">
+      <SheetHeader title={type === 'ewallet' ? 'Semua e-wallet' : type === 'credit' ? 'Semua kartu kredit' : 'Semua kartu debit'} />
+      <div className="search">
+        <input placeholder={type === 'ewallet' ? 'Cari: GoPay, OVO…' : 'Cari bank: BCA, Mandiri…'} value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      {/* one card per provider (e-wallets): a single grid reads better than a column of headings */}
+      {groups.every(([, items]) => items.length < 2) ? (
+        <div className="design-grid mt8">{list.map((d) => <Tile key={d.id} d={d} on={current === d.id} onPick={onPick} />)}</div>
+      ) : groups.map(([bank, items]) => (
+        <div key={bank}>
+          <div className="bank-h">{bank}</div>
+          <div className="design-grid">{items.map((d) => <Tile key={d.id} d={d} on={current === d.id} onPick={onPick} />)}</div>
+        </div>
+      ))}
+      <div className="bank-h">Belum ada?</div>
+      <div className="design-grid">
+        <button className="design-opt more" onClick={onPhoto}><ImagePlus size={18} /><b>Foto kartumu</b><span>atau gambar dari internet</span></button>
       </div>
     </div>
   );
