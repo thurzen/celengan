@@ -46,6 +46,13 @@ ${cats}
 Pick which of the user's accounts paid, from this list (id: name), using card digits, bank names (BCA, Mandiri, BNI, BRI…), e-wallets (GoPay, OVO, DANA, ShopeePay) or "TUNAI" for cash printed on the receipt. Use "unknown" when the receipt does not show it:
 ${accs}
 
+How to read it accurately:
+- A long receipt may come as several overlapping slices of the same paper, top to bottom. Read them as one receipt and do not count the overlapping lines twice.
+- Thermal print is often faded: read each digit carefully. The final total must agree with the rest of the receipt. Check it against SUBTOTAL + tax/service − discount, against TUNAI − KEMBALI (cash minus change), and against the sum of the line items. If one reading of a digit makes these agree and another does not, use the one that agrees.
+- Dates on Indonesian receipts are day first (05/12/26 = 5 December 2026). The date cannot be in the future.
+- Merchant: the store or brand name at the top (e.g. Indomaret, Alfamart, Starbucks), not the company's legal name (PT ...), the address or the branch code.
+- Items: product names as printed, quantity, and the line amount (quantity × unit price). Leave out tax, service, discount, rounding, donation, cash and change lines.
+
 If the photo is not a receipt, set is_receipt to false and total to 0.`;
 }
 
@@ -64,17 +71,19 @@ export async function readReceipt(state, dataUrl, apiKey) {
   if (!apiKey) throw new Error('no-key');
   // the key lives on this phone only, so calling the API straight from the app is intended here
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-  const data = dataUrl.split(',')[1];
+  // the paper only, cut into slices when it is long, so every line keeps readable letters
+  const { slicesForAi } = await import('./paper.js');
+  const parts = await slicesForAi(dataUrl).catch(() => [dataUrl]);
   const response = await client.messages.parse({
     model: MODEL,
     max_tokens: 16000,
-    // reading a receipt is simple extraction: low effort keeps thinking (and cost) small
-    output_config: { effort: 'low', format: zodOutputFormat(schemaFor(state)) },
+    // medium effort leaves room to cross-check the total against the other numbers (still about Rp15 per receipt on Haiku)
+    output_config: { effort: 'medium', format: zodOutputFormat(schemaFor(state)) },
     messages: [
       {
         role: 'user',
         content: [
-          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } },
+          ...parts.map((p) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p.split(',')[1] } })),
           { type: 'text', text: promptFor(state) },
         ],
       },

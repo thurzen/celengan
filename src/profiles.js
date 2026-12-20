@@ -1,3 +1,4 @@
+import { safeSet } from './persist.js';
 // Profiles (Pribadi / Bisnis / …): each one is a separate set of data on this phone.
 const LIST = 'celengan.profiles';
 const ACTIVE = 'celengan.active';
@@ -16,7 +17,7 @@ export function listProfiles() {
   } catch {}
   return [{ id: 'main', name: 'Pribadi', kind: 'personal' }];
 }
-export const saveProfiles = (l) => localStorage.setItem(LIST, JSON.stringify(l));
+export const saveProfiles = (l) => safeSet(LIST, JSON.stringify(l));
 export const activeProfileId = () => localStorage.getItem(ACTIVE) || 'main';
 export const keyFor = (id) => (id === 'main' ? 'celengan.v1' : `celengan.p.${id}`);
 export const storageKey = () => keyFor(activeProfileId());
@@ -27,7 +28,7 @@ export function readProfileState(id) {
 }
 
 export function switchProfile(id) {
-  localStorage.setItem(ACTIVE, id);
+  safeSet(ACTIVE, id);
   sessionStorage.removeItem('celengan.tab');
   document.documentElement.classList.add('switching');
   setTimeout(() => location.reload(), 280);
@@ -42,7 +43,7 @@ export function createProfile({ name, kind }, current, emptyState) {
   for (const k of keep) if (current.settings[k] !== undefined) settings[k] = current.settings[k];
   const cash = { id: Math.random().toString(36).slice(2, 9), name: kind === 'business' ? 'Kas Usaha' : 'Dompet', institution: 'Tunai', type: 'cash', design: 'kertas', opening: 0, currency: settings.currency, createdAt: Date.now() };
   const state = { ...e, onboarded: true, security: current.security, settings, accounts: [cash] };
-  localStorage.setItem(keyFor(id), JSON.stringify(state));
+  safeSet(keyFor(id), JSON.stringify(state));
   saveProfiles([...listProfiles(), { id, name: name.trim() || PROFILE_KINDS[kind].label, kind }]);
   return id;
 }

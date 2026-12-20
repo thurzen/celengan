@@ -55,17 +55,16 @@ export function SpendHero({ d, onClick }) {
   const base = d.budget || d.income;
   const left = base - d.spent;
   const frac = has ? clamp(left / base, 0, 1) : 0;
-  const Body = ({ live }) => (
-    <>
-      <small>{has ? (d.budget ? 'Sisa untuk dibelanjakan' : 'Sisa pemasukan') : 'Pengeluaran siklus ini'} · {d.daysLeft} hari lagi</small>
-      <Money v={has ? left : d.spent} className="big" animate={live} />
-      <small>{has ? <>{c(d.spent)} terpakai · {d.budget ? 'anggaran' : 'pemasukan'} {c(base)}</> : 'Atur anggaran supaya sisanya kelihatan di sini'}</small>
-    </>
-  );
+  // one calm card: the amount you can still spend, and a thin bar for how much of the cycle's money is used
+  const perDay = has && left > 0 && d.daysLeft > 0 ? left / d.daysLeft : 0;
   return (
-    <button type="button" className={'spend' + (left < 0 && has ? ' over' : '')} style={{ '--f': (1 - frac) * 100 + '%' }} onClick={onClick}>
-      <span className="spend-in"><Body live /></span>
-      <span className="spend-in fill" aria-hidden="true"><Body live /></span>
+    <button type="button" className={'spend' + (left < 0 && has ? ' over' : '')} onClick={onClick}>
+      <small>{has ? (d.budget ? 'Sisa untuk dibelanjakan' : 'Sisa pemasukan') : 'Pengeluaran siklus ini'}</small>
+      <Money v={has ? left : d.spent} className="big" animate />
+      {has && <span className="spend-bar" aria-hidden="true"><i style={{ width: (1 - frac) * 100 + '%' }} /></span>}
+      <small className="spend-foot">
+        {has ? <><span>{c(d.spent)} terpakai dari {c(base)}</span><span>{perDay ? <>{c(perDay)}<span className="nowrap"> / hari</span></> : d.daysLeft + ' hari lagi'}</span></> : <span>Atur anggaran supaya sisanya kelihatan di sini</span>}
+      </small>
     </button>
   );
 }
