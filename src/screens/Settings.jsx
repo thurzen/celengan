@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ChevronRight, Wand2, Sparkles, User, Fingerprint, CreditCard, ArrowDownLeft, ArrowUpRight, Briefcase, Layers, Tag, ArrowUpDown,
   Cloud, Activity, Zap, TrendingUp, Palette, Flag, Bell, DollarSign, Globe, Info, ListPlus, Share2, Trash2, RefreshCw, ClipboardPaste,
-  Smartphone, Share, ShieldCheck, Lock, Sheet,
-} from 'lucide-react';
+  Smartphone, Share, ShieldCheck, Lock, Sheet, Download } from 'lucide-react';
 import { SecuritySettings } from '../pin.jsx';
 import { BackupPage } from '../backup.jsx';
 import { DemoBanner, enterDemo, exitDemo, inDemoProfile } from '../demo.jsx';
@@ -16,15 +15,15 @@ import { CategoriesPage, CardListPage, RulesPage, ImportExportPage, DataHealthPa
 import { NotificationsPage } from '../notify.jsx';
 import { ProfileSheet } from '../profileUI.jsx';
 import { activeProfile, activeProfileId, listProfiles, saveProfiles, keyFor, switchProfile, deleteProfile } from '../profiles.js';
-import { Tour } from '../tour.jsx';
 import { LanguagePage, LANGS, useT } from '../i18n.jsx';
 import { isNative, NativeAutomation, Native } from '../native.jsx';
 const NativeUpdateListen = isNative ? (fn) => Native.addListener('update', fn) : null;
 import { AiSettingsPage, getAiKey } from '../receipt.jsx';
 import { SheetsPage } from '../sheets.jsx';
 import { checkAndUpdate, currentVersion, cmpVersion } from '../updater.js';
+import { useInstall } from '../install.jsx';
 
-export const VERSION = '5.4';
+export const VERSION = '5.5';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -42,6 +41,7 @@ export function Settings() {
   const { state, s, setSettings, dispatch } = useStore();
   const nav = useNav();
   const t = useT();
+  const install = useInstall();
   const sec = state.security || {};
   const demoOn = activeProfileId() === 'demo' || isDemo(state);
 
@@ -73,7 +73,7 @@ export function Settings() {
           <span className="grow"><span className="strong">{t('Coba demo')}</span><small className="muted block">{demoOn ? t('Matikan untuk kembali ke datamu') : t('Lihat semua fitur dengan isi contoh, datamu tetap aman')}</small></span>
           <label className="toggle-row"><input type="checkbox" checked={demoOn} onChange={toggleDemo} /></label>
         </div>
-        <Item icon={Sparkles} color="#f5a623" title={t('Putar ulang tur aplikasi')} onClick={() => nav.sheet(() => <Tour />, { tall: true })} />
+        <Item icon={Sparkles} color="#f5a623" title={t('Tampilkan lagi semua tips')} onClick={() => { setSettings({ hints: {} }); toast('Tips akan muncul lagi di tempatnya'); }} />
       </div>
 
       <div className="section-title">{t('Akun & keamanan')}</div>
@@ -105,6 +105,7 @@ export function Settings() {
 
       <div className="section-title">{t('Preferensi')}</div>
       <div className="card list">
+        {install.kind && <Item icon={Download} color="#30a46c" title={t('Pasang aplikasi')} value={install.kind === 'ios' ? 'Bagikan › Tambah ke Layar Utama' : ''} onClick={install.kind === 'android' ? install.go : () => toast('Di Safari: ketuk Bagikan, lalu “Tambah ke Layar Utama”')} />}
         <Item icon={Palette} color="#d6409f" title={t('Tampilan')} value={{ dark: t('Gelap'), light: t('Terang'), auto: t('Sistem') }[s.theme]} onClick={() => nav.page(() => <AppearancePage />)} />
         <Item icon={Flag} color="#7a5af8" title={t('Halaman awal')} value={startLabel(s.startTab)} onClick={() => nav.page(() => <StartPagePage />)} />
         <Item icon={Bell} color="#f76b15" title={t('Notifikasi')} value={s.notify ? t('Aktif') : t('Mati')} onClick={() => nav.page(() => <NotificationsPage />)} />
@@ -323,6 +324,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['5.5', ['Scan struk lebih akurat: kertas struk dipotong dan diperbesar dulu, total dicek silang dengan tunai, kembalian, subtotal, dan pajak', 'Salah baca angka di struk (O jadi 0, Tota1, 25.000,-) dibereskan otomatis', 'Geser kartu ke kiri untuk kartu berikutnya, sama arahnya dengan titik penanda', 'Menarik kartu ke tumpukan sekarang memakai pegas yang mengikuti kecepatan jari, lebih halus', 'Pilih kartu: tombol Lihat semua per bank, dan Belum ada? untuk foto kartu sendiri', 'Hapus sekarang bisa diurungkan: tombol Urungkan muncul beberapa detik', 'Geser transaksi ke kiri untuk hapus, ke kanan untuk mencatatnya lagi hari ini', 'Transaksi yang sering muncul jadi tombol cepat di layar catat', 'Hasil scan menandai bagian yang perlu dicek lagi', 'Cari transaksi lebih pintar: gopay desember >100rb', 'Muncul pemberitahuan saat versi baru siap, dan penanda saat offline', 'Ringkasan minggu lalu di Beranda setiap Senin sampai Rabu', 'Teks kecil sedikit diperbesar agar lebih mudah dibaca']],
   ['5.4', ['Tambah kartu lebih ringkas: pilih jenis, geser deretan kartu kecil, lalu isi informasinya', 'Isi informasi kartu dari foto: bank, nama kartu, dan 4 digit terakhir terbaca otomatis di HP', 'E-wallet tanpa 4 digit terakhir, tunai cukup nama saja', 'Desain baru untuk tunai: Mint, Koral, Lilac, Samudra, Mentari, Malam, Sage, Mono']],
   ['5.3', ['Saat menambah akun, galeri kartu hanya menampilkan kartu sesuai jenisnya: e-wallet saja untuk E-Wallet, kartu kredit saja untuk Kredit, kartu debit saja untuk Debit']],
   ['5.2', ['Tarik kartu yang terbuka ke bawah untuk mengembalikannya ke tumpukan: kartu mengikuti jari, tumpukannya membuka, lalu kartu lain menutup di atasnya. Tiket juga bisa', 'Geser kartu ke samping sekarang mengikuti jari', 'Ikon kategori melompat ke pesan di atas saat transaksi tersimpan, dan koin berhamburan saat tagihan lunas atau uang masuk', 'Tarik layar utama ke bawah, ada yang mengintip', 'Angka yang diketik, pilihan, sakelar, dan pesan kecil bergerak lebih halus']],
