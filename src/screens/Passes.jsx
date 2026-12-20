@@ -12,6 +12,7 @@ import { useTicketImport } from '../ticketImport.jsx';
 import { icsFor } from '../ticket.js';
 import { milestonesFor, nextTrip, startOf } from '../tripAlerts.js';
 import { EmoneySection } from './Emoney.jsx';
+import { SearchButton } from '../search.jsx';
 
 export const PASS_KINDS = {
   flight: { label: 'Pesawat', Icon: Plane, color: '#1f4fa8' },
@@ -182,18 +183,21 @@ export function PassesTab({ initial }) {
   return (
     <div className="screen">
       <div className="top">
-        <h1>Dompet</h1>
-        {view === 'tix' && <div className="row gap8">
+        <h1>Tiket</h1>
+        <div className="row gap8">
+          <SearchButton />
+          {view === 'tix' && <>
           <button className="icon-btn" onClick={imp.open} aria-label="Impor tiket dari gambar atau PDF"><FileUp size={19} /></button>
           <button className="icon-btn" onClick={add} aria-label="Tambah tiket"><Plus size={20} /></button>
-        </div>}
+          </>}
+        </div>
         {imp.input}
       </div>
       <Segmented value={view} onChange={setView} options={[['tix', 'Tiket & paspor'], ['emoney', 'E-money']]} />
       {view === 'emoney' ? <EmoneySection /> : <>
       <TripCountdown />
       {passes.length === 0 ? (
-        <Empty icon="🎫" title="Dompet tiketmu masih kosong" body="Simpan boarding pass, tiket kereta, konser, bioskop, paspor, atau kartu member. Kodenya siap dipindai tanpa buka aplikasi lain." action={<div className="row gap8"><button className="btn primary" onClick={imp.open}><FileUp size={16} /> Impor e-tiket</button><button className="btn ghost" onClick={add}>Isi manual</button></div>} />
+        <Empty icon="🎫" title="Belum ada tiket" body="Simpan boarding pass, tiket kereta, konser, bioskop, paspor, atau kartu member. Kodenya siap dipindai tanpa buka aplikasi lain." action={<div className="row gap8"><button className="btn primary" onClick={imp.open}><FileUp size={16} /> Impor e-tiket</button><button className="btn ghost" onClick={add}>Isi manual</button></div>} />
       ) : null}
       {passes.length === 0 ? (
         <Tip>Dari Traveloka, Tiket.com, Agoda, KAI Access, atau aplikasi maskapai: buka e-tiket, ketuk Bagikan, lalu pilih Celengan. Bisa juga screenshot atau PDF lewat tombol Impor. Kode QR / barcode asli ikut disimpan.</Tip>
@@ -406,7 +410,7 @@ export function PassEditor({ pass, draft }) {
       <Field label="Catatan"><textarea rows={2} value={f.note || ''} onChange={set('note')} placeholder="Opsional" /></Field>
       <button className="btn primary wide big mt16" onClick={save}>Simpan</button>
       {editing && (
-        <button className="btn ghost wide mt8" onClick={() => nav.sheet(() => <Confirm title="Hapus tiket ini?" body="Tiket dan kodenya akan dihapus." yes="Hapus" danger onYes={() => { remove('passes', pass.id); nav.close(); nav.close(); toast('Tiket dihapus'); }} />)}>
+        <button className="btn ghost wide mt8" onClick={() => (() => { remove('passes', pass.id); nav.close(); nav.close(); toast('Tiket dihapus'); })()}>
           <Trash2 size={16} /> Hapus
         </button>
       )}
