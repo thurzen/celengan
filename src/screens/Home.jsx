@@ -14,10 +14,12 @@ import { EmoneyLow } from './Emoney.jsx';
 import { UpdateBanner, useApkUpdate } from '../native.jsx';
 import { ProfileSheet, ProfileBadge } from '../profileUI.jsx';
 import { activeProfile } from '../profiles.js';
-import { SkyToggle } from '../sky.jsx';
 import { SpendHero, useCycle } from '../overview.jsx';
 import { InboxBanner } from '../native.jsx';
 import { SyncBanner } from '../sheets.jsx';
+import { FirstRecord, WeeklyNote } from '../nudges.jsx';
+import { InstallCard } from '../install.jsx';
+import { SearchButton } from '../search.jsx';
 
 function greeting() {
   const h = new Date().getHours();
@@ -59,7 +61,7 @@ export function HomeTab({ go }) {
           </div>
         </button>
         <div className="row gap8">
-          <SkyToggle />
+          <SearchButton />
           <HideToggle />
           <button className="icon-btn" onClick={() => nav.page(() => <Settings />)} aria-label={update.upd ? 'Pengaturan, ada versi baru' : 'Pengaturan'}>
             <Gear size={19} />{update.upd && <i className="dot" />}
@@ -67,32 +69,20 @@ export function HomeTab({ go }) {
         </div>
       </div>
 
-      <UpdateBanner info={update} />
-      <DemoBanner />
-      <InboxBanner />
-      <SyncBanner />
-      <BackupReminder />
-      <TripCountdown home />
-      <EmoneyLow go={go} />
+      {/* at most one slim banner: the first one that has something to say wins (see .home-banners) */}
+      <div className="home-banners">
+        <UpdateBanner info={update} />
+        <DemoBanner />
+        <BackupReminder />
+        <InstallCard />
+        <SyncBanner />
+        <InboxBanner />
+        <EmoneyLow go={go} />
+        <WeeklyNote />
+      </div>
 
-      <button className="card hero worth-hero" onClick={() => go('worth')}>
-        <div className="row between">
-          <div className="label">Kekayaan bersih</div>
-          <ChevronRight size={16} className="muted" />
-        </div>
-        <div className="row between baseline">
-          <Money v={worth.net} className="big" animate />
-          {change != null && (
-            <span className={'delta ' + (change >= 0 ? 'good' : 'bad')}>
-              {change >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />} {pct(Math.abs(change), 1)}
-            </span>
-          )}
-        </div>
-        {pts.length > 1 && <AreaChart points={pts} height={64} />}
-      </button>
-
+      <FirstRecord />
       <SpendHero d={cycle} onClick={() => go('stats')} />
-
       {(bills.length > 0 || cards.length > 0) && (
         <>
           <div className="section-title row between">
@@ -118,6 +108,16 @@ export function HomeTab({ go }) {
         </>
       )}
 
+      <div className="section-title row between">
+        <span>Transaksi terakhir</span>
+        {state.txns.length > 0 && <button className="link" onClick={() => nav.page(() => <AllTxns />)}>Semua</button>}
+      </div>
+      {state.accounts.length === 0 ? (
+        <Empty icon="👛" title="Mulai dari kartu" body="Tambahkan rekening, e-wallet, atau dompet tunai dulu di tab Kartu." action={<button className="btn primary" onClick={() => go('cards')}>Ke tab Kartu</button>} />
+      ) : (
+        <TxnGroups txns={state.txns} limit={8} showAccount />
+      )}
+
       {state.goals.length > 0 && (
         <>
           <div className="section-title row between">
@@ -141,15 +141,23 @@ export function HomeTab({ go }) {
         </>
       )}
 
-      <div className="section-title row between">
-        <span>Transaksi terakhir</span>
-        {state.txns.length > 0 && <button className="link" onClick={() => nav.page(() => <AllTxns />)}>Semua</button>}
-      </div>
-      {state.accounts.length === 0 ? (
-        <Empty icon="👛" title="Mulai dari kartu" body="Tambahkan rekening, e-wallet, atau dompet tunai dulu di tab Kartu." action={<button className="btn primary" onClick={() => go('cards')}>Ke tab Kartu</button>} />
-      ) : (
-        <TxnGroups txns={state.txns} limit={8} showAccount />
-      )}
+      <button className="card hero worth-hero" onClick={() => go('worth')}>
+        <div className="row between">
+          <div className="label">Kekayaan bersih</div>
+          <ChevronRight size={16} className="muted" />
+        </div>
+        <div className="row between baseline">
+          <Money v={worth.net} className="big" animate />
+          {change != null && (
+            <span className={'delta ' + (change >= 0 ? 'good' : 'bad')}>
+              {change >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />} {pct(Math.abs(change), 1)}
+            </span>
+          )}
+        </div>
+        {pts.length > 1 && <AreaChart points={pts} height={64} />}
+      </button>
+
+      <TripCountdown home />
     </div>
   );
 }

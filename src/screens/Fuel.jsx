@@ -206,7 +206,7 @@ function VehicleSheet({ v, onDone }) {
       <div className="row veh-colors">{VEHICLE_COLORS.map((c, i) => <button key={c} style={{ background: c }} className={f.color === c ? 'on' : ''} aria-label={'Warna ' + (i + 1)} aria-pressed={f.color === c} onClick={() => set({ color: c })} />)}</div>
       <Field label="Nama panggilan (opsional)"><input value={f.name} onChange={(e) => { setNamed(true); set({ name: e.target.value }); }} placeholder="Motor kantor" /></Field>
       <button className="btn primary wide big mt12" onClick={save}><Check size={18} /> Simpan</button>
-      {v && <button className="btn ghost wide mt8" onClick={() => nav.sheet(() => <Confirm title={`Hapus ${v.name}?`} body={count ? `${count} catatan isi bensinnya ikut terhapus. Transaksi pengeluarannya tetap ada.` : 'Belum ada catatan bensin untuk kendaraan ini.'} yes="Hapus" danger onYes={del} />)}><Trash2 size={16} /> Hapus kendaraan</button>}
+      {v && <button className="btn ghost wide mt8" onClick={() => del()}><Trash2 size={16} /> Hapus kendaraan</button>}
     </div>
   );
 }
@@ -399,7 +399,7 @@ export function FuelEditor({ fill, seed, vehicleId, photo, scanned, done }) {
             </>
           )}
           <button className="btn primary wide big mt12" onClick={save}><Check size={18} /> Simpan</button>
-          {fill && <button className="btn ghost wide mt8" onClick={() => nav.sheet(() => <Confirm title="Hapus catatan ini?" body={linked ? 'Transaksi pengeluarannya ikut terhapus.' : 'Hitungan km per liter akan disesuaikan.'} yes="Hapus" danger onYes={del} />)}><Trash2 size={16} /> Hapus</button>}
+          {fill && <button className="btn ghost wide mt8" onClick={() => del()}><Trash2 size={16} /> Hapus</button>}
         </>
       )}
     </div>
