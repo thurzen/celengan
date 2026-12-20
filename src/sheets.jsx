@@ -111,7 +111,10 @@ export function SyncBanner() {
 
 // receipt text through Google OCR
 export async function googleOcr(state, dataUrl) {
-  const r = await sheetsCall(state.settings.sheets, 'ocr', { image: dataUrl.split(',')[1] });
+  // the paper only, so Google sees large letters and the upload stays small
+  const { cropPaper } = await import('./paper.js');
+  const img = await cropPaper(dataUrl, { width: 1400, maxSide: 4200 }).catch(() => dataUrl);
+  const r = await sheetsCall(state.settings.sheets, 'ocr', { image: img.split(',')[1] });
   return r.text || '';
 }
 

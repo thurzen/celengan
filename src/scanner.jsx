@@ -176,7 +176,7 @@ export function ScanFlow({ title = 'Scan struk', hint = 'Posisikan struk di dala
     const r = box.current.getBoundingClientRect(), ar = r.width / r.height;
     let w = sw, h = sh;
     if (sw / sh > ar) w = sh * ar; else h = sw / ar;
-    const k = Math.min(1, 2000 / Math.max(w, h)), c = document.createElement('canvas');
+    const k = Math.min(1, 3200 / Math.max(w, h)), c = document.createElement('canvas');
     c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext('2d').drawImage(src, (sw - w) / 2, (sh - h) / 2, w, h, 0, 0, c.width, c.height);
     return c;
@@ -206,7 +206,7 @@ export function ScanFlow({ title = 'Scan struk', hint = 'Posisikan struk di dala
     stop();
     try {
       const { shrink } = await import('./receipt.jsx');
-      const url = await shrink(f, 1800);
+      const url = await shrink(f, 3200); // the paper is cut out later, so keep the pixels
       const img = new Image();
       await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
       if (!alive.current) return;

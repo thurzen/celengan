@@ -16,6 +16,11 @@ export function SearchFab({ go, actions }) {
   const input = useRef(null);
 
   useEffect(() => {
+    const o = () => { navigator.vibrate?.(7); setOpen(true); };
+    window.addEventListener('celengan:search', o);
+    return () => window.removeEventListener('celengan:search', o);
+  }, []);
+  useEffect(() => {
     if (!open) return;
     const t = setTimeout(() => input.current?.focus(), 260); // after the grow animation
     const esc = (e) => e.key === 'Escape' && close();
@@ -33,11 +38,11 @@ export function SearchFab({ go, actions }) {
     // screens
     add('Halaman', 'Beranda', 'Ringkasan hari ini', House, () => go('home'), 'home awal');
     add('Halaman', 'Kartu', 'Rekening, kartu kredit, e-wallet', CreditCard, () => go('cards'), 'dompet bank saldo limit');
-    add('Halaman', 'Ringkasan', 'Sisa anggaran, tren, rasio tabungan', PieChart, () => go('stats'), 'overview dashboard');
-    add('Halaman', 'Pengeluaran', 'Statistik per kategori', ShoppingCart, () => go('stats'), 'statistik belanja spending');
+    add('Halaman', 'Pengeluaran', 'Sisa anggaran, tren, rasio tabungan', PieChart, () => go('stats'), 'ringkasan overview dashboard');
+    add('Halaman', 'Pengeluaran per kategori', 'Statistik per kategori', ShoppingCart, () => go('stats'), 'statistik belanja spending');
     add('Halaman', 'Anggaran', 'Batas belanja per kategori', ShoppingCart, () => go('stats'), 'budget');
     add('Halaman', 'Tagihan', 'Langganan, cicilan, KPR', CalendarClock, () => go('bills'), 'bills jatuh tempo');
-    add('Halaman', 'Kekayaan bersih', 'Aset dan utang', Briefcase, () => go('worth'), 'aset net worth investasi emas');
+    add('Halaman', 'Aset', 'Kekayaan bersih: aset dan utang', Briefcase, () => go('worth'), 'kekayaan net worth investasi emas');
     add('Halaman', 'Target', 'Tabungan untuk tujuan', Target, () => go('worth', 'goals'), 'goal nabung');
     add('Halaman', 'Utang & piutang', 'Cicilan, bunga, jatuh tempo, jaminan', Briefcase, () => go('worth', 'debts'), 'hutang utang pinjaman piutang cicilan kredit leasing paylater bunga jaminan');
     add('Aksi', 'Catat utang / piutang', 'Pinjaman baru dengan cicilan', Briefcase, () => actions.add('debt'));
@@ -49,7 +54,7 @@ export function SearchFab({ go, actions }) {
     add('Aksi', 'Kalkulator split', 'Total dibagi berapa orang, donatur, traktiran', Calculator, () => actions.splitQuick(), 'kalkulator bagi rata per orang patungan donatur');
     for (const b of state.splits || []) add('Split bill', b.title || 'Tagihan', fmtDate(b.date) + ' · ' + (b.people || []).map((p) => p.name).join(', '), Users, () => actions.splitOpen(b.id));
     for (const d of state.debts || []) add(d.dir === 'lend' ? 'Piutang' : 'Utang', d.person, (d.dir === 'lend' ? 'piutang' : 'utang') + (d.note ? ' · ' + d.note : ''), Briefcase, () => go('worth', 'debts'));
-    add('Halaman', 'Tiket & paspor', 'Boarding pass, kereta, konser', Ticket, () => go('passes'), 'pesawat paspor bioskop member');
+    add('Halaman', 'Tiket', 'Boarding pass, kereta, konser', Ticket, () => go('passes'), 'pesawat paspor bioskop member');
     add('Halaman', 'E-money', 'Flazz, e-money Mandiri, BRIZZI, TapCash: saldo & riwayat tap', CreditCard, () => go('passes', 'emoney'), 'emoney flazz brizzi tapcash jakcard kmt tol krl parkir saldo nfc');
     for (const c of state.emoney || []) add('E-money', c.name || c.provider, (c.last4 ? '•••• ' + c.last4 : 'kartu prabayar'), CreditCard, () => go('passes', 'emoney'));
     add('Pengaturan', 'Pengaturan', 'Tema, keamanan, backup', Gear, () => actions.settings(), 'setting');
@@ -90,7 +95,7 @@ export function SearchFab({ go, actions }) {
   return (
     <>
       <div className={'sfab-veil' + (open ? ' show' : '')} onClick={close} />
-      <div className={'sfab' + (open ? ' open' : '')} role={open ? 'dialog' : undefined} aria-label={open ? 'Cari' : undefined}>
+      <div className={'sfab' + (open ? ' open' : '')} role={open ? 'dialog' : undefined} aria-label={open ? 'Cari' : undefined} inert={open ? undefined : ''}>
         {open && (
           <div className="glass sfab-results" role="listbox">
             {Object.entries(groups).map(([g, list]) => (
@@ -118,5 +123,14 @@ export function SearchFab({ go, actions }) {
         </div>
       </div>
     </>
+  );
+}
+
+// the search entry in each tab's header
+export function SearchButton() {
+  return (
+    <button className="icon-btn" aria-label="Cari" onClick={() => window.dispatchEvent(new Event('celengan:search'))}>
+      <Search size={20} aria-hidden="true" />
+    </button>
   );
 }

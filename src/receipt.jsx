@@ -7,10 +7,11 @@ import { ScanFlow, Reading, WhenGone } from './scanner.jsx';
 import { useNav, SheetHeader, Field, toast, CatIcon, PageHeader } from './ui.jsx';
 import { fmt, todayStr, uid } from './lib.js';
 import { designById } from './designs.js';
+import { safeSet, safeGet } from './persist.js';
 
 const KEY = 'celengan.aiKey';
 export const getAiKey = () => localStorage.getItem(KEY) || '';
-const setAiKey = (k) => (k ? localStorage.setItem(KEY, k) : localStorage.removeItem(KEY));
+const setAiKey = (k) => (k ? safeSet(KEY, k) : localStorage.removeItem(KEY));
 const ai = () => import('./receipt-ai.js');
 
 // scale so the longer side is at most `max` px, re-encode as JPEG
@@ -90,7 +91,7 @@ function ReceiptSheet({ image, retake, first, done }) {
     setR(out);
     setCategoryId(out.category_id);
     const guess = state.accounts.find((a) => a.id === out.account_id);
-    setAccountId(guess?.id || localStorage.getItem('celengan.lastAcc') || state.accounts[0]?.id);
+    setAccountId(guess?.id || safeGet('celengan.lastAcc') || state.accounts[0]?.id);
   };
   const run = async (useMode = mode) => {
     setErr(''); setR(null); setMode(useMode); setProgress('');
@@ -147,10 +148,23 @@ function ReceiptSheet({ image, retake, first, done }) {
   });
   const save = () => {
     upsert('txns', txn());
-    localStorage.setItem('celengan.lastAcc', accountId);
+    safeSet('celengan.lastAcc', accountId);
     (done || nav.close)();
     toast('Tercatat ' + fmt(r.total));
   };
+  // what the reader is not sure about, so only those get a second look
+  const doubt = (() => {
+    if (!r || !r.is_receipt) return {};
+    const sum = (r.items || []).reduce((a, i) => a + (Number(i.price) || 0), 0);
+    const off = sum > 0 && r.total > 0 && Math.abs(sum - r.total) / r.total > 0.15 && sum < r.total * 3;
+    return {
+      total: !r.total || r.sure === false || (r.sure !== true && off),
+      date: !r.date || (mode !== 'ai' && r.raw && r.date === todayStr() && !/\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}/.test(r.raw)),
+      merchant: !r.merchant,
+      account: !state.accounts.some((a) => a.id === r.account_id),
+    };
+  })();
+  const doubts = [doubt.total && 'total', doubt.date && 'tanggal', doubt.merchant && 'nama toko', doubt.account && 'akun pembayaran'].filter(Boolean);
   return (
     <div className="pad receipt">
       <SheetHeader title="Scan struk" />
@@ -178,13 +192,14 @@ function ReceiptSheet({ image, retake, first, done }) {
       )}
       {r && r.is_receipt && (
         <>
+          {doubts.length > 0 && <div className="rc-doubt">Cek lagi: <b>{doubts.join(', ')}</b></div>}
           <div className="card rc-sum">
             <div className="row between baseline">
               <div className="grow">
-                <div className="strong ellipsis">{r.merchant || 'Tanpa nama'}</div>
-                <small className="muted">{r.date || 'Tanggal tidak tertulis'}{r.currency && r.currency !== state.settings.currency ? ' · ' + r.currency : ''}</small>
+                <div className={'strong ellipsis' + (doubt.merchant ? ' doubt' : '')}>{r.merchant || 'Tanpa nama'}</div>
+                <small className={'muted' + (doubt.date ? ' doubt' : '')}>{r.date || 'Tanggal tidak tertulis'}{doubt.date && r.date ? ' (hari ini)' : ''}{r.currency && r.currency !== state.settings.currency ? ' · ' + r.currency : ''}</small>
               </div>
-              <b className="mid">{fmt(r.total, { cur: r.currency in { IDR: 1, USD: 1, SGD: 1, MYR: 1, EUR: 1, JPY: 1, SAR: 1, AUD: 1 } ? r.currency : state.settings.currency })}</b>
+              <b className={'mid' + (doubt.total ? ' doubt' : '')}>{fmt(r.total, { cur: r.currency in { IDR: 1, USD: 1, SGD: 1, MYR: 1, EUR: 1, JPY: 1, SAR: 1, AUD: 1 } ? r.currency : state.settings.currency })}</b>
             </div>
             {r.items.length > 0 && (
               <div className="rc-items">
@@ -344,7 +359,7 @@ export { Images as GalleryIcon };
 // a receipt image shared from another app
 export async function receiptFromFile(nav, file, retake) {
   try {
-    const url = await shrink(file, 1568);
+    const url = await shrink(file, 3200);
     nav.sheet(() => <ReceiptSheet image={url} retake={retake || (() => {})} />, { tall: true });
   } catch {
     toast('Foto tidak bisa dibuka');
