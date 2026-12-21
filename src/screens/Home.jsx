@@ -20,6 +20,7 @@ import { SyncBanner } from '../sheets.jsx';
 import { FirstRecord, WeeklyNote } from '../nudges.jsx';
 import { InstallCard } from '../install.jsx';
 import { SearchButton } from '../search.jsx';
+import { HomeWidgets } from '../widgets.jsx';
 
 function greeting() {
   const h = new Date().getHours();
@@ -83,6 +84,7 @@ export function HomeTab({ go }) {
 
       <FirstRecord />
       <SpendHero d={cycle} onClick={() => go('stats')} />
+      <HomeWidgets go={go} />
       {(bills.length > 0 || cards.length > 0) && (
         <>
           <div className="section-title row between">
