@@ -1,6 +1,6 @@
 /**
  * Celengan server — runs in YOUR Google account, free.
- * - Saves Celengan data to a Google Sheet ("Celengan") + a sync file in Drive ("Celengan Sync")
+ * - Saves Celengan data to a Google Sheet ("Celengan") + a sync file in Drive ("CELENGAN")
  * - Lets your other phone pull the same data
  * - Reads receipts with Google OCR (needs Services → Drive API)
  * - Finds pictures of your cards (image search)
@@ -56,18 +56,18 @@ function book() {
   return ss;
 }
 
-// remembered by id; if several "Celengan Sync" folders exist, use the one that has files
+// remembered by id; if several "CELENGAN" folders exist, use the one that has files
 function folder() {
   var p = PropertiesService.getScriptProperties();
   var id = p.getProperty('FOLDER');
   if (id) { try { var known = DriveApp.getFolderById(id); if (!known.isTrashed()) return known; } catch (e) {} }
-  var it = DriveApp.getFoldersByName('Celengan Sync'), pick = null;
+  var it = DriveApp.getFoldersByName('CELENGAN'), pick = null;
   while (it.hasNext()) {
     var f = it.next();
     if (f.isTrashed()) continue;
     if (!pick || (!pick.getFiles().hasNext() && f.getFiles().hasNext())) pick = f;
   }
-  if (!pick) pick = DriveApp.createFolder('Celengan Sync');
+  if (!pick) pick = DriveApp.createFolder('CELENGAN');
   p.setProperty('FOLDER', pick.getId());
   return pick;
 }
