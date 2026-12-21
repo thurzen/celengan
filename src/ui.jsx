@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { X, ChevronLeft, Delete, Wifi, Eye, EyeOff, Check, Wallet as WalletIcon, Banknote } from 'lucide-react';
 import { fmt, uid, clamp } from './lib.js';
 import { useStore, ACCOUNT_TYPES, takeUndo } from './store.jsx';
+import { FlatIcon } from './icons.jsx';
 import { designById } from './designs.js';
 import { flyHome } from './cardDrag.js';
 import { drag, spring, SPRING, project, rubber } from './spring.js';
@@ -399,8 +400,8 @@ export function HideToggle() {
 
 export function CatIcon({ cat, size = 40 }) {
   return (
-    <span className="cat-ico" style={{ width: size, height: size, background: cat.color + '26', fontSize: size * 0.48 }}>
-      {cat.icon}
+    <span className="cat-ico" style={{ width: size, height: size, background: cat.color + '26', color: cat.color }}>
+      <FlatIcon icon={cat.icon || cat.id} size={Math.round(size * 0.48)} />
     </span>
   );
 }
@@ -711,7 +712,7 @@ export function Confirm({ title, body, yes = 'Hapus', onYes, danger = true }) {
 export function Empty({ icon, title, body, action }) {
   return (
     <div className="empty">
-      <div className="empty-ico">{icon}</div>
+      <div className="empty-ico"><FlatIcon icon={icon} size={28} /></div>
       <b>{title}</b>
       {body && <p className="muted small">{body}</p>}
       {action}

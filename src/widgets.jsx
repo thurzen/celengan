@@ -4,35 +4,36 @@ import { useStore } from './store.jsx';
 import { useNav, SheetHeader, Field, MoneyInput, ColorPicker, toast } from './ui.jsx';
 import { uid, todayStr, fmt } from './lib.js';
 import { refreshMarket } from './market.js';
+import { FlatIcon } from './icons.jsx';
 import { AddTxn } from './screens/Txn.jsx';
 import { QuickSplit, SplitHome } from './screens/Split.jsx';
 import { billsForMonth, BillEditor } from './screens/Bills.jsx';
 
 export const WIDGET_TYPES = [
-  { id: 'quick_expense', label: 'Catat Pengeluaran', emoji: '💸', color: '#FF7A59', desc: '1 ketuk langsung catat jajan atau buka form cepat' },
-  { id: 'split_bill', label: 'Split Bill', emoji: '🧾', color: '#6366F1', desc: 'Kalkulator patungan atau daftar tagihan bareng' },
-  { id: 'gold_price', label: 'Cek Harga Emas', emoji: '🪙', color: '#F59E0B', desc: 'Harga emas/gram live + hitung cepat 1g, 5g, 10g' },
-  { id: 'bill_reminder', label: 'Pengingat Tagihan', emoji: '⏰', color: '#10B981', desc: 'Pantau tagihan terdekat & tambah pengingat cepat' },
+  { id: 'quick_expense', label: 'Catat Pengeluaran', icon: 'wallet', color: '#FF7A59', desc: '1 ketuk langsung catat jajan atau buka form cepat' },
+  { id: 'split_bill', label: 'Split Bill', icon: 'receipt', color: '#6366F1', desc: 'Kalkulator patungan atau daftar tagihan bareng' },
+  { id: 'gold_price', label: 'Cek Harga Emas', icon: 'coins', color: '#F59E0B', desc: 'Harga emas/gram live + hitung cepat 1g, 5g, 10g' },
+  { id: 'bill_reminder', label: 'Pengingat Tagihan', icon: 'bell', color: '#10B981', desc: 'Pantau tagihan terdekat & tambah pengingat cepat' },
 ];
 
-const WIDGET_EMOJIS = ['☕', '🍜', '🛵', '🛒', '💸', '🧾', '🍕', '🪙', '⏰', '💡', '📱', '🎮', '🎬', '✨'];
+const WIDGET_ICONS = ['coffee', 'utensils', 'car', 'cart', 'wallet', 'receipt', 'pizza', 'coins', 'bell', 'lightbulb', 'smartphone', 'gamepad', 'film', 'sparkles'];
 const WIDGET_COLORS = ['#FF7A59', '#F59E0B', '#10B981', '#0EA5E9', '#6366F1', '#EC4899'];
 
 function makePreset(type) {
   const t = WIDGET_TYPES.find((x) => x.id === type) || WIDGET_TYPES[0];
   if (type === 'quick_expense') {
-    return { id: uid(), type, title: 'Kopi / Jajan', emoji: '☕', color: t.color, amount: 0, categoryId: 'makan', accountId: '' };
+    return { id: uid(), type, title: 'Kopi / Jajan', icon: 'coffee', color: t.color, amount: 0, categoryId: 'makan', accountId: '' };
   }
   if (type === 'split_bill') {
-    return { id: uid(), type, title: 'Split Bill', emoji: '🧾', color: t.color, openMode: 'quick' };
+    return { id: uid(), type, title: 'Split Bill', icon: 'receipt', color: t.color, openMode: 'quick' };
   }
   if (type === 'gold_price') {
-    return { id: uid(), type, title: 'Harga Emas', emoji: '🪙', color: t.color };
+    return { id: uid(), type, title: 'Harga Emas', icon: 'coins', color: t.color };
   }
-  return { id: uid(), type: 'bill_reminder', title: 'Pengingat Tagihan', emoji: '⏰', color: t.color };
+  return { id: uid(), type: 'bill_reminder', title: 'Pengingat Tagihan', icon: 'bell', color: t.color };
 }
 
-function GoldWidgetBody({ w }) {
+function GoldWidgetBody() {
   const { s, setSettings } = useStore();
   const [grams, setGrams] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -45,7 +46,7 @@ function GoldWidgetBody({ w }) {
     setBusy(true);
     try {
       await refreshMarket(s, setSettings);
-      toast('Harga emas diperbarui ✓');
+      toast('Harga emas diperbarui');
     } catch {
       toast('Gagal memuat harga emas');
     }
@@ -71,7 +72,7 @@ function GoldWidgetBody({ w }) {
             {g}g
           </button>
         ))}
-        <span className="hw-meta">{s.goldAt ? `Update ${s.goldAt}` : 'Ketuk ↻'}</span>
+        <span className="hw-meta">{s.goldAt ? `Update ${s.goldAt}` : 'Ketuk muat ulang'}</span>
       </div>
     </>
   );
@@ -91,12 +92,6 @@ export function HomeWidgets({ go }) {
   ].filter((x) => !x.paid && x.days >= -31);
 
   const saveWidgets = (next) => setSettings({ homeWidgets: next });
-
-  const addQuickPreset = (type) => {
-    const item = makePreset(type);
-    saveWidgets([...widgets, item]);
-    toast(`${item.emoji} Widget ${item.title} ditambahkan`);
-  };
 
   const openCreator = (existing = null) => {
     nav.sheet(() => (
@@ -129,7 +124,7 @@ export function HomeWidgets({ go }) {
             createdAt: Date.now(),
           },
         });
-        toast(`${w.emoji} ${w.title} dicatat (${fmt(w.amount, s.currency)}) ✓`);
+        toast(`${w.title} dicatat (${fmt(w.amount, s.currency)})`);
       } else {
         nav.sheet(() => (
           <AddTxn
@@ -153,7 +148,7 @@ export function HomeWidgets({ go }) {
     if (w.type === 'gold_price') {
       if (!navigator.onLine) return toast('Sedang offline');
       refreshMarket(s, setSettings)
-        .then(() => toast('Harga emas terbaru dimuat ✓'))
+        .then(() => toast('Harga emas terbaru dimuat'))
         .catch(() => toast('Gagal memuat harga emas'));
       return;
     }
@@ -163,113 +158,101 @@ export function HomeWidgets({ go }) {
     }
   };
 
+  if (widgets.length === 0) {
+    return (
+      <button type="button" className="card hw-empty-slim" onClick={() => openCreator(null)}>
+        <span className="hw-ico sm" style={{ '--wc': 'var(--accent)' }}><FlatIcon icon="grid" size={16} /></span>
+        <span className="grow strong small">Tambah widget Beranda</span>
+        <span className="hw-add-tag"><Plus size={14} /> Buat</span>
+      </button>
+    );
+  }
+
   return (
     <section className="hw-wrap">
       <div className="section-title row between">
         <span>Widget Saya</span>
         <div className="row gap8">
-          {widgets.length > 0 && (
-            <button type="button" className="link" onClick={() => setEditing((v) => !v)}>
-              {editing ? 'Selesai' : 'Atur'}
-            </button>
-          )}
+          <button type="button" className="link" onClick={() => setEditing((v) => !v)}>
+            {editing ? 'Selesai' : 'Atur'}
+          </button>
           <button type="button" className="link row gap4" onClick={() => openCreator(null)}>
             <Plus size={14} /> Buat
           </button>
         </div>
       </div>
 
-      {widgets.length === 0 ? (
-        <div className="card pad hw-empty">
-          <div className="row between gap8">
-            <div>
-              <div className="strong">✨ Tambah widget lucu di Beranda</div>
-              <small className="muted">Sekali ketuk untuk catat jajan, split bill, harga emas, atau tagihan.</small>
-            </div>
-            <button type="button" className="btn sm primary" onClick={() => openCreator(null)}>
-              <Plus size={14} /> Custom
-            </button>
-          </div>
-          <div className="hw-preset-row">
-            {WIDGET_TYPES.map((t) => (
-              <button key={t.id} type="button" className="chip sm" onClick={() => addQuickPreset(t.id)}>
-                {t.emoji} + {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div className="hw-grid">
-          {widgets.map((w) => {
-            const tint = w.color || '#FF7A59';
-            const nearest = upcomingBills[0];
-            return (
-              <div
-                key={w.id}
-                role="button"
-                tabIndex={0}
-                className={'card hw-card' + (w.type === 'gold_price' ? ' wide' : '') + (editing ? ' editing' : '')}
-                style={{ '--wc': tint }}
-                onClick={() => handleTap(w)}
-                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleTap(w)}
-              >
-                <div className="row between gap8">
-                  <span className="hw-ico">{w.emoji || '✨'}</span>
-                  {editing ? (
-                    <div className="row gap4" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" className="hw-mini-btn" onClick={() => openCreator(w)} aria-label="Edit widget">
-                        <Pencil size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className="hw-mini-btn danger"
-                        onClick={() => {
-                          saveWidgets(widgets.filter((x) => x.id !== w.id));
-                          toast('Widget dihapus');
-                        }}
-                        aria-label="Hapus widget"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="hw-badge">
-                      {w.type === 'quick_expense' && (w.amount > 0 ? '1-tap' : 'Form')}
-                      {w.type === 'split_bill' && `${(state.splits || []).length} aktif`}
-                      {w.type === 'gold_price' && 'Live'}
-                      {w.type === 'bill_reminder' && `${upcomingBills.length} tagihan`}
-                    </span>
-                  )}
-                </div>
-
-                <div className="hw-title ellipsis">{w.title}</div>
-
-                {w.type === 'quick_expense' && (
-                  <small className="muted">
-                    {w.amount > 0 ? fmt(w.amount, s.currency) : 'Ketuk untuk catat cepat'}
-                  </small>
-                )}
-
-                {w.type === 'split_bill' && (
-                  <small className="muted">
-                    {w.openMode === 'list' ? 'Buka daftar patungan' : 'Hitung patungan cepat'}
-                  </small>
-                )}
-
-                {w.type === 'gold_price' && <GoldWidgetBody w={w} />}
-
-                {w.type === 'bill_reminder' && (
-                  <small className="muted ellipsis">
-                    {nearest
-                      ? `${nearest.b.name} · ${nearest.days <= 0 ? 'Jatuh tempo!' : `${nearest.days} hari lagi`}`
-                      : 'Semua tagihan aman ✓'}
-                  </small>
+      <div className="hw-grid">
+        {widgets.map((w) => {
+          const tint = w.color || '#FF7A59';
+          const nearest = upcomingBills[0];
+          const iconKey = w.icon || w.emoji || 'sparkles';
+          return (
+            <div
+              key={w.id}
+              role="button"
+              tabIndex={0}
+              className={'card hw-card' + (w.type === 'gold_price' ? ' wide' : '') + (editing ? ' editing' : '')}
+              style={{ '--wc': tint }}
+              onClick={() => handleTap(w)}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleTap(w)}
+            >
+              <div className="row between gap8">
+                <span className="hw-ico"><FlatIcon icon={iconKey} size={17} /></span>
+                {editing ? (
+                  <div className="row gap4" onClick={(e) => e.stopPropagation()}>
+                    <button type="button" className="hw-mini-btn" onClick={() => openCreator(w)} aria-label="Edit widget">
+                      <Pencil size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="hw-mini-btn danger"
+                      onClick={() => {
+                        saveWidgets(widgets.filter((x) => x.id !== w.id));
+                        toast('Widget dihapus');
+                      }}
+                      aria-label="Hapus widget"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ) : (
+                  <span className="hw-badge">
+                    {w.type === 'quick_expense' && (w.amount > 0 ? '1-tap' : 'Form')}
+                    {w.type === 'split_bill' && `${(state.splits || []).length} aktif`}
+                    {w.type === 'gold_price' && 'Live'}
+                    {w.type === 'bill_reminder' && `${upcomingBills.length} tagihan`}
+                  </span>
                 )}
               </div>
-            );
-          })}
-        </div>
-      )}
+
+              <div className="hw-title ellipsis">{w.title}</div>
+
+              {w.type === 'quick_expense' && (
+                <small className="muted">
+                  {w.amount > 0 ? fmt(w.amount, s.currency) : 'Ketuk untuk catat cepat'}
+                </small>
+              )}
+
+              {w.type === 'split_bill' && (
+                <small className="muted">
+                  {w.openMode === 'list' ? 'Buka daftar patungan' : 'Hitung patungan cepat'}
+                </small>
+              )}
+
+              {w.type === 'gold_price' && <GoldWidgetBody />}
+
+              {w.type === 'bill_reminder' && (
+                <small className="muted ellipsis">
+                  {nearest
+                    ? `${nearest.b.name} · ${nearest.days <= 0 ? 'Jatuh tempo' : `${nearest.days} hari lagi`}`
+                    : 'Semua tagihan aman'}
+                </small>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -279,7 +262,7 @@ function WidgetCreatorSheet({ existing, onSave, onDelete }) {
   const nav = useNav();
   const [type, setType] = useState(existing?.type || 'quick_expense');
   const [title, setTitle] = useState(existing?.title || 'Kopi / Jajan');
-  const [emoji, setEmoji] = useState(existing?.emoji || '☕');
+  const [icon, setIcon] = useState(existing?.icon || existing?.emoji || 'coffee');
   const [color, setColor] = useState(existing?.color || '#FF7A59');
   const [amount, setAmount] = useState(existing?.amount || 0);
   const [categoryId, setCategoryId] = useState(existing?.categoryId || 'makan');
@@ -294,7 +277,7 @@ function WidgetCreatorSheet({ existing, onSave, onDelete }) {
     if (!existing) {
       const def = makePreset(nextType);
       setTitle(def.title);
-      setEmoji(def.emoji);
+      setIcon(def.icon);
       setColor(def.color);
     }
   };
@@ -306,12 +289,12 @@ function WidgetCreatorSheet({ existing, onSave, onDelete }) {
       id: existing?.id || uid(),
       type,
       title: cleanTitle,
-      emoji: emoji.trim() || '✨',
+      icon,
       color,
       ...(type === 'quick_expense' ? { amount: Number(amount) || 0, categoryId, accountId } : {}),
       ...(type === 'split_bill' || type === 'bill_reminder' ? { openMode } : {}),
     });
-    toast(existing ? 'Widget diperbarui ✓' : `${emoji || '✨'} Widget dibuat!`);
+    toast(existing ? 'Widget diperbarui' : 'Widget dibuat');
     nav.close();
   };
 
@@ -328,7 +311,7 @@ function WidgetCreatorSheet({ existing, onSave, onDelete }) {
               className={'hw-type-opt' + (type === t.id ? ' on' : '')}
               onClick={() => pickType(t.id)}
             >
-              <span className="hw-type-ico">{t.emoji}</span>
+              <span className="hw-ico sm" style={{ '--wc': t.color }}><FlatIcon icon={t.icon} size={16} /></span>
               <div className="strong small">{t.label}</div>
             </button>
           ))}
@@ -339,25 +322,19 @@ function WidgetCreatorSheet({ existing, onSave, onDelete }) {
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Misal: Kopi Pagi, Patungan, Emas" maxLength={28} />
       </Field>
 
-      <Field label="Ikon lucu">
+      <Field label="Ikon">
         <div className="hw-emoji-row">
-          {WIDGET_EMOJIS.map((em) => (
+          {WIDGET_ICONS.map((ic) => (
             <button
-              key={em}
+              key={ic}
               type="button"
-              className={'hw-emoji-btn' + (emoji === em ? ' on' : '')}
-              onClick={() => setEmoji(em)}
+              className={'hw-emoji-btn' + (icon === ic ? ' on' : '')}
+              onClick={() => setIcon(ic)}
+              aria-label={ic}
             >
-              {em}
+              <FlatIcon icon={ic} size={17} />
             </button>
           ))}
-          <input
-            className="hw-emoji-input"
-            value={emoji}
-            onChange={(e) => setEmoji(e.target.value)}
-            maxLength={4}
-            aria-label="Emoji kustom"
-          />
         </div>
       </Field>
 
@@ -373,7 +350,7 @@ function WidgetCreatorSheet({ existing, onSave, onDelete }) {
           <Field label="Kategori">
             <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
               {expenseCats.map((c) => (
-                <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
+                <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
           </Field>
