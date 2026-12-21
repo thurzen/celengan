@@ -23,7 +23,7 @@ import { SheetsPage } from '../sheets.jsx';
 import { checkAndUpdate, currentVersion, cmpVersion } from '../updater.js';
 import { useInstall } from '../install.jsx';
 
-export const VERSION = '5.7';
+export const VERSION = '5.8';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -324,6 +324,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['5.8', ['Transaksi di Beranda dibuat stack vertikal ringkas, ketuk untuk lihat per hari', 'Widget Beranda lebih hemat tempat saat kosong', 'Ikon aplikasi memakai desain flat minimalis', 'Tombol cari di pill header simetris dan seamless']],
   ['5.7', ['Widget Beranda kustom: buat widget lucu untuk catat pengeluaran 1 ketuk, split bill, cek harga emas live, dan pengingat tagihan', 'Sinkronisasi Google Drive memakai folder CELENGAN']],
   ['5.6', ['Tombol + langsung membuka catat transaksi; tahan untuk menu lengkap', 'Cari dari header setiap halaman', 'Mata uang selain rupiah bisa pakai desimal', 'Isian yang belum disimpan tidak hilang saat sheet tertutup', 'Hapus langsung dengan tombol Urungkan untuk semua data', 'Sheet, kartu, dan kalender mengikuti jari dan bisa ditangkap di tengah gerakan', 'Bisa dibuka offline, dan update tidak pernah memotong saat kamu mengetik', 'Peringatan jelas kalau penyimpanan HP penuh', 'Tombol lebih mudah disentuh dan teks lebih kontras']],
   ['5.5', ['Scan struk lebih akurat: kertas struk dipotong dan diperbesar dulu, total dicek silang dengan tunai, kembalian, subtotal, dan pajak', 'Salah baca angka di struk (O jadi 0, Tota1, 25.000,-) dibereskan otomatis', 'Geser kartu ke kiri untuk kartu berikutnya, sama arahnya dengan titik penanda', 'Menarik kartu ke tumpukan sekarang memakai pegas yang mengikuti kecepatan jari, lebih halus', 'Pilih kartu: tombol Lihat semua per bank, dan Belum ada? untuk foto kartu sendiri', 'Hapus sekarang bisa diurungkan: tombol Urungkan muncul beberapa detik', 'Geser transaksi ke kiri untuk hapus, ke kanan untuk mencatatnya lagi hari ini', 'Transaksi yang sering muncul jadi tombol cepat di layar catat', 'Hasil scan menandai bagian yang perlu dicek lagi', 'Cari transaksi lebih pintar: gopay desember >100rb', 'Muncul pemberitahuan saat versi baru siap, dan penanda saat offline', 'Ringkasan minggu lalu di Beranda setiap Senin sampai Rabu', 'Teks kecil sedikit diperbesar agar lebih mudah dibaca']],

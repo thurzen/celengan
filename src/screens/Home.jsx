@@ -1,8 +1,10 @@
-import { Settings as Gear, ChevronRight, ChevronDown, TrendingUp, TrendingDown } from 'lucide-react';
+import { useState } from 'react';
+import { Settings as Gear, ChevronRight, ChevronDown, ChevronUp, TrendingUp, TrendingDown, CreditCard, Receipt } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { useNav, Money, AreaChart, HideToggle, Ring, Empty } from '../ui.jsx';
 import { pct, fmtDate } from '../lib.js';
-import { TxnGroups, AllTxns, AddTxn } from './Txn.jsx';
+import { FlatIcon } from '../icons.jsx';
+import { TxnGroups, AllTxns } from './Txn.jsx';
 import { billsForMonth, BillTile } from './Bills.jsx';
 import { creditInfo, CardDetail } from './Cards.jsx';
 import { useWorthHistory, goalSaved } from './Worth.jsx';
@@ -93,7 +95,7 @@ export function HomeTab({ go }) {
           </div>
           {cards.map((c) => (
             <button key={c.a.id} className="due-card" onClick={() => nav.page(() => <CardDetail id={c.a.id} />)}>
-              <span className="due-ico">💳</span>
+              <span className="due-ico"><CreditCard size={18} strokeWidth={1.9} /></span>
               <div className="grow">
                 <div className="strong">{c.a.name}</div>
                 <small className="muted">Tagihan kartu · {fmtDate(c.due)}</small>
@@ -110,15 +112,7 @@ export function HomeTab({ go }) {
         </>
       )}
 
-      <div className="section-title row between">
-        <span>Transaksi terakhir</span>
-        {state.txns.length > 0 && <button className="link" onClick={() => nav.page(() => <AllTxns />)}>Semua</button>}
-      </div>
-      {state.accounts.length === 0 ? (
-        <Empty icon="👛" title="Mulai dari kartu" body="Tambahkan rekening, e-wallet, atau dompet tunai dulu di tab Kartu." action={<button className="btn primary" onClick={() => go('cards')}>Ke tab Kartu</button>} />
-      ) : (
-        <TxnGroups txns={state.txns} limit={8} showAccount />
-      )}
+      <HomeTxnSection txns={state.txns} hasAccounts={state.accounts.length > 0} goCards={() => go('cards')} onAll={() => nav.page(() => <AllTxns />)} />
 
       {state.goals.length > 0 && (
         <>
@@ -131,7 +125,7 @@ export function HomeTab({ go }) {
               const sv = goalSaved(g);
               return (
                 <button key={g.id} className="mini-goal" onClick={() => go('worth', 'goals')}>
-                  <Ring value={sv} max={g.target} size={44} stroke={4.5} color={g.color}><span>{g.icon}</span></Ring>
+                  <Ring value={sv} max={g.target} size={44} stroke={4.5} color={g.color}><FlatIcon icon={g.icon || 'target'} size={17} style={{ color: g.color }} /></Ring>
                   <div>
                     <div className="strong small ellipsis">{g.name}</div>
                     <small className="muted">{pct((sv / g.target) * 100)}</small>
@@ -161,5 +155,55 @@ export function HomeTab({ go }) {
 
       <TripCountdown home />
     </div>
+  );
+}
+
+function HomeTxnSection({ txns, hasAccounts, goCards, onAll }) {
+  const [open, setOpen] = useState(false);
+  const recent = [...txns].sort((a, b) => (a.date === b.date ? (b.createdAt || 0) - (a.createdAt || 0) : a.date < b.date ? 1 : -1)).slice(0, 8);
+  const days = [...new Set(recent.map((t) => t.date))].length;
+  const latest = recent[0];
+
+  return (
+    <>
+      <div className="section-title row between">
+        <span>Transaksi terakhir</span>
+        <div className="row gap8">
+          {txns.length > 0 && (
+            <button type="button" className="link" onClick={() => setOpen((v) => !v)}>
+              {open ? 'Tutup' : 'Lihat'}
+            </button>
+          )}
+          {txns.length > 0 && <button type="button" className="link" onClick={onAll}>Semua</button>}
+        </div>
+      </div>
+      {!hasAccounts ? (
+        <Empty icon="wallet" title="Mulai dari kartu" body="Tambahkan rekening, e-wallet, atau dompet tunai dulu di tab Kartu." action={<button className="btn primary" onClick={goCards}>Ke tab Kartu</button>} />
+      ) : !txns.length ? (
+        <Empty icon="receipt" title="Belum ada transaksi" body="Tekan tombol + untuk mencatat." />
+      ) : open ? (
+        <div className="txn-stack-open">
+          <TxnGroups txns={txns} limit={8} showAccount />
+          <button type="button" className="txn-collapse-btn" onClick={() => setOpen(false)}>
+            <ChevronUp size={15} /> Ringkas lagi
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="txn-stack-card" onClick={() => setOpen(true)}>
+          <div className="txn-stack-layer l2" aria-hidden="true" />
+          <div className="txn-stack-layer l1" aria-hidden="true" />
+          <div className="card txn-stack-top">
+            <span className="due-ico"><Receipt size={18} strokeWidth={1.9} /></span>
+            <div className="grow">
+              <div className="strong">{recent.length} transaksi terbaru</div>
+              <small className="muted">
+                {days > 1 ? `Hari ini, kemarin & ${days} hari terakhir` : latest ? fmtDate(latest.date) : 'Ketuk untuk lihat'}
+              </small>
+            </div>
+            <ChevronDown size={17} className="muted" />
+          </div>
+        </button>
+      )}
+    </>
   );
 }
