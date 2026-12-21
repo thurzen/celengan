@@ -23,7 +23,7 @@ import { SheetsPage } from '../sheets.jsx';
 import { checkAndUpdate, currentVersion, cmpVersion } from '../updater.js';
 import { useInstall } from '../install.jsx';
 
-export const VERSION = '5.8';
+export const VERSION = '5.9';
 
 // one row with a coloured icon tile, label, value and chevron
 function Item({ icon: Icon, color, title, value, onClick, danger, right }) {
@@ -324,6 +324,7 @@ function AboutPage() {
 }
 
 const CHANGES = [
+  ['5.9', ['Utang & piutang otomatis dikelompokkan berdasarkan nama pihak/vendor yang sama, dengan rincian tiap pinjaman tetap tersimpan di dalamnya']],
   ['5.8', ['Transaksi di Beranda dibuat stack vertikal ringkas, ketuk untuk lihat per hari', 'Widget Beranda lebih hemat tempat saat kosong', 'Ikon aplikasi memakai desain flat minimalis', 'Tombol cari di pill header simetris dan seamless']],
   ['5.7', ['Widget Beranda kustom: buat widget lucu untuk catat pengeluaran 1 ketuk, split bill, cek harga emas live, dan pengingat tagihan', 'Sinkronisasi Google Drive memakai folder CELENGAN']],
   ['5.6', ['Tombol + langsung membuka catat transaksi; tahan untuk menu lengkap', 'Cari dari header setiap halaman', 'Mata uang selain rupiah bisa pakai desimal', 'Isian yang belum disimpan tidak hilang saat sheet tertutup', 'Hapus langsung dengan tombol Urungkan untuk semua data', 'Sheet, kartu, dan kalender mengikuti jari dan bisa ditangkap di tengah gerakan', 'Bisa dibuka offline, dan update tidak pernah memotong saat kamu mengetik', 'Peringatan jelas kalau penyimpanan HP penuh', 'Tombol lebih mudah disentuh dan teks lebih kontras']],

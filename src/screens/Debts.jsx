@@ -10,6 +10,28 @@ import { useInfo, Row, Tip, Big } from '../details.jsx';
 import { plan, paidOf, statusOf, addPeriod } from '../debtmath.js';
 export { plan, paidOf, statusOf, debtTotals } from '../debtmath.js';
 
+const normPerson = (p) => String(p || '').trim().toLowerCase();
+
+function groupDebts(rows) {
+  const map = new Map();
+  for (const r of rows) {
+    const key = normPerson(r.x.person) || r.x.id;
+    let g = map.get(key);
+    if (!g) {
+      g = { key, name: String(r.x.person || '').trim() || 'Lainnya', items: [], left: 0, total: 0, paid: 0, done: true, late: false, next: null, color: r.x.color };
+      map.set(key, g);
+    }
+    g.items.push(r);
+    g.left += r.s.left;
+    g.total += r.s.total;
+    g.paid += r.s.paid;
+    if (!r.s.done) g.done = false;
+    if (r.s.late) g.late = true;
+    if (!r.s.done && r.s.next && (!g.next || r.s.next.due < g.next.due)) g.next = { x: r.x, s: r.s };
+  }
+  return [...map.values()].sort((a, b) => a.done - b.done || (a.next?.s.next?.due || '9').localeCompare(b.next?.s.next?.due || '9'));
+}
+
 // ---------- list ----------
 export function Debts() {
   const { state } = useStore();
@@ -19,6 +41,7 @@ export function Debts() {
   const all = state.debts || [];
   const list = all.filter((x) => (x.dir || 'owe') === dir);
   const rows = list.map((x) => ({ x, s: statusOf(x) })).sort((a, b) => a.s.done - b.s.done || (a.s.next?.due || '9').localeCompare(b.s.next?.due || '9'));
+  const groups = groupDebts(rows);
   const left = rows.reduce((t, r) => t + r.s.left, 0);
   const nextAll = rows.filter((r) => !r.s.done && r.s.next).sort((a, b) => a.s.next.due.localeCompare(b.s.next.due))[0];
   const add = () => nav.sheet(() => <DebtEditor dir={dir} />, { tall: true });
@@ -29,23 +52,43 @@ export function Debts() {
         <Empty icon={dir === 'owe' ? '🤲' : '🤝'} title={dir === 'owe' ? 'Belum ada utang' : 'Belum ada piutang'} body={dir === 'owe' ? 'Catat pinjaman ke bank, leasing, paylater, atau teman: berapa, berapa kali cicil, bunga, dan jaminannya.' : 'Catat uang yang kamu pinjamkan ke orang lain, kapan dikembalikan, dan cicilannya.'} action={<button className="btn primary" onClick={add}>{dir === 'owe' ? 'Catat utang' : 'Catat piutang'}</button>} />
       ) : (
         <>
-          <button className="card hero tap" onClick={() => info(dir === 'owe' ? 'Semua utang' : 'Semua piutang', <DebtSummary rows={rows} dir={dir} />)}>
+          <button className="card hero tap" onClick={() => info(dir === 'owe' ? 'Semua utang' : 'Semua piutang', <DebtSummary rows={rows} groups={groups} dir={dir} />)}>
             <div className="label">{dir === 'owe' ? 'Sisa utang' : 'Belum kembali'} <Info size={13} aria-hidden="true" /></div>
             <Money v={left} className={'big ' + (dir === 'owe' ? '' : 'pos')} animate />
             {nextAll && <small className={nextAll.s.late ? 'neg' : 'muted'}>{dir === 'owe' ? 'Cicilan berikutnya' : 'Pembayaran berikutnya'}: {nextAll.x.person} {fmt(nextAll.s.next.amount)} · {dueLabel(nextAll.s)}</small>}
           </button>
-          <div className="row between"><div className="section-title">{rows.length} {dir === 'owe' ? 'utang' : 'piutang'}</div><button className="icon-btn" onClick={add} aria-label="Tambah"><Plus size={20} /></button></div>
+          <div className="row between">
+            <div className="section-title">
+              {groups.length} {dir === 'owe' ? 'pihak' : 'peminjam'}{groups.length !== rows.length ? ` · ${rows.length} catatan` : ''}
+            </div>
+            <button className="icon-btn" onClick={add} aria-label="Tambah"><Plus size={20} /></button>
+          </div>
           <div className="debt-list">
-            {rows.map(({ x, s }) => (
-              <button key={x.id} className={'debt-item' + (s.done ? ' done' : '') + (s.late ? ' late' : '')} onClick={() => nav.page(() => <DebtDetail id={x.id} />)}>
-                <span className="debt-ic" style={{ background: (x.color || (x.dir === 'lend' ? '#3fbf6f' : '#e5484d')) + '26' }} aria-hidden="true">{x.dir === 'lend' ? <Handshake size={18} /> : <HandCoins size={18} />}</span>
-                <div className="grow">
-                  <div className="row between"><b>{x.person}</b><b className={x.dir === 'lend' ? 'pos' : ''}><Money v={s.left} /></b></div>
-                  <Progress value={s.paid} max={s.total} color={s.done ? 'var(--pos)' : x.dir === 'lend' ? 'var(--pos)' : 'var(--accent)'} h={5} />
-                  <small className={s.late ? 'neg' : 'muted'}>{s.done ? 'Lunas ✓' : `${s.paidCount}/${s.rows.length} cicilan · ${fmt(s.per)} · ${dueLabel(s)}`}{x.note ? ' · ' + x.note : ''}</small>
-                </div>
-              </button>
-            ))}
+            {groups.map((g) => {
+              const single = g.items.length === 1;
+              const first = g.items[0];
+              const sub = single
+                ? (first.s.done ? 'Lunas ✓' : `${first.s.paidCount}/${first.s.rows.length} cicilan · ${fmt(first.s.per)} · ${dueLabel(first.s)}`) + (first.x.note ? ' · ' + first.x.note : '')
+                : g.done
+                  ? `${g.items.length} catatan · Semua lunas`
+                  : `${g.items.length} catatan · ${g.next ? `terdekat ${dueLabel(g.next.s)}` : 'ketuk untuk rincian'}`;
+              return (
+                <button
+                  key={g.key}
+                  className={'debt-item' + (g.done ? ' done' : '') + (g.late ? ' late' : '')}
+                  onClick={() => nav.page(() => (single ? <DebtDetail id={first.x.id} /> : <DebtVendorGroup personKey={g.key} title={g.name} dir={dir} />))}
+                >
+                  <span className="debt-ic" style={{ background: (g.color || (dir === 'lend' ? '#3fbf6f' : '#e5484d')) + '26' }} aria-hidden="true">
+                    {dir === 'lend' ? <Handshake size={18} /> : <HandCoins size={18} />}
+                  </span>
+                  <div className="grow">
+                    <div className="row between"><b>{g.name}</b><b className={dir === 'lend' ? 'pos' : ''}><Money v={g.left} /></b></div>
+                    <Progress value={g.paid} max={g.total} color={g.done ? 'var(--pos)' : dir === 'lend' ? 'var(--pos)' : 'var(--accent)'} h={5} />
+                    <small className={g.late ? 'neg' : 'muted'}>{sub}</small>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </>
       )}
@@ -54,7 +97,62 @@ export function Debts() {
 }
 const dueLabel = (s) => (s.done ? 'lunas' : !s.next?.due ? 'tanpa tanggal' : s.days < 0 ? `telat ${-s.days} hari` : s.days === 0 ? 'hari ini' : s.days === 1 ? 'besok' : `${fmtDate(s.next.due)} (${s.days} hari lagi)`);
 
-function DebtSummary({ rows, dir }) {
+function DebtVendorGroup({ personKey, title, dir }) {
+  const { state } = useStore();
+  const nav = useNav();
+  const owe = dir !== 'lend';
+  const rows = (state.debts || [])
+    .filter((x) => (x.dir || 'owe') === dir && normPerson(x.person) === personKey)
+    .map((x) => ({ x, s: statusOf(x) }))
+    .sort((a, b) => a.s.done - b.s.done || (a.s.next?.due || '9').localeCompare(b.s.next?.due || '9'));
+
+  if (!rows.length) return <div className="screen"><PageHeader title={title} /></div>;
+  const left = rows.reduce((t, r) => t + r.s.left, 0);
+  const total = rows.reduce((t, r) => t + r.s.total, 0);
+  const paid = rows.reduce((t, r) => t + r.s.paid, 0);
+
+  return (
+    <div className="screen">
+      <PageHeader
+        title={title}
+        sub={`${rows.length} catatan ${owe ? 'utang' : 'piutang'}`}
+        right={<button className="icon-btn" onClick={() => nav.sheet(() => <DebtEditor dir={dir} defaultPerson={title} />, { tall: true })} aria-label="Tambah"><Plus size={20} /></button>}
+      />
+      <div className="card hero">
+        <div className="label">{owe ? 'Total sisa utang' : 'Total belum kembali'}</div>
+        <Money v={left} className={'big ' + (owe ? '' : 'pos')} animate />
+        <Progress value={paid} max={total} color="var(--pos)" />
+        <div className="row between small muted">
+          <span>Terbayar <Money v={paid} /></span>
+          <span>Total <Money v={total} /></span>
+        </div>
+      </div>
+      <div className="section-title">Rincian tiap pinjaman</div>
+      <div className="debt-list">
+        {rows.map(({ x, s }) => (
+          <button key={x.id} className={'debt-item' + (s.done ? ' done' : '') + (s.late ? ' late' : '')} onClick={() => nav.page(() => <DebtDetail id={x.id} />)}>
+            <span className="debt-ic" style={{ background: (x.color || (owe ? '#e5484d' : '#3fbf6f')) + '26' }} aria-hidden="true">
+              {owe ? <HandCoins size={18} /> : <Handshake size={18} />}
+            </span>
+            <div className="grow">
+              <div className="row between">
+                <b>{x.note || (x.firstDue ? fmtDate(x.firstDue, true) : 'Pinjaman')}</b>
+                <b className={!owe ? 'pos' : ''}><Money v={s.left} /></b>
+              </div>
+              <Progress value={s.paid} max={s.total} color={s.done ? 'var(--pos)' : !owe ? 'var(--pos)' : 'var(--accent)'} h={5} />
+              <small className={s.late ? 'neg' : 'muted'}>
+                Pokok {fmt(Number(x.principal) || 0)} · {s.done ? 'Lunas' : `${s.paidCount}/${s.rows.length} cicilan · ${dueLabel(s)}`}
+                {x.note && x.firstDue ? ` · ${fmtDate(x.firstDue, true)}` : ''}
+              </small>
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DebtSummary({ rows, groups, dir }) {
   const left = rows.reduce((t, r) => t + r.s.left, 0), total = rows.reduce((t, r) => t + r.s.total, 0), paid = rows.reduce((t, r) => t + r.s.paid, 0);
   const interest = rows.reduce((t, r) => t + r.s.interest, 0);
   const monthly = rows.filter((r) => !r.s.done).reduce((t, r) => t + (r.x.freq === 'weekly' ? r.s.per * 4.33 : r.x.freq === 'once' ? 0 : r.s.per), 0);
@@ -72,7 +170,7 @@ function DebtSummary({ rows, dir }) {
       {late.length > 0 && <Tip warn>Telat: {late.map((r) => r.x.person).join(', ')}.</Tip>}
       {dir === 'owe' && monthly > 0 && <Tip>Patokan aman: total cicilan per bulan sebaiknya di bawah 30% dari pemasukan bulanan.</Tip>}
       <div className="label mt12">Per {dir === 'owe' ? 'pemberi pinjaman' : 'peminjam'}</div>
-      <div className="info-list">{rows.map(({ x, s }) => <Row key={x.id} k={x.person} sub={s.done ? 'lunas' : `${s.paidCount}/${s.rows.length} cicilan · berikutnya ${dueLabel(s)}`} v={<Money v={s.left} />} tone={s.late ? 'neg' : ''} />)}</div>
+      <div className="info-list">{(groups || []).map((g) => <Row key={g.key} k={g.name} sub={g.done ? 'lunas' : `${g.items.length} catatan · ${g.next ? `berikutnya ${dueLabel(g.next.s)}` : ''}`} v={<Money v={g.left} />} tone={g.late ? 'neg' : ''} />)}</div>
     </>
   );
 }
@@ -204,10 +302,10 @@ function PaySheet({ x, amount }) {
 }
 
 // ---------- add / edit ----------
-export function DebtEditor({ debt, dir = 'owe' }) {
+export function DebtEditor({ debt, dir = 'owe', defaultPerson = '' }) {
   const { upsert, remove } = useStore();
   const nav = useNav();
-  const [f, setF] = useState(debt || { id: uid(), dir, person: '', principal: 0, count: 1, freq: 'monthly', firstDue: addPeriod(todayStr(), 'monthly', 1), interest: 'none', rate: '', perOverride: 0, collateral: '', note: '', payments: [] });
+  const [f, setF] = useState(debt || { id: uid(), dir, person: defaultPerson, principal: 0, count: 1, freq: 'monthly', firstDue: addPeriod(todayStr(), 'monthly', 1), interest: 'none', rate: '', perOverride: 0, collateral: '', note: '', payments: [] });
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
   const p = useMemo(() => plan({ ...f, perOverride: 0 }), [f.principal, f.count, f.rate, f.interest, f.freq, f.firstDue]);
   const owe = f.dir !== 'lend';
