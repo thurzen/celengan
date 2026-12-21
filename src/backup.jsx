@@ -393,7 +393,7 @@ function downloadFile(file, name) {
 }
 
 // Android app: Google blocks its sign-in window inside apps, so Drive backup goes through the user's own
-// Google Sheets server instead (it keeps the data file in the "Celengan Sync" folder of their Drive).
+// Google Sheets server instead (it keeps the data file in the "CELENGAN" folder of their Drive).
 function NativeDrive() {
   const { state, setSettings } = useStore();
   const nav = useNav();
@@ -407,7 +407,7 @@ function NativeDrive() {
       const { pushToSheets } = await import('./sheets.jsx');
       await pushToSheets(state, setSettings);
       setSettings({ lastBackup: Date.now() });
-      toast('Tersimpan di Google Drive (folder Celengan Sync) ✓');
+      toast('Tersimpan di Google Drive (folder CELENGAN) ✓');
     } catch (e) {
       toast('Gagal: ' + (e?.message || e));
     }
@@ -416,7 +416,7 @@ function NativeDrive() {
   if (!connected)
     return (
       <div className="card pad">
-        <p className="small muted">Di aplikasi Android, backup ke Google Drive lewat <b>server Google Sheets</b> milikmu sendiri: datanya disimpan di folder <b>Celengan Sync</b> di Drive, dan otomatis diperbarui setiap ada perubahan.</p>
+        <p className="small muted">Di aplikasi Android, backup ke Google Drive lewat <b>server Google Sheets</b> milikmu sendiri: datanya disimpan di folder <b>CELENGAN</b> di Drive, dan otomatis diperbarui setiap ada perubahan.</p>
         <button className="btn primary wide mt8" onClick={openSheets}><Cloud size={17} /> Hubungkan Google Sheets</button>
       </div>
     );
@@ -425,7 +425,7 @@ function NativeDrive() {
       <div className="card pad">
         <div className="kv" style={{ borderTop: 0, paddingTop: 0 }}>
           <div><span>Tersimpan terakhir</span><b>{ago(cfg.lastPush)}</b></div>
-          <div><span>Lokasi</span><b>Drive → Celengan Sync</b></div>
+          <div><span>Lokasi</span><b>Drive → CELENGAN</b></div>
           <div><span>Otomatis</span><b>{cfg.auto !== false ? 'Setiap ada perubahan' : 'Mati'}</b></div>
         </div>
       </div>
